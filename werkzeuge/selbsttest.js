@@ -964,6 +964,66 @@
       return 'Startet nur auf dem Tablet von selbst · ohne Freigabe nur Anzahlen · danach alles verschlüsselt und vollständig · Gegenprobe · Änderung wird nachgeholt';
     },
 
+    /** Update-Sicherungen: Fotos nur einmal, Reste von Abbrüchen weg, alte Ablage lesbar; getrennte Verbindung und voller Speicher */
+    async sicherungen() {
+      const neuDb = () => dbOeffnen('kkjr-inventar-updatesicherung2');
+      const holen = (db, store, was = 'getAll', ...a) => new Promise((res, rej) => { const r = db.transaction(store).objectStore(store)[was](...a); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+      const ablegen = async (name, store, wert) => { const db = await dbOeffnen(name); const tx = db.transaction(store, 'readwrite'); tx.objectStore(store).put(wert); await new Promise((r) => { tx.oncomplete = r; }); db.close(); };
+      const ids = ['artikel:901', 'artikel:902', 'artikel:903'];
+      const echtTx = IDBDatabase.prototype.transaction;
+      try {
+        for (let i = 0; i < 25; i++) await Speicher.fotoSetzen(`artikel:${910 + i}`, `data:image/png;base64,${btoa(`Bild ${i}`.repeat(50))}`);
+        for (const id of ids) await Speicher.fotoSetzen(id, 'data:image/png;base64,AAAA');
+        const fotos = () => JSON.stringify(Speicher.alleFotos().sort((a, b) => (a.id < b.id ? -1 : 1)));
+        const vorher = fotos();
+        await Speicher.sicherungAnlegen('Selbsttest eins');
+        let db = await neuDb();
+        const bilder = (await holen(db, 'bilder', 'getAllKeys')).length;
+        db.close();
+        // Rest eines Abbruchs und eine Sicherung in der alten Ablage
+        await ablegen('kkjr-inventar-updatesicherung2', 'kopf', { id: '2099-01-01T00:00:00.000Z', bilder: [], fertig: false });
+        await ablegen('kkjr-inventar-updatesicherung', 'sicherungen', { id: '2098-01-01T00:00:00.000Z', grund: 'alte Ablage', app_version: '2.0.0', daten: { euroboxen: [{ id: 1 }], artikel: [], vorgaenge: [], fotos: [{ id: 'box:1', data: 'x' }] } });
+        await Speicher.sicherungAnlegen('Selbsttest zwei');
+        db = await neuDb();
+        const koepfe = await holen(db, 'kopf');
+        const danach = (await holen(db, 'bilder', 'getAllKeys')).length;
+        db.close();
+        pruef(koepfe.every((k) => k.fertig), 'Rest einer abgebrochenen Sicherung bleibt liegen');
+        pruef(danach === bilder, `Fotos liegen doppelt in den Sicherungen (${bilder} → ${danach})`);
+        const liste = await Speicher.sicherungenListe();
+        const alt = liste.find((x) => x.grund === 'alte Ablage');
+        pruef(alt && alt.boxen === 1 && alt.fotos === 1 && (await Speicher.sicherungLaden(alt.id)).daten.fotos.length === 1, 'Sicherung in der alten Ablage nicht mehr lesbar');
+        pruef(liste.length <= 5, `${liste.length} statt höchstens 5 Sicherungen`);
+        const zwei = liste.find((x) => x.grund === 'Selbsttest zwei');
+        const artikelVorher = JSON.stringify(Speicher.alle('artikel'));
+        await Speicher.schreiben([{ store: 'fotos', clear: true }, { store: 'artikel', del: Speicher.alle('artikel')[0].id }]);
+        await Speicher.sicherungWiederherstellen(zwei.id);
+        pruef(fotos() === vorher && JSON.stringify(Speicher.alle('artikel')) === artikelVorher, 'Wiederhergestellter Stand ist nicht gleich');
+        // Der Browser hat die Verbindung getrennt: neu verbinden statt aufgeben
+        let einmal = true;
+        IDBDatabase.prototype.transaction = function (...a) { if (einmal && this.name === 'kkjr-inventar') { einmal = false; this.close(); } return echtTx.apply(this, a); };
+        await Speicher.setEinstellung('selbsttest_speicher', 1);
+        pruef(!einmal && Speicher.einstellung('selbsttest_speicher') === 1, 'Nach getrennter Verbindung wird nicht gespeichert');
+        // Voller Speicher: klar sagen, nichts vortäuschen, danach geht es weiter
+        IDBDatabase.prototype.transaction = function (...a) { const tx = echtTx.apply(this, a); if (a[1] === 'readwrite') setTimeout(() => { try { tx.abort(); } catch (e) { /* schon fertig */ } }, 0); const put = tx.objectStore.bind(tx); tx.objectStore = (n) => { const s = put(n); s.put = () => { tx.abort(); }; return s; }; return tx; };
+        let meldung = '';
+        try { await Speicher.setEinstellung('selbsttest_speicher', 2); } catch (e) { meldung = e.message; }
+        pruef(/kein Platz/.test(meldung) && $1('.voll-banner') && Speicher.einstellung('selbsttest_speicher') === 1, 'Voller Speicher wird nicht gemeldet');
+        IDBDatabase.prototype.transaction = echtTx;
+        await Speicher.setEinstellung('selbsttest_speicher', 3);
+        pruef(!$1('.voll-banner'), 'Hinweis bleibt nach gelungenem Speichern stehen');
+      } finally {
+        IDBDatabase.prototype.transaction = echtTx;
+        await Speicher.schreiben([...ids, ...Array.from({ length: 25 }, (_, i) => `artikel:${910 + i}`)].map((id) => ({ store: 'fotos', del: id })).concat({ store: 'einstellungen', del: 'selbsttest_speicher' }));
+        const db = await dbOeffnen('kkjr-inventar-updatesicherung');
+        const tx = db.transaction('sicherungen', 'readwrite');
+        tx.objectStore('sicherungen').delete('2098-01-01T00:00:00.000Z');
+        await new Promise((r) => { tx.oncomplete = r; });
+        db.close();
+      }
+      return 'Fotos nur einmal abgelegt · Abbruch-Reste weg · alte Sicherungen lesbar · Wiederherstellen gleich · voller Speicher wird gemeldet';
+    },
+
     async speicher() {
       // Eigener Online-Speicher: Anmelden mit Benutzername und Passwort (Server nachgespielt; mit echtem PHP: werkzeuge/speicher/test.js)
       const n = 'spiegel';

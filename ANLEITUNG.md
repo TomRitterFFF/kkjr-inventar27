@@ -950,6 +950,8 @@ Ein Update darf den vorhandenen Bestand nie beschädigen. Dafür sorgt die App s
   (inkl. Fotos und Einstellungen) in einen eigenen, getrennten Speicher, liest die Kopie zurück und vergleicht sie.
   Erst dann wird umgebaut bzw. weitergearbeitet. Die letzten 5 dieser Sicherungen bleiben erhalten:
   *Einstellungen → Sicherung → Sicherungen vor Updates* (als Datei speichern oder wiederherstellen).
+  Jedes Foto liegt darin nur einmal. Wird eine Sicherung unterbrochen, macht der nächste Start dort weiter; nach drei
+  Unterbrechungen hält die App an und erklärt, was zu tun ist.
 * **Klappt die Sicherung nicht,** startet die neue Version nicht. Ein Hinweis erklärt das, die Daten bleiben unverändert.
   Von dort lassen sich die Daten als Notfall-Datei sichern; erst danach ist „Ohne Update-Sicherung fortfahren“ möglich.
 * **Datenbank-Umbauten sind nur ergänzend** (neue Bereiche, nie löschen oder umschreiben) und laufen in einer einzigen
@@ -958,7 +960,11 @@ Ein Update darf den vorhandenen Bestand nie beschädigen. Dafür sorgt die App s
 * **Ältere Version trifft neuere Daten** (z. B. nach dem Zurückrollen eines Updates): Die App zeigt alles an, verändert aber
   nichts (roter Hinweis „Schreibschutz aktiv“), bis wieder die aktuelle Version geladen ist.
 * **Nie leerer Demo-Modus mit vorhandenem Bestand:** Lässt sich der Speicher nicht öffnen, hält die App mit einem Hinweis an,
-  statt mit leerer Datenbank weiterzuarbeiten.
+  statt mit leerer Datenbank weiterzuarbeiten. Das gilt auch, wenn der Browser die Daten gelöscht hat: Dann erscheint
+  „Die Inventar-Daten sind auf diesem Gerät nicht zu finden“. Erst Hilfe holen, dann „Leer starten“ und eine Sicherung wiederherstellen.
+* **Gerätespeicher voll:** Bei jedem Start und einmal am Tag prüft die App, ob noch mindestens 20 MB frei sind. Ist es zu voll, sagt sie das
+  mit einem roten Balken oder startet nicht, statt weiterzuschreiben. Weiterschreiben auf einem vollen Gerät kann den Browser
+  dazu bringen, alle Daten zu löschen. Abhilfe: Apps, Videos oder Downloads löschen, **nie** die Browser- oder App-Daten.
 * Auch vor jedem **Wiederherstellen** (Datei, Tagesstand, Update-Sicherung) wird der aktuelle Stand automatisch gesichert.
 
 **Für neue Versionen (Entwicklung):** `APP_VERSION` in `index.html` und `CACHE` in `sw.js` erhöhen. Datenbank-Änderungen

@@ -94,6 +94,7 @@ try {
   Schritt 'Zusatz-Module an/aus' 'module'
   Schritt 'Mail-Versand an Mitglieder' 'versand'
   Schritt 'Raumplan' 'raumplan'
+  Schritt 'Sicherungen & voller Speicher' 'sicherungen'
   Schritt 'Online-Sicherung (verschlüsselt)' 'spiegel'
   Schritt 'Eigener Online-Speicher' 'speicher'
   Schritt 'Fremde Daten entschärft' 'fremddaten'

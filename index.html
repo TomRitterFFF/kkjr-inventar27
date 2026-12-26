@@ -5568,8 +5568,21 @@ const Speicher = window.FernSpeicher || (() => {
    * 3. Trifft eine ÄLTERE App-Version auf neuere Daten (z. B. nach einem Zurückrollen), öffnet sie diese nur
    *    zum Lesen und verändert nichts.
    * 4. Ein vorhandener Bestand wird nie stillschweigend durch den leeren Demo-Modus ersetzt.
+   *
+   * Aufbau der Update-Sicherungen (schont Arbeitsspeicher und Speicherplatz):
+   * - Jedes Foto liegt nur einmal da, unter seinem Prüfwert; die Sicherungen verweisen darauf. Kopiert und verglichen
+   *   wird in kleinen Portionen, nie alles auf einmal.
+   * - Erst ganz am Ende gilt eine Sicherung als fertig. Reste eines Abbruchs räumt der nächste Versuch weg und macht
+   *   bei den Fotos dort weiter, wo er war.
+   * - Die alte Ablage (SICHERUNG_DB) bleibt lesbar und wird nicht umgebaut: So kommt auch eine ältere App-Version noch
+   *   mit ihr zurecht. Neue Sicherungen landen nur in SICHERUNG_NEU.
    */
   const SICHERUNG_DB = 'kkjr-inventar-updatesicherung';
+  const SICHERUNG_NEU = 'kkjr-inventar-updatesicherung2';
+  const PORTION = 8; // so viele Fotos gleichzeitig im Arbeitsspeicher
+  const VERSUCHE = 'kkjr-update-sicherung-versuche'; // unterbrochene Anläufe beim Start (App dabei beendet worden)
+  const VERSUCHE_MAX = 3;
+  const BESTAND = 'kkjr-bestand'; // gesetzt, sobald hier einmal dauerhaft gespeicherte Daten geöffnet wurden
   const SICHERUNGEN_BEHALTEN = 5;
   const OHNE_SICHERUNG = 'kkjr-ohne-update-sicherung'; // einmalige, bewusste Freigabe auf dem Fehlerbildschirm
   let nurLesen = null; // Grund als Text, wenn Schreiben zum Schutz der Daten gesperrt ist
@@ -5604,18 +5617,25 @@ const Speicher = window.FernSpeicher || (() => {
         return x ? x.version || 0 : 0;
       } catch (e) { /* unten weiter */ }
     }
-    const d = await dbOeffnen(DB_NAME);
-    const v = d.objectStoreNames.length ? d.version : 0;
-    d.close();
-    return v;
+    let neu = false;
+    try {
+      // gibt es sie nicht, das Anlegen sofort abbrechen: Nachsehen darf keine leere Datenbank hinterlassen
+      const d = await dbOeffnen(DB_NAME, undefined, (x, e) => { neu = true; e.target.transaction.abort(); });
+      const v = d.objectStoreNames.length ? d.version : 0;
+      d.close();
+      return v;
+    } catch (e) {
+      if (neu) return 0;
+      throw e;
+    }
   }
 
-  /** Alle Speicherbereiche einer geöffneten Datenbank lesen (ohne die Tagesstände) */
-  async function alleLesen(d) {
+  /** Alle Speicherbereiche einer geöffneten Datenbank lesen (ohne die Tagesstände); ohneFotos: von Fotos nur die Schlüssel */
+  async function alleLesen(d, { ohneFotos = false } = {}) {
     const stores = [...d.objectStoreNames].filter((s) => s !== 'snapshots');
     if (!stores.length) return {};
     const tx = d.transaction(stores, 'readonly');
-    const werte = await Promise.all(stores.map((s) => req(tx.objectStore(s).getAll())));
+    const werte = await Promise.all(stores.map((s) => req(s === FOTOS && ohneFotos ? tx.objectStore(s).getAllKeys() : tx.objectStore(s).getAll())));
     return Object.fromEntries(stores.map((s, i) => [s, werte[i]]));
   }
   const anzahlZeilen = (daten) => Object.values(daten).reduce((n, l) => n + l.length, 0);
@@ -5628,50 +5648,166 @@ const Speicher = window.FernSpeicher || (() => {
       tx.onerror = () => reject(tx.error || new Error('Speichern fehlgeschlagen.'));
     });
   }
-  const sicherungDb = () => dbOeffnen(SICHERUNG_DB, 1, (d) => d.createObjectStore('sicherungen', { keyPath: 'id' }));
-
-  /** Sicherung in die getrennte Datenbank schreiben, zurücklesen und vergleichen; alte aufräumen */
-  async function sicherungSchreiben(eintrag) {
-    const d = await sicherungDb();
-    try {
-      let tx;
-      try { tx = d.transaction('sicherungen', 'readwrite', { durability: 'strict' }); } catch (e) { tx = d.transaction('sicherungen', 'readwrite'); }
-      tx.objectStore('sicherungen').put(eintrag);
-      await txFertig(tx);
-      const zurueck = await req(d.transaction('sicherungen', 'readonly').objectStore('sicherungen').get(eintrag.id));
-      if (!zurueck || anzahlZeilen(zurueck.daten) !== anzahlZeilen(eintrag.daten)) {
-        throw new Error('Die Sicherung ließ sich nicht fehlerfrei zurücklesen.');
-      }
-      const ids = (await req(d.transaction('sicherungen', 'readonly').objectStore('sicherungen').getAllKeys())).sort();
-      const weg = ids.slice(0, Math.max(0, ids.length - SICHERUNGEN_BEHALTEN));
-      if (weg.length) {
-        const tx2 = d.transaction('sicherungen', 'readwrite');
-        weg.forEach((id) => tx2.objectStore('sicherungen').delete(id));
-        await txFertig(tx2);
-      }
-    } finally {
-      d.close();
+  const schreibTx = (d, stores) => {
+    try { return d.transaction(stores, 'readwrite', { durability: 'strict' }); } catch (e) {
+      if (e.name === 'InvalidStateError') throw e; // Verbindung ist zu – ein zweiter Versuch hilft nicht
+      return d.transaction(stores, 'readwrite');
     }
+  };
+  const sicherungAlt = () => dbOeffnen(SICHERUNG_DB, 1, (d) => d.createObjectStore('sicherungen', { keyPath: 'id' }));
+  // kopf: Kurzangaben + Foto-Verweise · daten: alles außer Fotos · bilder: Prüfwert → Foto · altkopf: Kurzangaben der alten Ablage
+  const sicherungNeu = () => dbOeffnen(SICHERUNG_NEU, 1, (d) => {
+    for (const s of ['kopf', 'daten', 'altkopf']) d.createObjectStore(s, { keyPath: 'id' });
+    d.createObjectStore('bilder', { keyPath: 'key' });
+  });
+  /** Beide Ablagen öffnen und sicher wieder schließen */
+  async function mitSicherungen(fn) {
+    const neu = await sicherungNeu();
+    try {
+      const alt = await sicherungAlt();
+      try { return await fn(neu, alt); } finally { alt.close(); }
+    } finally { neu.close(); }
+  }
+  const lesen = (d, store) => d.transaction(store, 'readonly').objectStore(store);
+
+  async function fotoSchluessel(text, ersatz) {
+    if (!(window.crypto && crypto.subtle)) return ersatz; // dann eben ohne Einsparen
+    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, '0')).join('');
   }
 
-  /** Vollständige Sicherung einer geöffneten Datenbank anlegen (grund: Text für die Liste) */
-  async function sicherungVon(d, grund, extra = {}) {
-    const daten = await alleLesen(d);
-    const eintrag = { id: new Date().toISOString(), grund, app_version: APP_VERSION, db_version: d.version, ...extra, daten };
-    if (anzahlZeilen(daten)) await sicherungSchreiben(eintrag);
-    return eintrag;
+  /** Mehr als die erlaubte Zahl fertiger Sicherungen: die ältesten entfernen */
+  async function sicherungenKuerzen(neu, alt) {
+    const koepfe = (await req(lesen(neu, 'kopf').getAll())).filter((k) => k.fertig).map((k) => k.id);
+    const altIds = await req(lesen(alt, 'sicherungen').getAllKeys());
+    const weg = new Set([...koepfe, ...altIds].sort().slice(0, -SICHERUNGEN_BEHALTEN));
+    if (!weg.size) return;
+    const tx = schreibTx(neu, ['kopf', 'daten', 'altkopf']);
+    for (const id of weg) ['kopf', 'daten', 'altkopf'].forEach((x) => tx.objectStore(x).delete(id));
+    await txFertig(tx);
+    const altWeg = altIds.filter((id) => weg.has(id));
+    if (!altWeg.length) return;
+    const tx2 = schreibTx(alt, ['sicherungen']);
+    altWeg.forEach((id) => tx2.objectStore('sicherungen').delete(id));
+    await txFertig(tx2);
+  }
+  /** Angefangene Sicherungen früherer Abbrüche entfernen (ihre Fotos bleiben liegen, der neue Anlauf nutzt sie) */
+  async function unfertigeWeg(neu) {
+    const ids = (await req(lesen(neu, 'kopf').getAll())).filter((k) => !k.fertig).map((k) => k.id);
+    if (!ids.length) return;
+    const tx = schreibTx(neu, ['kopf', 'daten']);
+    ids.forEach((id) => { tx.objectStore('kopf').delete(id); tx.objectStore('daten').delete(id); });
+    await txFertig(tx);
+  }
+  /** Fotos, auf die keine Sicherung mehr verweist */
+  async function bilderAufraeumen(neu) {
+    const koepfe = await req(lesen(neu, 'kopf').getAll());
+    if (koepfe.some((k) => !k.fertig)) return; // ein anderer Tab sichert gerade
+    const gebraucht = new Set(koepfe.flatMap((k) => k.bilder));
+    const weg = (await req(lesen(neu, 'bilder').getAllKeys())).filter((k) => !gebraucht.has(k));
+    if (!weg.length) return;
+    const tx = schreibTx(neu, ['bilder']);
+    weg.forEach((k) => tx.objectStore('bilder').delete(k));
+    await txFertig(tx);
+  }
+
+  /** Eine Portion Fotos ablegen, was noch fehlt, und zurücklesen; liefert die Verweise */
+  async function fotosSichern(neu, zeilen, id) {
+    const texte = zeilen.map((z) => JSON.stringify(z));
+    const keys = await Promise.all(zeilen.map((z, i) => fotoSchluessel(texte[i], `${id}/${z.id}`)));
+    const falsch = async () => {
+      const st = lesen(neu, 'bilder');
+      const da = await Promise.all(keys.map((k) => req(st.get(k))));
+      return keys.map((k, i) => i).filter((i) => !da[i] || JSON.stringify(da[i].row) !== texte[i]);
+    };
+    const fehlt = await falsch();
+    if (fehlt.length) {
+      const tx = schreibTx(neu, ['bilder']);
+      fehlt.forEach((i) => tx.objectStore('bilder').put({ key: keys[i], row: zeilen[i] }));
+      await txFertig(tx);
+      if ((await falsch()).length) throw new Error('Die Sicherung ließ sich nicht fehlerfrei zurücklesen.');
+    }
+    return keys;
+  }
+
+  let sicherungKette = Promise.resolve();
+  /**
+   * Vollständige, geprüfte Sicherung einer geöffneten Datenbank anlegen (grund: Text für die Liste).
+   * Liefert die Schlüssel aller gesicherten Zeilen je Speicherbereich, für die Gegenprobe nach einem Umbau.
+   */
+  function sicherungVon(d, grund, extra = {}) {
+    const p = sicherungKette.then(() => sicherungSchreiben(d, grund, extra));
+    sicherungKette = p.catch(() => {});
+    return p;
+  }
+  async function sicherungSchreiben(d, grund, extra) {
+    // Fotos, die während des Sicherns gelöscht oder ersetzt werden, kommen im Stand von jetzt mit
+    const vorher = d === idb ? new Map(cache[FOTOS]) : new Map();
+    const { [FOTOS]: fotoIds = [], ...daten } = await alleLesen(d, { ohneFotos: true });
+    const keys = { ...Object.fromEntries(Object.entries(daten).map(([s, l]) => [s, l.map((row) => schluessel(s, row))])), [FOTOS]: fotoIds };
+    if (!anzahlZeilen(keys)) return keys;
+    if (await platzDa() === false) throw vollFehler();
+    await mitSicherungen(async (neu, alt) => {
+      await unfertigeWeg(neu);
+      await sicherungenKuerzen(neu, alt);
+      const n = (s) => (daten[s] || []).length;
+      const kopf = {
+        id: new Date().toISOString(), grund, app_version: APP_VERSION, db_version: d.version, ...extra,
+        boxen: n('euroboxen'), artikel: n('artikel'), vorgaenge: n('vorgaenge'), fotos: fotoIds.length, bilder: [], fertig: false,
+      };
+      while (await req(lesen(neu, 'kopf').getKey(kopf.id))) kopf.id = new Date(new Date(kopf.id).getTime() + 1).toISOString();
+      const tx = schreibTx(neu, ['kopf', 'daten']);
+      tx.objectStore('kopf').put(kopf);
+      tx.objectStore('daten').put({ id: kopf.id, daten });
+      await txFertig(tx);
+      const zurueck = await req(lesen(neu, 'daten').get(kopf.id));
+      if (!zurueck || JSON.stringify(zurueck.daten) !== JSON.stringify(daten)) throw new Error('Die Sicherung ließ sich nicht fehlerfrei zurücklesen.');
+      for (let i = 0; i < fotoIds.length; i += PORTION) {
+        const teil = fotoIds.slice(i, i + PORTION);
+        const st = teil.every((id) => vorher.has(id)) ? null : lesen(d, FOTOS);
+        const zeilen = await Promise.all(teil.map((id) => vorher.get(id) || req(st.get(id))));
+        if (zeilen.some((z) => !z)) throw new Error('Ein Foto ließ sich nicht lesen.');
+        kopf.bilder.push(...await fotosSichern(neu, zeilen, kopf.id));
+      }
+      const tx2 = schreibTx(neu, ['kopf']);
+      const noch = await req(tx2.objectStore('kopf').getKey(kopf.id));
+      if (!noch) throw new Error('Die Sicherung wurde von einem anderen Fenster unterbrochen.');
+      tx2.objectStore('kopf').put({ ...kopf, fertig: true });
+      await txFertig(tx2);
+      // Ab hier ist sie fertig und geprüft. Scheitert nur das Aufräumen, holt es der nächste Lauf nach
+      try {
+        await sicherungenKuerzen(neu, alt);
+        await bilderAufraeumen(neu);
+      } catch (e) { console.warn('Alte Sicherungen aufräumen', e); }
+    });
+    return keys;
   }
 
   /** Nach einem Datenbank-Umbau: ist jeder Datensatz aus der Sicherung noch da? */
-  async function pruefeNachUmbau(sicherung) {
-    const jetzt = await alleLesen(idb);
-    for (const [store, zeilen] of Object.entries(sicherung.daten)) {
-      const neu = new Set((jetzt[store] || []).map((r) => schluessel(store, r)));
-      const fehlt = zeilen.filter((r) => !neu.has(schluessel(store, r))).length;
+  async function pruefeNachUmbau(gesichert) {
+    for (const [store, keys] of Object.entries(gesichert)) {
+      const da = idb.objectStoreNames.contains(store) ? new Set(await req(lesen(idb, store).getAllKeys())) : new Set();
+      const fehlt = keys.filter((k) => !da.has(k)).length;
       if (fehlt) return `${fehlt} Einträge in „${store}“`;
     }
     return null;
   }
+
+  const merken = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* egal */ } };
+  const gemerkt = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  /** Sicherung beim Start: Wird die App dabei mehrmals beendet, nicht endlos neu anfangen, sondern anhalten und erklären */
+  async function startSicherung(...a) {
+    const [version, n] = (gemerkt(VERSUCHE) || '').split('|');
+    const bisher = version === APP_VERSION ? Number(n) || 0 : 0;
+    if (bisher >= VERSUCHE_MAX) {
+      merken(VERSUCHE, null); // „Erneut versuchen“ darf wieder von vorn beginnen
+      throw new Error(`Die Sicherung vor dem Update wurde ${bisher}-mal unterbrochen. Vielleicht hat das Gerät zu wenig freien Speicher.`);
+    }
+    merken(VERSUCHE, `${APP_VERSION}|${bisher + 1}`);
+    try { return await sicherungVon(...a); } finally { merken(VERSUCHE, null); }
+  }
+  /** Nur wenn der Browser hier grundsätzlich nichts speichern darf und nie etwas gespeichert war, ist der Demo-Modus erlaubt */
+  const nurDemo = (e) => !gemerkt(BESTAND) && ['SecurityError', 'InvalidStateError', 'NotSupportedError'].includes(e && e.name);
 
   async function init() {
     if (!window.indexedDB) return demoModus('kein IndexedDB');
@@ -5679,10 +5815,23 @@ const Speicher = window.FernSpeicher || (() => {
     try {
       alt = await vorhandeneVersion();
     } catch (e) {
-      // z. B. privater Modus oder als Datei geöffnet – hier gibt es keinen Bestand, den man verlieren könnte
-      return demoModus(e);
+      // z. B. privater Modus – hier gibt es keinen Bestand, den man verlieren könnte
+      if (nurDemo(e)) return demoModus(e);
+      startFehler(e, { speicher: true }); // z. B. Gerätespeicher voll: Die Daten sind da, lassen sich nur gerade nicht öffnen
+      throw e;
     }
-    const ohneSicherung = (() => { try { return localStorage.getItem(OHNE_SICHERUNG) === APP_VERSION; } catch (e) { return false; } })();
+    if (!alt && gemerkt(BESTAND)) {
+      // Hier lagen schon Daten (der Browser kann sie z. B. bei vollem Gerätespeicher löschen): nie still leer weitermachen
+      const e = new Error('Der Speicherbereich des Inventars ist leer.');
+      startFehler(e, { weg: true });
+      throw e;
+    }
+    if (alt) {
+      try { await schreibenVorbereiten(); } catch (e) { startFehler(e, { speicher: true }); throw e; }
+    }
+    const ohneSicherung = gemerkt(OHNE_SICHERUNG) === APP_VERSION;
+    let sichert = false; // für den Hinweis: Scheiterte die Sicherung oder schon das Öffnen?
+    const sichern = async (...a) => { sichert = true; const x = await startSicherung(...a); sichert = false; return x; };
     try {
       if (alt > DB_VERSION) {
         // Daten stammen von einer NEUEREN App-Version: nur lesen, nichts verändern
@@ -5696,7 +5845,7 @@ const Speicher = window.FernSpeicher || (() => {
           // 1) alte Datenbank unverändert öffnen und komplett sichern, 2) erst dann umbauen
           const d = await dbOeffnen(DB_NAME, alt);
           try {
-            if (!ohneSicherung) sicherung = await sicherungVon(d, `vor Update der Datenbank (Struktur ${alt} → ${DB_VERSION})`);
+            if (!ohneSicherung) sicherung = await sichern(d, `vor Update der Datenbank (Struktur ${alt} → ${DB_VERSION})`);
           } finally {
             d.close();
           }
@@ -5713,24 +5862,25 @@ const Speicher = window.FernSpeicher || (() => {
         // neue App-Version (auch ohne Datenbank-Umbau): vor den Daten-Umwandlungen beim Start alles sichern
         const letzte = await req(idb.transaction('einstellungen', 'readonly').objectStore('einstellungen').get('app_version'));
         if (!nurLesen && (!letzte || letzte.wert !== APP_VERSION)) {
-          if (!sicherung && !ohneSicherung) await sicherungVon(idb, `vor Update auf Version ${APP_VERSION}`, { von_version: letzte ? letzte.wert : null });
-          let tx;
-          try { tx = idb.transaction('einstellungen', 'readwrite', { durability: 'strict' }); } catch (e) { tx = idb.transaction('einstellungen', 'readwrite'); }
+          if (!sicherung && !ohneSicherung) await sichern(idb, `vor Update auf Version ${APP_VERSION}`, { von_version: letzte ? letzte.wert : null });
+          const tx = schreibTx(idb, ['einstellungen']);
           tx.objectStore('einstellungen').put({ schluessel: 'app_version', wert: APP_VERSION });
           await txFertig(tx);
         }
       }
-      idb.onversionchange = () => { idb.close(); location.reload(); };
+      verbunden();
       await laden();
+      merken(BESTAND, '1');
     } catch (e) {
-      if (alt === 0 && !idb) return demoModus(e); // es gab noch keinen Bestand – nichts zu verlieren
+      if (alt === 0 && !idb && nurDemo(e)) return demoModus(e); // es gab noch keinen Bestand – nichts zu verlieren
       // Niemals in den leeren Demo-Modus fallen, wenn es einen Bestand gibt: anhalten und erklären
       if (idb) { try { idb.close(); } catch (x) { /* egal */ } }
+      const speicher = !idb && !sichert;
       idb = null;
-      startFehler(e, alt);
+      startFehler(e, { speicher });
       throw e;
     }
-    try { localStorage.removeItem(OHNE_SICHERUNG); } catch (e) { /* egal */ }
+    merken(OHNE_SICHERUNG, null);
     if (nurLesen) sperrHinweis();
     // Browser bitten, die Daten nie automatisch zu löschen (z. B. bei Speicherknappheit)
     try {
@@ -5754,24 +5904,37 @@ const Speicher = window.FernSpeicher || (() => {
   }
 
   /** Bildschirm, wenn die Daten nicht sicher geöffnet werden konnten – die App startet dann bewusst nicht */
-  function startFehler(e, altVersion) {
+  function startFehler(e, { speicher = false, weg = false } = {}) {
     const el = document.createElement('div');
     el.className = 'start-fehler';
+    if (weg) speicher = true;
     el.innerHTML = `
       <div class="start-fehler-karte">
-        <h1>Update angehalten – deine Daten sind unverändert</h1>
+        ${weg ? `<h1>Die Inventar-Daten sind auf diesem Gerät nicht zu finden</h1>
+        <p>Hier waren schon Daten gespeichert, jetzt ist der Speicher leer. Das kann passieren, wenn das Gerät ganz voll war.
+          Bitte <b>erst Hilfe holen</b> und nicht einfach leer weiterarbeiten.</p>` : speicher ? `<h1>Die App kommt gerade nicht an die Daten</h1>
+        <p>Es wurde <b>nichts gelöscht oder verändert</b>. Meist ist der Speicher des Geräts voll. Damit keine Ausleihe verloren geht,
+          startet die App erst, wenn sie wieder speichern kann.</p>` : `<h1>Update angehalten – deine Daten sind unverändert</h1>
         <p>Die App konnte vor dem Start keine geprüfte Sicherung anlegen oder den Speicher nicht sicher öffnen.
-          Damit nichts verloren geht, wurde <b>nichts verändert</b> und die neue Version nicht gestartet.</p>
+          Damit nichts verloren geht, wurde <b>nichts verändert</b> und die neue Version nicht gestartet.</p>`}
         <p class="start-fehler-grund">${String((e && e.message) || e).replace(/[<>&]/g, '')}</p>
-        <ol>
+        ${weg ? `<ol>
+          <li>Am Gerät Platz schaffen, neu starten und <b>„Erneut versuchen“</b> tippen.</li>
+          <li>Bleibt es dabei: die letzte Sicherung heraussuchen (Datei im Download-Ordner, USB-Stick oder Online-Sicherung).</li>
+          <li><b>„Leer starten“</b> tippen und die Daten unter Verwaltung → Einstellungen → Sicherung wiederherstellen.</li>
+        </ol>` : speicher ? `<ol>
+          <li>Am Gerät Platz schaffen: nicht gebrauchte Apps, Videos oder Downloads löschen. <b>Nie</b> die Browser- oder App-Daten löschen, dort liegt das Inventar.</li>
+          <li>Tablet neu starten und <b>„Erneut versuchen“</b> tippen.</li>
+          <li>Klappt es nicht: <b>„Daten als Datei sichern“</b> versuchen und Hilfe holen.</li>
+        </ol>` : `<ol>
           <li>Tablet kurz neu starten und <b>„Erneut versuchen“</b> tippen.</li>
           <li>Klappt es nicht: <b>„Daten als Datei sichern“</b> – die Datei landet im Download-Ordner.</li>
           <li>Erst danach ist <b>„Ohne Update-Sicherung fortfahren“</b> möglich.</li>
-        </ol>
+        </ol>`}
         <div class="start-fehler-knoepfe">
           <button type="button" data-sf="neu">Erneut versuchen</button>
-          <button type="button" data-sf="datei">Daten als Datei sichern</button>
-          <button type="button" data-sf="weiter" disabled>Ohne Update-Sicherung fortfahren</button>
+          ${weg ? '<button type="button" data-sf="leer">Leer starten</button>' : '<button type="button" data-sf="datei">Daten als Datei sichern</button>'}
+          ${speicher ? '' : '<button type="button" data-sf="weiter" disabled>Ohne Update-Sicherung fortfahren</button>'}
         </div>
       </div>`;
     document.body.prepend(el);
@@ -5803,10 +5966,15 @@ const Speicher = window.FernSpeicher || (() => {
             einstellungen: (daten.einstellungen || []).filter((r) => !['mail', 'mail_ausgang'].includes(r.schluessel)),
           };
           speichereDatei(`kkjr-inventar-notfall-sicherung-${Date.now()}.json`, JSON.stringify(datei));
-          el.querySelector('[data-sf="weiter"]').disabled = false;
+          const weiter = el.querySelector('[data-sf="weiter"]');
+          if (weiter) weiter.disabled = false;
         } catch (x) {
           alert(`Sichern als Datei fehlgeschlagen: ${x.message}`);
         }
+      }
+      if (b.dataset.sf === 'leer') {
+        merken(BESTAND, null);
+        location.reload();
       }
       if (b.dataset.sf === 'weiter') {
         try { localStorage.setItem(OHNE_SICHERUNG, APP_VERSION); } catch (x) { /* egal */ }
@@ -5832,30 +6000,43 @@ const Speicher = window.FernSpeicher || (() => {
   // ---------- Update-Sicherungen (getrennte Datenbank) ----------
   async function sicherungenListe() {
     if (nurArbeitsspeicher) return [];
-    const d = await sicherungDb();
-    try {
-      const alle = await req(d.transaction('sicherungen', 'readonly').objectStore('sicherungen').getAll());
-      return alle.map((x) => ({
-        id: x.id, grund: x.grund, app_version: x.app_version, db_version: x.db_version,
-        boxen: (x.daten.euroboxen || []).length, artikel: (x.daten.artikel || []).length, vorgaenge: (x.daten.vorgaenge || []).length,
-        fotos: (x.daten[FOTOS] || []).length,
-      })).sort((a, b) => (a.id < b.id ? 1 : -1));
-    } finally {
-      d.close();
-    }
+    return mitSicherungen(async (neu, alt) => {
+      const liste = (await req(lesen(neu, 'kopf').getAll())).filter((k) => k.fertig);
+      // alte Ablage: Kurzangaben einmal je Sicherung ermitteln (eine nach der anderen) und merken
+      for (const id of await req(lesen(alt, 'sicherungen').getAllKeys())) {
+        let k = await req(lesen(neu, 'altkopf').get(id));
+        if (!k) {
+          const x = await req(lesen(alt, 'sicherungen').get(id));
+          if (!x) continue;
+          const n = (s) => (x.daten[s] || []).length;
+          k = { id, grund: x.grund, app_version: x.app_version, db_version: x.db_version, boxen: n('euroboxen'), artikel: n('artikel'), vorgaenge: n('vorgaenge'), fotos: n(FOTOS) };
+          try { const tx = schreibTx(neu, ['altkopf']); tx.objectStore('altkopf').put(k); await txFertig(tx); } catch (e) { console.warn('Kurzangaben merken', e); }
+        }
+        liste.push(k);
+      }
+      return liste.map(({ bilder, fertig, ...k }) => k).sort((a, b) => (a.id < b.id ? 1 : -1));
+    });
   }
+  /** Ganze Sicherung samt Fotos laden. fotosFehlen: so viele Fotos ließen sich nicht mehr lesen */
   async function sicherungLaden(id) {
-    const d = await sicherungDb();
-    try {
-      return await req(d.transaction('sicherungen', 'readonly').objectStore('sicherungen').get(id));
-    } finally {
-      d.close();
-    }
+    return mitSicherungen(async (neu, alt) => {
+      const kopf = await req(lesen(neu, 'kopf').get(id));
+      if (!kopf || !kopf.fertig) return req(lesen(alt, 'sicherungen').get(id));
+      const x = await req(lesen(neu, 'daten').get(id));
+      if (!x) return undefined;
+      const { bilder, fertig, ...rest } = kopf;
+      const fotos = [];
+      for (let i = 0; i < bilder.length; i += PORTION) {
+        const st = lesen(neu, 'bilder');
+        fotos.push(...(await Promise.all(bilder.slice(i, i + PORTION).map((k) => req(st.get(k))))).filter(Boolean).map((b) => b.row));
+      }
+      return { ...rest, daten: { ...x.daten, [FOTOS]: fotos }, fotosFehlen: bilder.length - fotos.length };
+    });
   }
   /** Vor riskanten Aktionen (Wiederherstellen, Import) den aktuellen Stand sichern */
   async function sicherungAnlegen(grund) {
     if (nurArbeitsspeicher) return;
-    await sicherungVon(idb, grund);
+    await mitVerbindung((d) => sicherungVon(d, grund));
   }
   /** Stand aus einer Update-Sicherung zurückholen (auch bei Schreibschutz erlaubt – genau dafür ist sie da) */
   async function sicherungWiederherstellen(id) {
@@ -5864,7 +6045,7 @@ const Speicher = window.FernSpeicher || (() => {
     if (!x) throw new Error('Sicherung nicht gefunden.');
     const ops = [];
     for (const s of [...DATEN_STORES, FOTOS]) {
-      ops.push({ store: s, clear: true });
+      if (!(s === FOTOS && x.fotosFehlen)) ops.push({ store: s, clear: true }); // fehlt eins, bleiben die jetzigen Fotos liegen
       for (const row of x.daten[s] || []) ops.push({ store: s, put: row });
     }
     // Einstellungen (Lagerplätze, Leihvertrag, PIN …) mit zurückholen – die App-Version bleibt die aktuelle
@@ -5872,7 +6053,7 @@ const Speicher = window.FernSpeicher || (() => {
     await schreiben(ops, { trotzSperre: true });
     nurLesen = null;
     nurLesenArt = null;
-    const b = document.querySelector('.sperr-banner');
+    const b = document.querySelector('.sperr-banner:not(.voll-banner)');
     if (b) b.remove();
     await laden();
   }
@@ -5922,6 +6103,103 @@ const Speicher = window.FernSpeicher || (() => {
   const pruefer = [];
   const vorSchreiben = (fn) => { pruefer.push(fn); return () => { const i = pruefer.indexOf(fn); if (i >= 0) pruefer.splice(i, 1); }; };
 
+  /*
+   * Voller Gerätespeicher (nachgestellt mit Chromium, 12/2026): Geht mitten im Speichern der Platz aus, bleibt im Protokoll
+   * des Browsers ein halber Eintrag stehen. Schreibt man danach weiter, hält er beim nächsten Öffnen ALLES für beschädigt und
+   * löscht es – auch wenn wieder Platz ist und auch bei „dauerhaftem“ Speicher. Deshalb vor dem Weiterschreiben:
+   * 1. platzDa(): außerhalb der Datenbank prüfen, ob wirklich Platz frei ist (die Angaben des Browsers dazu stimmen nicht).
+   * 2. frischesProtokoll(): gut 6 MB kleine Einträge zwingen den Browser, ein neues Protokoll zu beginnen und das alte
+   *    in seine Datendateien zu übernehmen. Der halbe Eintrag ist damit weg.
+   * Das läuft bei jedem Start vor dem ersten Schreiben und nach jedem fehlgeschlagenen Speichern.
+   */
+  const RESERVE = 20 * 1024 * 1024;
+  const PUFFER_DB = 'kkjr-inventar-puffer';
+  const vollFehler = () => Object.assign(new Error('Auf dem Gerät ist zu wenig Platz frei.'), { name: 'QuotaExceededError' });
+  /** false = Gerät voll; null = lässt sich hier nicht prüfen (alter Browser) */
+  async function platzDa() {
+    let wurzel;
+    try {
+      if (!navigator.storage || !navigator.storage.getDirectory || !window.FileSystemFileHandle || !FileSystemFileHandle.prototype.createWritable) return null;
+      wurzel = await navigator.storage.getDirectory();
+    } catch (e) { return e && e.name === 'QuotaExceededError' ? false : null; }
+    try { // Reste, falls die App während einer früheren Probe beendet wurde
+      for await (const k of wurzel.keys()) if (/^platzprobe-/.test(k) && Date.now() - Number(k.split('-')[1]) > 60000) await wurzel.removeEntry(k);
+    } catch (e) { /* beim nächsten Mal */ }
+    const name = `platzprobe-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    let strom = null;
+    try {
+      strom = await (await wurzel.getFileHandle(name, { create: true })).createWritable();
+      const teil = crypto.getRandomValues(new Uint8Array(65536));
+      const block = new Blob(Array(16).fill(teil)); // 1 MB
+      for (let i = 0; i < RESERVE / block.size; i++) await strom.write(block);
+      await strom.close();
+      return true;
+    } catch (e) {
+      console.warn('Platzprobe', e);
+      if (strom) await strom.abort().catch(() => {});
+      return false;
+    } finally { await wurzel.removeEntry(name).catch(() => {}); }
+  }
+  async function frischesProtokoll() {
+    const d = await dbOeffnen(PUFFER_DB, 1, (x) => x.createObjectStore('puffer'));
+    try {
+      const teil = 'x'.repeat(30000); // klein genug, dass der Browser es nicht in eigene Dateien auslagert
+      for (let runde = 0; runde < 7; runde++) {
+        const tx = schreibTx(d, ['puffer']);
+        for (let i = 0; i < 32; i++) tx.objectStore('puffer').put(teil, i);
+        await txFertig(tx);
+      }
+      const tx = schreibTx(d, ['puffer']);
+      tx.objectStore('puffer').clear();
+      await txFertig(tx);
+    } finally { d.close(); }
+  }
+  /** Vor dem ersten Schreiben nach einem Start oder Fehler */
+  async function schreibenVorbereiten() {
+    if (await platzDa() === false) throw vollFehler();
+    await frischesProtokoll();
+  }
+  let gestoert = false; // letztes Speichern ist am Speicher gescheitert
+
+  /*
+   * Danach trennt der Browser die Verbindung zur Datenbank. Neu öffnen, statt bis zum nächsten Neustart jedes Speichern
+   * scheitern zu lassen. Nie neu anlegen: Wäre die Datenbank weg, bricht das Öffnen ab.
+   */
+  function verbunden() {
+    idb.onversionchange = () => { idb.close(); location.reload(); };
+  }
+  let oeffnet = null;
+  function neuVerbinden() {
+    if (!oeffnet) {
+      const version = idb.version;
+      oeffnet = schreibenVorbereiten()
+        .then(() => dbOeffnen(DB_NAME, version, (d, e) => e.target.transaction.abort()))
+        .then((d) => { try { idb.close(); } catch (e) { /* war schon zu */ } idb = d; verbunden(); gestoert = false; })
+        .finally(() => { oeffnet = null; });
+    }
+    return oeffnet;
+  }
+  /** fn(idb) ausführen; war die Verbindung getrennt (noch nichts passiert), neu öffnen und genau einmal wiederholen */
+  async function mitVerbindung(fn) {
+    if (gestoert) await neuVerbinden();
+    try { return await fn(idb); } catch (e) {
+      if (!e || e.name !== 'InvalidStateError') throw e;
+      await neuVerbinden();
+      return fn(idb);
+    }
+  }
+  /** Roter Balken, solange Speichern scheitert; das nächste gelungene Speichern nimmt ihn weg */
+  function vollHinweis(an) {
+    const da = document.querySelector('.voll-banner');
+    if (!an) { if (da) da.remove(); return; }
+    if (da) return;
+    const b = document.createElement('div');
+    b.className = 'sperr-banner voll-banner';
+    b.setAttribute('role', 'alert');
+    b.innerHTML = '<b>Das Tablet kann gerade nichts speichern.</b> <span>Vielleicht ist kein Platz mehr frei. Bitte nichts ausleihen und dem Team Bescheid sagen.</span>';
+    document.body.prepend(b);
+  }
+
   function schreiben(ops, { trotzSperre = false } = {}) {
     if (!ops.length) return Promise.resolve();
     if (nurLesen && !trotzSperre) return Promise.reject(new Error(`Schreibschutz: ${nurLesen}`));
@@ -5931,27 +6209,37 @@ const Speicher = window.FernSpeicher || (() => {
       gemeldet(ops);
       return Promise.resolve();
     }
-    return new Promise((resolve, reject) => {
-      const stores = [...new Set(ops.map((o) => o.store))];
-      let tx;
+    return mitVerbindung((d) => new Promise((resolve, reject) => {
+      const tx = schreibTx(d, [...new Set(ops.map((o) => o.store))]);
       try {
-        tx = idb.transaction(stores, 'readwrite', { durability: 'strict' });
-      } catch (e) {
-        tx = idb.transaction(stores, 'readwrite');
-      }
-      for (const o of ops) {
-        const s = tx.objectStore(o.store);
-        if (o.clear) s.clear();
-        else if (o.put) s.put(o.put);
-        else s.delete(o.del);
+        for (const o of ops) {
+          const s = tx.objectStore(o.store);
+          if (o.clear) s.clear();
+          else if (o.put) s.put(o.put);
+          else s.delete(o.del);
+        }
+      } catch (e) { // unbrauchbarer Datensatz: alles zurücknehmen, sonst bliebe die Hälfte stehen
+        try { tx.abort(); } catch (x) { /* schon beendet */ }
+        reject(e);
+        return;
       }
       tx.oncomplete = () => {
         cacheAnwenden(ops);
+        vollHinweis(false);
         resolve();
         gemeldet(ops);
       };
       tx.onabort = () => reject(tx.error || new Error('Speichern fehlgeschlagen.'));
       tx.onerror = () => reject(tx.error || new Error('Speichern fehlgeschlagen.'));
+    })).catch((e) => {
+      if (e && (e instanceof TypeError || ['DataError', 'DataCloneError', 'NotFoundError'].includes(e.name))) throw e; // Fehler im Programm, nicht am Speicher
+      console.warn('Speichern fehlgeschlagen', e);
+      gestoert = true;
+      vollHinweis(true);
+      const f = new Error('Das konnte nicht gespeichert werden. Vielleicht ist auf dem Tablet kein Platz mehr frei. Bitte sag dem Team Bescheid.');
+      f.name = (e && e.name) || 'Error';
+      f.ursache = e;
+      throw f;
     });
   }
 
@@ -5993,14 +6281,12 @@ const Speicher = window.FernSpeicher || (() => {
 
   async function snapshotsListe() {
     if (nurArbeitsspeicher) return [];
-    const tx = idb.transaction('snapshots', 'readonly');
-    const keys = await req(tx.objectStore('snapshots').getAllKeys());
+    const keys = await mitVerbindung((d) => req(lesen(d, 'snapshots').getAllKeys()));
     return keys.sort().reverse();
   }
 
   async function snapshotLaden(datum) {
-    const tx = idb.transaction('snapshots', 'readonly');
-    const s = await req(tx.objectStore('snapshots').get(datum));
+    const s = await mitVerbindung((d) => req(lesen(d, 'snapshots').get(datum)));
     return s ? s.daten : null;
   }
 
@@ -6010,6 +6296,7 @@ const Speicher = window.FernSpeicher || (() => {
     if (leer) return;
     const liste = await snapshotsListe();
     if (liste.includes(heute())) return;
+    if (await platzDa() === false) { vollHinweis(true); return; } // warnen, bevor es beim Speichern einer Ausleihe knallt
     const ops = [{ store: 'snapshots', put: { datum: heute(), daten: dump() } }];
     for (const alt of liste.slice(SNAPSHOTS_BEHALTEN - 1)) ops.push({ store: 'snapshots', del: alt });
     await schreiben(ops);
@@ -17982,6 +18269,7 @@ const Admin = (() => {
       // Mail-Zugang (geheimer Schlüssel) gehört nicht in eine Datei
       if (Array.isArray(datei.einstellungen)) datei.einstellungen = datei.einstellungen.filter((r) => !['mail', 'mail_ausgang'].includes(r.schluessel));
       speichereDatei(`kkjr-inventar-update-sicherung-${x.id.slice(0, 19).replace(/[:T]/g, '-')}.json`, JSON.stringify(datei));
+      if (x.fotosFehlen) return Feedback.err(`Datei gespeichert, aber ${x.fotosFehlen} Fotos ließen sich nicht mehr lesen.`);
       Feedback.ok('Datei gespeichert (Download-Ordner)');
     },
     async 'a-upd-zurueck'(el) {
