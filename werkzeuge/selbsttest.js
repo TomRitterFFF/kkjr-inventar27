@@ -1150,6 +1150,55 @@
      * Fernverwaltung (Tablet-Seite des Moduls): Koppeln nur mit Code, Lesen ohne Personen, Schreiben nur Erlaubtes,
      * Konflikt bei veraltetem Stand, Seite für den Laptop mit vorgeschaltetem Modul. Ohne Android-App – Anfragen direkt.
      */
+    async fremddaten() {
+      // Eine manipulierte Sicherung oder ein Laptop darf am Tablet keinen Programmcode ausführen
+      window.__fremdcode = 0;
+      const gift = (v) => `${v}"><img src=x onerror="window.__fremdcode++">`;
+      const probe = document.createElement('div');
+      probe.innerHTML = gift('Gegenprobe');
+      document.body.append(probe);
+      await w(300);
+      probe.remove();
+      pruef(window.__fremdcode === 1, 'Gegenprobe schlägt nicht an');
+      window.__fremdcode = 0;
+      const vorher = Inventar.exportJson();
+      const kopie = (x) => JSON.parse(JSON.stringify(x));
+      const a = kopie(vorher.artikel.find((x) => x.status === 'verfuegbar' && x.gesamtzahl));
+      const nr = Math.max(...vorher.artikel.map((x) => x.id)) + 1000;
+      const boese = { ...a, id: nr, barcode: 'GIFT-1', name: gift('Giftprobe'), eurobox_id: null, gesamtzahl: gift(3), preis: gift(1), mindestbestand: gift(1), platz: gift('R:A:1') };
+      const lager = JSON.stringify({ regale: [{ id: gift('A'), name: gift('Regal'), ebenen: gift(5) }], orte: [{ id: gift('o1'), name: gift('Garage') }] });
+      const bild = 'data:image/png;base64,AA==';
+      try {
+        // Eine ganz normale Sicherung kommt Zeichen für Zeichen zurück, auch mit Anführungszeichen und < > im Text
+        const normal = kopie(vorher);
+        normal.artikel[0].name = 'Kabel „3 m“ <lang> & "rot"';
+        normal.artikel[0].anmerkungen = '5 > 3';
+        await Inventar.importJson(kopie(normal));
+        const zurueck = Inventar.exportJson();
+        for (const s of ['euroboxen', 'artikel', 'vorgaenge', 'vorgang_positionen', 'pakete', 'anleitungen', 'fotos', 'vormerkungen', 'foerderer']) {
+          pruef(JSON.stringify(zurueck[s]) === JSON.stringify(normal[s]), `Normale Sicherung kommt verändert zurück: ${s}`);
+        }
+        await Inventar.importJson({
+          ...kopie(vorher), artikel: [...kopie(vorher.artikel), boese], einstellungen: [{ schluessel: 'lager', wert: lager }],
+          fotos: [...kopie(vorher.fotos || []), { id: `artikel:${nr}`, data: gift('data:image/png;base64,AA') }, { id: `artikel:${a.id}`, data: bild }],
+        });
+        const x = Speicher.get('artikel', nr);
+        pruef(x && x.name === boese.name && ![x.gesamtzahl, x.preis, x.platz].some((v) => /[<>"]/.test(String(v))), 'Fremde Werte nicht entschärft');
+        pruef(!Speicher.foto(`artikel:${nr}`) && Speicher.foto(`artikel:${a.id}`) === bild, 'Fotos falsch geprüft');
+        pruef(!/[<"]/.test(JSON.parse(Speicher.einstellung('lager')).regale[0].id), 'Regal-Kennung nicht entschärft');
+        await kioskStart();
+        klick($1('[data-action="katalog-oeffnen"]'), 'Katalog');
+        await w(400);
+        await adminAuf();
+        for (const t of ['gegenstaende', 'lager', 'etiketten']) { await tab(t); await w(300); }
+        pruef(window.__fremdcode === 0, 'Fremder Programmcode wurde ausgeführt');
+      } finally {
+        await Inventar.importJson(vorher);
+        await kioskStart();
+        delete window.__fremdcode;
+      }
+      return 'Manipulierte Sicherung läuft nicht als Programm · normale Sicherung kommt unverändert zurück';
+    },
     async fernverwaltung() {
       await adminZu();
       await Module.schalten('fern', true);
@@ -1191,6 +1240,12 @@
         && Inventar.druckauftraege().some((x) => x.schluessel === dk), 'Druckauftrag vom Laptop kommt nicht an');
       const anFoto = 'data:image/png;base64,AAAA';
       pruef((await anfrage('POST', '/api/schreiben', { ops: [{ store: 'fotos', put: { id: 'anbild:fern1234', data: anFoto } }] }, t)).s === 200, 'Foto einer Anleitung am Laptop abgewiesen');
+      const giftBild = { id: 'anbild:fern1234', data: `${anFoto}"><img src=x>` };
+      pruef((await anfrage('POST', '/api/schreiben', { ops: [{ store: 'fotos', put: giftBild }] }, t)).s === 400, 'Laptop darf falsches Foto speichern');
+      const vorGift = JSON.parse(JSON.stringify(Speicher.get('artikel', a.id)));
+      pruef((await anfrage('POST', '/api/schreiben', { ops: [{ store: 'artikel', put: { ...vorGift, gesamtzahl: '3<img src=x>' } }] }, t)).s === 200
+        && Speicher.get('artikel', a.id).gesamtzahl === '3‹img src=x›', 'Werte vom Laptop werden nicht entschärft');
+      await Speicher.schreiben([{ store: 'artikel', put: vorGift }]);
       pruef((await anfrage('POST', '/api/schreiben', { ops: [{ store: 'fotos', del: 'anbild:fern1234' }] }, t)).s === 200, 'Anleitungs-Foto lässt sich am Laptop nicht löschen');
       pruef((await anfrage('POST', '/api/schreiben', { ops: [{ store: 'einstellungen', del: dk }] }, t)).s === 200
         && !Inventar.druckauftraege().length, 'Druckauftrag lässt sich nicht zurückziehen');

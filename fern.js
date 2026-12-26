@@ -345,6 +345,9 @@
     function schreiben(s, body) {
       return Speicher.exklusiv(async () => {
         pruefen(body.ops, body.basis);
+        // Was vom Laptop kommt, wird am Tablet angezeigt: nichts davon darf dort als Programm laufen
+        body.ops = body.ops.map((o) => (o.put ? { ...o, put: Inventar.fremdSauber(o.store, o.put) } : o));
+        if (body.ops.some((o) => o.put === null)) throw fehler(400, 'Das Foto hat ein unbekanntes Format.');
         if (!s.gesichert) { // vor der ersten Änderung je Gerät: Sicherung wie vor Updates
           await Speicher.sicherungAnlegen(`vor Fernverwaltung („${s.name}“)`);
           s.gesichert = true;

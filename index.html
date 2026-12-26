@@ -3829,8 +3829,8 @@ function bestandText(a) {
   if (a.pruef_gesperrt) return 'gesperrt – Prüfung fällig';
   if (a.verbrauch && a.gesamtzahl <= 0) return 'gerade leer'; // aufgebraucht – niemand hat es
   if (a.verfuegbar <= 0) return 'gerade alle verliehen';
-  if (a.verfuegbar < a.gesamtzahl) return `${a.verfuegbar} von ${a.gesamtzahl} frei`;
-  return a.gesamtzahl > 1 ? `${a.gesamtzahl} Stück` : '';
+  if (a.verfuegbar < a.gesamtzahl) return `${esc(a.verfuegbar)} von ${esc(a.gesamtzahl)} frei`;
+  return a.gesamtzahl > 1 ? `${esc(a.gesamtzahl)} Stück` : '';
 }
 
 /** Deckkraft einer Dose in Alltagssprache (ältere Einträge haben noch die englischen Wörter aus der Herstellerliste) */
@@ -4348,7 +4348,7 @@ function anleitungBlattHtml(x, bilder = [], neueSeite = false) {
       </header>
       ${anleitungSteckbrief(stil)}
       ${inhalt ? `<div class="an-text">${inhalt}</div>` : ''}
-      ${bilder.map((b, i) => `<figure class="an-seite ${x.text || i ? 'neue-seite' : ''}"><img src="${b}" alt="">
+      ${bilder.map((b, i) => `<figure class="an-seite ${x.text || i ? 'neue-seite' : ''}"><img src="${esc(b)}" alt="">
         ${bilder.length > 1 ? `<figcaption>${esc(x.titel)} · Seite ${i + 1} von ${bilder.length}</figcaption>` : ''}</figure>`).join('')}
       <footer class="an-fuss"><span>${THEMA.organisation} · Stand: ${fmtDatum(x.geaendert_am, false)}</span>
         <span>Bitte nach Gebrauch wieder in die Box legen.</span></footer>
@@ -6539,7 +6539,7 @@ const Inventar = (() => {
         const neu = v.person.trim().replace(/\s+/g, ' ');
         if (neu !== neu.toLowerCase() || e.person === e.person.toLowerCase()) e.person = neu;
         const ps = (pos.get(v.id) || []).sort((a, b) => b.menge - a.menge);
-        e.zuletzt = ps.slice(0, 2).map((p) => `${p.menge}× ${p.artikel_name}`).join(', ') + (ps.length > 2 ? ` und ${ps.length - 2} weitere` : '');
+        e.zuletzt = ps.slice(0, 2).map((p) => `${esc(p.menge)}× ${p.artikel_name}`).join(', ') + (ps.length > 2 ? ` und ${ps.length - 2} weitere` : '');
       }
     }
     return [...m.values()].sort((a, b) => b.letzte.localeCompare(a.letzte) || b.letzteId - a.letzteId).slice(0, 300);
@@ -6601,7 +6601,7 @@ const Inventar = (() => {
           throw new AppFehler(409, `„${a.name}“ ist ${a.status === 'defekt' ? 'gerade kaputt' : 'ausgemustert'} und nicht ausleihbar.`);
         }
         if (a.pruef_gesperrt) throw new AppFehler(409, `„${a.name}“ ist gerade gesperrt: ${a.pruef_gesperrt}. Bitte beim ${THEMA.kurz}-Team melden.`);
-        if (menge > a.verfuegbar) throw new AppFehler(409, `Von „${a.name}“ sind nur noch ${a.verfuegbar} Stück verfügbar.`);
+        if (menge > a.verfuegbar) throw new AppFehler(409, `Von „${a.name}“ sind nur noch ${esc(a.verfuegbar)} Stück verfügbar.`);
         ops.push({
           store: 'vorgang_positionen',
           put: {
@@ -6719,7 +6719,7 @@ const Inventar = (() => {
         if (!a || !a.verbrauch || a.art !== 'spray' || n < 1 || verbrauchProArtikel.has(a.id)) continue;
         const neu = Math.max(ausJetzt.get(a.id) || 0, a.gesamtzahl - n);
         if (neu >= a.gesamtzahl) continue;
-        ops.push({ store: 'artikel', put: mitHistorie({ ...a, gesamtzahl: neu }, histEintrag('gezaehlt', `Leere Dose bei einer Rückgabe: ${a.gesamtzahl} → ${neu}`)) });
+        ops.push({ store: 'artikel', put: mitHistorie({ ...a, gesamtzahl: neu }, histEintrag('gezaehlt', `Leere Dose bei einer Rückgabe: ${esc(a.gesamtzahl)} → ${neu}`)) });
         fremdeDosen.push({ artikel_id: a.id, name: a.name, menge: a.gesamtzahl - neu });
       }
       if (fremdeDosen.length) rueckgabe.dosen_fremd = fremdeDosen;
@@ -7598,7 +7598,7 @@ const Inventar = (() => {
       eintraege.push({
         art: 'ausleihe', id: l.id, person: l.person, von: l.von, bis: ende, offenesEnde: !l.bis,
         ueberfaellig: l.ueberfaellig, bemerkung: l.bemerkung,
-        text: l.positionen.map((p) => `${p.menge}× ${p.artikel_name}`).join(', '),
+        text: l.positionen.map((p) => `${esc(p.menge)}× ${p.artikel_name}`).join(', '),
       });
     }
     for (const v of aktiveVormerkungen()) {
@@ -7606,7 +7606,7 @@ const Inventar = (() => {
       const box = v.box_id ? S.get('euroboxen', v.box_id) : null;
       eintraege.push({
         art: 'vormerkung', id: v.id, person: v.person, von: v.von, bis: v.bis, bemerkung: v.bemerkung,
-        text: (box ? `Box „${box.name}“: ` : '') + v.positionen.map((p) => `${p.menge}× ${p.artikel_name}`).join(', '),
+        text: (box ? `Box „${box.name}“: ` : '') + v.positionen.map((p) => `${esc(p.menge)}× ${p.artikel_name}`).join(', '),
         positionen: v.positionen,
       });
     }
@@ -7692,7 +7692,7 @@ const Inventar = (() => {
       if (!roh) throw new AppFehler(404, 'Gegenstand nicht gefunden.');
       const a = bestand(roh);
       if (a.ausgeliehen > 0) {
-        throw new AppFehler(409, `„${a.name}“ ist noch ausgeliehen (${a.ausgeliehen} Stück) und kann nicht gelöscht werden.`);
+        throw new AppFehler(409, `„${a.name}“ ist noch ausgeliehen (${esc(a.ausgeliehen)} Stück) und kann nicht gelöscht werden.`);
       }
       // Historie bleibt erhalten (Positionen speichern den Artikelnamen)
       const ops = S.alle('vorgang_positionen')
@@ -7714,8 +7714,8 @@ const Inventar = (() => {
   // ---------- Meldungen / Verlauf / Statistik ----------
   /** Position als Text – bei Verbrauchsmaterial mit dem aufgebrauchten Teil ("3× Klebestift aufgebraucht") */
   function positionText(p) {
-    if (!p.verbraucht) return `${p.menge}× ${p.artikel_name}`;
-    return p.menge ? `${p.menge}× ${p.artikel_name} (${p.verbraucht} aufgebraucht)` : `${p.verbraucht}× ${p.artikel_name} aufgebraucht`;
+    if (!p.verbraucht) return `${esc(p.menge)}× ${p.artikel_name}`;
+    return p.menge ? `${esc(p.menge)}× ${p.artikel_name} (${esc(p.verbraucht)} aufgebraucht)` : `${esc(p.verbraucht)}× ${p.artikel_name} aufgebraucht`;
   }
 
   function mitPositionenText(v, pos = positionenNachVorgang()) {
@@ -7807,7 +7807,7 @@ const Inventar = (() => {
           }
           const fehlt = (d.fehlt || []).filter((f) => (typ === 'artikel' ? f.artikel_id === id : selbst));
           if (fehlt.length) {
-            liste.push({ ...basis, id: `v${v.id}f${d.typ}${d.id}`, typ: 'fehlt', text: fehlt.map((f) => `${f.menge}× ${f.name}`).join(', ') });
+            liste.push({ ...basis, id: `v${v.id}f${d.typ}${d.id}`, typ: 'fehlt', text: fehlt.map((f) => `${esc(f.menge)}× ${f.name}`).join(', ') });
           }
         }
       } else {
@@ -8119,7 +8119,7 @@ const Inventar = (() => {
         const neu = n + (aus.get(a.id) || 0);
         if (neu === a.gesamtzahl) continue;
         ops.push({ store: 'artikel', put: mitHistorie({ ...a, gesamtzahl: neu },
-          histEintrag('gezaehlt', `Bestand gezählt: ${a.gesamtzahl} → ${neu}${aus.get(a.id) ? ` (davon ${aus.get(a.id)} verliehen)` : ''}`)) });
+          histEintrag('gezaehlt', `Bestand gezählt: ${esc(a.gesamtzahl)} → ${neu}${aus.get(a.id) ? ` (davon ${aus.get(a.id)} verliehen)` : ''}`)) });
       }
       if (ops.length) await S.schreiben(ops);
       return ops.length;
@@ -8322,6 +8322,33 @@ const Inventar = (() => {
     return toCsv(quellen[tabelle]());
   }
 
+  // ---------- Schutz vor eingeschleustem Programmcode ----------
+  // Alles, was nicht hier am Gerät eingegeben wurde (Sicherungsdatei, Laptop), geht durch fremdSauber(). Freitexte bleiben wörtlich,
+  // denn die Anzeige maskiert sie mit esc(). In allen anderen Feldern werden < > " ` durch ähnliche Zeichen ersetzt.
+  const FREITEXT = new Set(['name', 'titel', 'text', 'bezeichnung', 'barcode', 'person', 'telefon', 'kontakt', 'bemerkung', 'anmerkungen', 'anmerkung', 'notiz',
+    'wunsch', 'zustand_rueckgabe', 'kaputt', 'lagerort', 'beschreibung', 'artikel_name', 'box_name', 'grund', 'projekt', 'aktenzeichen',
+    'ansprechpartner', 'autoren', 'verlag', 'regie', 'genres', 'bedingungen', 'organisation', 'anschrift', 'ablage', 'kopfzeile']);
+  const BILD_DATEN = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]*$/;
+  const harmlos = (s) => s.replace(/[<>"`]/g, (c) => ({ '<': '‹', '>': '›', '"': '”', '`': '´' }[c]));
+  function sauberWert(v, feld) {
+    if (Array.isArray(v)) return v.map((x) => sauberWert(x, feld));
+    if (v && typeof v === 'object') {
+      return Object.fromEntries(Object.entries(v).filter(([k]) => k !== '__proto__').map(([k, x]) => [harmlos(k), sauberWert(x, k)]));
+    }
+    if (typeof v !== 'string' || FREITEXT.has(feld)) return v;
+    if (feld === 'hex' && !/^#[0-9a-f]{3,8}$/i.test(v)) return null; // landet als Farbe im Stil
+    return harmlos(v);
+  }
+  /** Einen fremden Datensatz entschärfen; ein Foto, das keines ist, ergibt null */
+  function fremdSauber(store, row) {
+    if (!row || typeof row !== 'object') return row;
+    if (store === 'fotos') return typeof row.id === 'string' && BILD_DATEN.test(row.data) ? { ...row, id: harmlos(row.id) } : null;
+    if (store !== 'einstellungen') return sauberWert(row, '');
+    let wert = row.wert;
+    try { wert = JSON.stringify(sauberWert(JSON.parse(wert), '')); } catch (e) { wert = typeof wert === 'string' ? harmlos(wert) : null; }
+    return { ...row, schluessel: harmlos(String(row.schluessel)), wert };
+  }
+
   /** Prüft eine Sicherungsdatei und ersetzt damit alle Inventardaten */
   function importJson(daten) {
     return S.exklusiv(async () => {
@@ -8344,10 +8371,12 @@ const Inventar = (() => {
           if (!row || !Number.isInteger(row.id)) throw new AppFehler(400, `Ungültiger Eintrag in „${s}“.`);
         }
       }
+      for (const s of stores) daten[s] = daten[s].map((row) => fremdSauber(s, row));
+      if (Array.isArray(daten.fotos)) daten.fotos = daten.fotos.map((f) => fremdSauber('fotos', f)).filter(Boolean);
       await S.ersetzen(daten);
       // Ältere Sicherungen und Tagesstände haben keine Einstellungen: dann bleibt alles, wie es ist
       const einst = (Array.isArray(daten.einstellungen) ? daten.einstellungen : []).filter((r) => r && typeof r.schluessel === 'string' && inSicherung(r.schluessel));
-      if (einst.length) await S.schreiben(einst.map((r) => ({ store: 'einstellungen', put: { schluessel: r.schluessel, wert: r.wert } })));
+      if (einst.length) await S.schreiben(einst.map((r) => ({ store: 'einstellungen', put: fremdSauber('einstellungen', { schluessel: r.schluessel, wert: r.wert }) })));
       return stores.reduce((o, s) => ({ ...o, [s]: daten[s].length }), {});
     });
   }
@@ -8680,7 +8709,7 @@ const Inventar = (() => {
         else status = f.platz && f.platz !== s.platz ? 'falsch' : 'ok';
         if (s.typ === 'artikel' && f.menge != null && x) {
           const erwartet = x.gesamtzahl - (aus.get(x.id) || 0);
-          if (f.menge < erwartet) info.push(`nur ${f.menge} von ${erwartet} Stück gezählt`);
+          if (f.menge < erwartet) info.push(`nur ${esc(f.menge)} von ${erwartet} Stück gezählt`);
         }
       } else if (s.typ === 'box') {
         const st = boxStatus(s.id);
@@ -8701,7 +8730,7 @@ const Inventar = (() => {
       }
       if (s.typ === 'artikel' && !f && x) {
         const n = aus.get(x.id) || 0;
-        if (n && status !== 'verliehen') info.push(`${n} von ${x.gesamtzahl} Stück verliehen`);
+        if (n && status !== 'verliehen') info.push(`${n} von ${esc(x.gesamtzahl)} Stück verliehen`);
       }
       zeilen.push({
         typ: s.typ, id: s.id, name: s.name, barcode: s.barcode, soll: s.platz, soll_text: s.platz ? platzText(s.platz) : '',
@@ -8810,7 +8839,7 @@ const Inventar = (() => {
         if (neu === a.gesamtzahl) continue;
         aenderungen.push({ name: a.name, vorher: a.gesamtzahl, nachher: neu });
         ops.push({ store: 'artikel', put: { ...a, gesamtzahl: neu,
-          anmerkungen: [a.anmerkungen, `Inventur ${heute().split('-').reverse().join('.')}: Bestand ${a.gesamtzahl} → ${neu}`].filter(Boolean).join('\n').slice(0, 2000) } });
+          anmerkungen: [a.anmerkungen, `Inventur ${heute().split('-').reverse().join('.')}: Bestand ${esc(a.gesamtzahl)} → ${neu}`].filter(Boolean).join('\n').slice(0, 2000) } });
       }
       await S.schreiben(ops);
     });
@@ -9199,7 +9228,7 @@ const Inventar = (() => {
     etikettText, mittelgeberListe, mittelgeberSpeichern, mittelgeberLoeschen, mittelgeberSetzen, mittelgeberMigrieren,
     inventarliste, inventarCsv,
     login, pinAendern, pinPruefen, pinIstStandard,
-    exportJson, exportCsv, importJson, sicherungErstellt, beispieldaten, testdatenLaden, testdatenEntfernen, testdatenVorhanden,
+    exportJson, exportCsv, importJson, fremdSauber, sicherungErstellt, beispieldaten, testdatenLaden, testdatenEntfernen, testdatenVorhanden,
     HISTORIE_TYPEN, historie, historieEintragen, meldungReparaturEintragen,
     pruefStatus, pruefSperre, pruefungSpeichern, pruefungLoeschen, pruefungErledigt, faelligkeiten,
     einkaufsliste, mindestVorschlaege, mindestbestaendeSetzen, statistikMonatMerken, anleitungAufruf, anleitungAufrufe, farbStatistik, auffuellen, bestandGezaehlt, WUNSCH_ARTEN, WUNSCH_STATUS, wuensche, wunschAnlegen, wunschErledigt, wunschSetzen, wunschLoeschen, unterschrift, unterschriftSpeichern,
@@ -9844,14 +9873,14 @@ const Mail = (() => {
         `Leihvertrag:  ${v.unterschrift ? 'am Tablet unterschrieben ✓' : 'auf Papier – liegt im Fach'}`,
         `Umfang:  ${n} Stück, ${v.positionen.length} ${v.positionen.length === 1 ? 'Gegenstand' : 'verschiedene Gegenstände'}`,
       ].filter(Boolean).join('\n'),
-      abschnitt('AUSGELIEHEN', v.positionen.map((p) => `${p.menge}× ${p.artikel_name}`)),
+      abschnitt('AUSGELIEHEN', v.positionen.map((p) => `${esc(p.menge)}× ${p.artikel_name}`)),
     ])];
   }
 
   function rueckgabeMail(v) {
     const ausleihen = [...new Set(v.positionen.map((p) => (Speicher.get('vorgang_positionen', p.bezug_position_id) || {}).vorgang_id).filter(Boolean))];
     const offen = Inventar.laufendeAusleihen().filter((a) => ausleihen.includes(a.id));
-    const offenPos = offen.flatMap((a) => a.positionen.map((p) => `${p.menge}× ${p.artikel_name}`));
+    const offenPos = offen.flatMap((a) => a.positionen.map((p) => `${esc(p.menge)}× ${p.artikel_name}`));
     const offenStueck = offen.reduce((s, a) => s + a.positionen.reduce((t, p) => t + (p.menge || 0), 0), 0);
     const gemeldet = v.defekt && v.zustand_rueckgabe ? String(v.zustand_rueckgabe).split('\n').filter(Boolean) : [];
     const symbol = gemeldet.length ? '⚠️' : v.wunsch ? '💬' : offen.length ? '⏳' : '✅';
@@ -9875,7 +9904,7 @@ const Mail = (() => {
     const abschnitte = [];
     const ueber = Inventar.laufendeAusleihen().filter((v) => v.ueberfaellig);
     if (ueber.length) abschnitte.push(['⏰', 'ÜBERFÄLLIGE AUSLEIHEN', 'überfällig', ueber.map((v) => `Nr. ${v.id} – sollte am ${datumText(v.bis)} zurück sein: `
-      + v.positionen.map((p) => `${p.menge}× ${p.artikel_name}`).join(', ')), 'Überfällige nachfragen: Verwaltung → Ausgeliehen → „Überfällig“']);
+      + v.positionen.map((p) => `${esc(p.menge)}× ${p.artikel_name}`).join(', ')), 'Überfällige nachfragen: Verwaltung → Ausgeliehen → „Überfällig“']);
     const meldungen = Speicher.alle('vorgaenge').filter((v) => v.typ === 'rueckgabe' && v.status === 'meldung_offen')
       .flatMap((v) => [
         v.defekt && !v.schaden_erledigt && v.zustand_rueckgabe ? `${datumText(v.datum.slice(0, 10))}: ${String(v.zustand_rueckgabe).replace(/\n/g, '; ')}` : null,
@@ -9889,10 +9918,10 @@ const Mail = (() => {
     if (pruef.length) abschnitte.push(['📅', 'PRÜF- UND ABLAUFTERMINE', 'Prüftermin', pruef.map((x) => `${x.p.bezeichnung} – ${x.typ === 'box' ? 'Box ' : ''}„${x.name}“: `
       + (x.status === 'ueberfaellig' ? `überfällig seit ${datumText(x.p.faellig)}` : `fällig am ${datumText(x.p.faellig)}`)), 'Prüfung erledigt? Im Detail der Box bzw. des Gegenstands → Prüfungen → „Erledigt“']);
     const defekt = Inventar.alleArtikel().filter((a) => a.status === 'defekt');
-    if (defekt.length) abschnitte.push(['🔧', 'DEFEKTE GEGENSTÄNDE', 'defekt', defekt.map((a) => `${a.gesamtzahl}× ${a.name}${a.box_name ? ` (Box „${a.box_name}“)` : ''}`), null]);
+    if (defekt.length) abschnitte.push(['🔧', 'DEFEKTE GEGENSTÄNDE', 'defekt', defekt.map((a) => `${esc(a.gesamtzahl)}× ${a.name}${a.box_name ? ` (Box „${a.box_name}“)` : ''}`), null]);
     const einkauf = Inventar.einkaufsliste();
     if (einkauf.length) abschnitte.push(['🛒', 'NACHKAUFEN (unter Mindestbestand)', 'nachkaufen',
-      einkauf.map((a) => `${a.name}: ${a.nachkaufen} nachkaufen (${a.gesamtzahl} da, mindestens ${a.mindestbestand})`), 'Einkaufsliste drucken: Verwaltung → Start → „Einkaufsliste“']);
+      einkauf.map((a) => `${a.name}: ${esc(a.nachkaufen)} nachkaufen (${esc(a.gesamtzahl)} da, mindestens ${esc(a.mindestbestand)})`), 'Einkaufsliste drucken: Verwaltung → Start → „Einkaufsliste“']);
     if (!abschnitte.length && einstellungen().nurWennEtwas && !immer) return null;
     const st = Inventar.statistik();
     const tag = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -10148,7 +10177,7 @@ function regalGrafik(markiert, opts = {}) {
     const hatZiel = Boolean(markiert && markiert.startsWith(`R:${r.id}:`));
     return `
       <section class="rg-regal ${hatZiel ? 'hat-ziel' : ''}">
-        <header class="rg-kopf"><b>${Icon.regal} ${esc(r.name)}</b><span>${r.ebenen} Ebenen${opts.inhalt ? (() => {
+        <header class="rg-kopf"><b>${Icon.regal} ${esc(r.name)}</b><span>${esc(r.ebenen)} Ebenen${opts.inhalt ? (() => {
           const n = Array.from({ length: r.ebenen }, (_, i) => anzahl(`R:${r.id}:${i + 1}`)).reduce((s, x) => s + x, 0);
           return n ? ` · ${n} ${n === 1 ? 'Teil' : 'Teile'}` : ' · leer';
         })() : ''}</span></header>
@@ -10538,7 +10567,7 @@ const Etiketten = (() => {
     if (!x) return null;
     // Inhalt der Box für große Etiketten (50 × 80 mm)
     const inhalt = e.typ === 'box' ? Speicher.alle('artikel').filter((a) => a.eurobox_id === e.id && a.status !== 'ausgemustert')
-      .map((a) => `${a.gesamtzahl > 1 ? `${a.gesamtzahl}× ` : ''}${a.name}`) : [];
+      .map((a) => `${a.gesamtzahl > 1 ? `${esc(a.gesamtzahl)}× ` : ''}${a.name}`) : [];
     return { typ: e.typ, id: e.id, name: x.name, barcode: x.barcode, foerderung: Inventar.etikettText(x.foerderer_id), inhalt };
   }
 
@@ -11121,7 +11150,7 @@ const Vertrag = (() => {
     const zeilen = vorgang.positionen.map((p) => {
       const a = p.artikel_id ? Speicher.get('artikel', p.artikel_id) : null;
       const b = a && a.eurobox_id ? Speicher.get('euroboxen', a.eurobox_id) : null;
-      return `<tr><td class="r">${p.menge}</td><td>${esc(p.artikel_name)}</td>
+      return `<tr><td class="r">${esc(p.menge)}</td><td>${esc(p.artikel_name)}</td>
         <td class="mono">${esc((a && a.barcode) || '')}</td><td>${esc(b ? b.name : '')}</td><td class="haken"></td></tr>`;
     }).join('');
     const vm = vorgang.vormerkung_id ? Speicher.get('vormerkungen', vorgang.vormerkung_id) : null;
@@ -11154,7 +11183,7 @@ const Vertrag = (() => {
             und müssen nicht zurückgebracht werden:</p>
           <table class="v-liste">
             <thead><tr><th class="r">Anz.</th><th>Bezeichnung</th><th>Grund</th></tr></thead>
-            <tbody>${vorgang.fehlteile_bei_ausleihe.map((f) => `<tr><td class="r">${f.menge}</td><td>${esc(f.artikel_name)}</td><td>${esc(f.grund)}</td></tr>`).join('')}</tbody>
+            <tbody>${vorgang.fehlteile_bei_ausleihe.map((f) => `<tr><td class="r">${esc(f.menge)}</td><td>${esc(f.artikel_name)}</td><td>${esc(f.grund)}</td></tr>`).join('')}</tbody>
           </table>` : ''}
         <h2>Bedingungen</h2>
         <div class="v-bedingungen">${esc(e.bedingungen)}</div>
@@ -11163,7 +11192,7 @@ const Vertrag = (() => {
         <div class="v-unterschriften">
           ${vorgang.unterschrift && Inventar.unterschrift(vorgang.id) ? `
           <div><span class="v-text">${datumLang(vorgang.unterschrift.am)}, ${String(vorgang.unterschrift.am).slice(11, 16)} Uhr (am Tablet)</span>Ort, Datum</div>
-          <div><span class="v-bild"><img src="${Inventar.unterschrift(vorgang.id)}" alt="Unterschrift"></span>Unterschrift ${esc(vorgang.unterschrift.name || vorgang.person)}</div>` : `
+          <div><span class="v-bild"><img src="${esc(Inventar.unterschrift(vorgang.id))}" alt="Unterschrift"></span>Unterschrift ${esc(vorgang.unterschrift.name || vorgang.person)}</div>` : `
           <div><span></span>Ort, Datum</div>
           <div><span></span>Unterschrift Entleiher/in</div>`}
           ${e.unterschriftKkjr ? `<div><span></span>Unterschrift ${THEMA.kurz}</div>` : ''}
@@ -11588,7 +11617,7 @@ const Admin = (() => {
 
   const bildFoto = (typ, id, icon) => {
     const f = Inventar.foto(typ, id);
-    return f ? `<img src="${f}" alt="">` : icon;
+    return f ? `<img src="${esc(f)}" alt="">` : icon;
   };
 
   /** Liste links, Details rechts – am Handy (schmal) entweder Liste ODER Detail, mit „Zur Liste“ */
@@ -11788,7 +11817,7 @@ const Admin = (() => {
     const liste = alle.filter((x) => merkmal[f](x) && (!t || `${x.b.name} ${x.b.barcode} ${x.b.ort || ''}`.toLowerCase().includes(t)));
     const zahl = (k) => alle.filter(merkmal[k]).length;
     const badges = ({ b, st }) => [
-      st && st.unterwegs ? badge('blau', 'ausgeliehen') : b.ausgeliehen ? badge('blau', `${b.ausgeliehen} Stk. verliehen`) : '',
+      st && st.unterwegs ? badge('blau', 'ausgeliehen') : b.ausgeliehen ? badge('blau', `${esc(b.ausgeliehen)} Stk. verliehen`) : '',
       luecke(st).length ? badge('orange', `${luecke(st).reduce((n, x) => n + x.menge, 0)} fehlen`) : '',
       b.platz ? '' : badge('orange', 'kein Platz'),
     ].join('');
@@ -11816,7 +11845,7 @@ const Admin = (() => {
     const inhalt = A.artikel.filter((a) => a.eurobox_id === b.id && a.status !== 'ausgemustert');
     const fehlt = st && !st.unterwegs && !st.vollstaendig ? `
       <div class="hinweis ${st.fehlend.some((f) => f.grund !== 'verliehen') ? 'warn' : ''}">${Icon.info}<span><b>Gerade nicht in der Box:</b>
-        <ul>${st.fehlend.map((f) => `<li>${f.menge}× ${esc(f.artikel_name)} – ${esc(f.text)}</li>`).join('')}</ul></span></div>` : '';
+        <ul>${st.fehlend.map((f) => `<li>${esc(f.menge)}× ${esc(f.artikel_name)} – ${esc(f.text)}</li>`).join('')}</ul></span></div>` : '';
     return detail({
       bild: bildFoto('box', b.id, Icon.box),
       titel: esc(b.name),
@@ -11835,7 +11864,7 @@ const Admin = (() => {
         [`Inhalt <span class="pill">${inhalt.length}</span>`, `${fehlt}
           ${inhalt.length ? `<div class="d-liste">${inhalt.map((a) => `
             <button class="d-zeile" data-action="a-waehle" data-seite="gegenstaende" data-id="${a.id}">
-              <b>${esc(a.name)}</b><span class="meta">${a.verfuegbar} von ${a.gesamtzahl} da</span>
+              <b>${esc(a.name)}</b><span class="meta">${esc(a.verfuegbar)} von ${esc(a.gesamtzahl)} da</span>
               ${vbBadge(a)}${a.status !== 'verfuegbar' ? statusBadge(a.status) : ''}${Icon.arrowRight}</button>`).join('')}</div>`
             : leerZeile('Noch nichts in dieser Box.')}
           <div class="btn-row wrap d-unter">
@@ -11875,7 +11904,7 @@ const Admin = (() => {
     const f = merkmal[A.f.gegenstaende] ? A.f.gegenstaende : 'alle';
     const zahl = (k) => A.artikel.filter(merkmal[k]).length;
     const liste = A.artikel.filter((a) => merkmal[f](a) && (!t || Inventar.suchText(a).includes(t)));
-    const badges = (a) => `${a.art === 'film' && a.film ? fskBadge(a.film.fsk, true) : ''}${vbBadge(a)}${a.status !== 'verfuegbar' ? statusBadge(a.status) : ''}${a.ausgeliehen ? badge('blau', `${a.ausgeliehen} verliehen`) : ''}`;
+    const badges = (a) => `${a.art === 'film' && a.film ? fskBadge(a.film.fsk, true) : ''}${vbBadge(a)}${a.status !== 'verfuegbar' ? statusBadge(a.status) : ''}${a.ausgeliehen ? badge('blau', `${esc(a.ausgeliehen)} verliehen`) : ''}`;
     ersteWahl('gegenstaende', A.artikel, liste);
     const gewaehlt = A.artikel.find((a) => a.id === A.auswahl.gegenstaende);
     return `
@@ -11892,7 +11921,7 @@ const Admin = (() => {
       ${listeDetail(
         liste.length ? liste.map((a) => zeile({
           seite: 'gegenstaende', id: a.id, bild: a.art === 'spray' ? artSymbol(a) : bildFoto('artikel', a.id, artSymbol(a)), titel: esc(a.name),
-          meta: `${artKurz(a) ? `${esc(artKurz(a))} · ` : ''}${a.box_name ? `in „${esc(a.box_name)}“` : esc(Inventar.ortText(a) || 'ohne Box, kein Platz')} · ${a.verfuegbar} von ${a.gesamtzahl} da`,
+          meta: `${artKurz(a) ? `${esc(artKurz(a))} · ` : ''}${a.box_name ? `in „${esc(a.box_name)}“` : esc(Inventar.ortText(a) || 'ohne Box, kein Platz')} · ${esc(a.verfuegbar)} von ${esc(a.gesamtzahl)} da`,
           badges: badges(a),
         })).join('') : leer(Icon.tag, A.artikel.length ? 'Kein Gegenstand passt zu Suche oder Filter.' : 'Noch keine Gegenstände angelegt.',
           A.artikel.length ? '' : `<button class="btn primary" data-action="a-art-neu">${Icon.plus} Neuer Gegenstand</button>`),
@@ -11914,11 +11943,11 @@ const Admin = (() => {
       abschnitte: [
         artAbschnitt(a),
         ['Steckbrief', steckbrief([
-          ['Anzahl', `<b>${a.gesamtzahl}</b> Stück · ${a.verfuegbar} da${a.ausgeliehen ? ` · ${a.ausgeliehen} verliehen` : ''}`],
+          ['Anzahl', `<b>${esc(a.gesamtzahl)}</b> Stück · ${esc(a.verfuegbar)} da${a.ausgeliehen ? ` · ${esc(a.ausgeliehen)} verliehen` : ''}`],
           ['Box', `${boxSelect(a.eurobox_id, `data-move="${a.id}" aria-label="Box für ${esc(a.name)}"`)}`, true],
           ['Platz', a.eurobox_id ? `wie die Box: ${esc(a.box_lagerort || 'kein fester Platz')}` : esc(Inventar.ortText(a) || '') || '<span class="rot-text">kein fester Platz</span>', true],
           ['Status', `${statusBadge(a.status)}${a.pruef_gesperrt ? ` ${badge('rot', 'gesperrt')} <small class="meta">${esc(a.pruef_gesperrt)}</small>` : ''}`],
-          ['Verbrauch', a.verbrauch ? `${vbBadge(a)}${a.mindestbestand ? ` mind. ${a.mindestbestand}${a.gesamtzahl < a.mindestbestand
+          ['Verbrauch', a.verbrauch ? `${vbBadge(a)}${a.mindestbestand ? ` mind. ${esc(a.mindestbestand)}${a.gesamtzahl < a.mindestbestand
             ? ` · <b class="orange-text">${a.mindestbestand - a.gesamtzahl} nachkaufen</b>` : ''}` : ''}` : '', true],
           ['Mittelgeber', esc(Inventar.etikettText(a.foerderer_id)) || '–'],
           ['Anschaffung', a.anschaffung ? esc(a.anschaffung.length === 4 ? a.anschaffung : fmtDatum(a.anschaffung, false)) : ''],
@@ -12100,9 +12129,9 @@ const Admin = (() => {
           ${liste.map((a) => `
           <div class="einkauf-zeile" data-ek="${a.id}">
             <div class="ek-was">${a.art === 'spray' && a.farbe ? farbFleck(a.farbe) : ''}<span><b>${esc(a.name)}</b>${ekZusatz(a) ? `<small>${esc(ekZusatz(a))}</small>` : ''}</span></div>
-            <div class="ek-stand"><b>${a.gesamtzahl}</b><small>mind. ${a.mindestbestand}</small></div>
-            <div><span class="badge orange">${a.nachkaufen} Stück</span></div>
-            <input type="number" min="1" inputmode="numeric" value="${a.nachkaufen}" aria-label="Gekaufte Anzahl für ${esc(a.name)}">
+            <div class="ek-stand"><b>${esc(a.gesamtzahl)}</b><small>mind. ${esc(a.mindestbestand)}</small></div>
+            <div><span class="badge orange">${esc(a.nachkaufen)} Stück</span></div>
+            <input type="number" min="1" inputmode="numeric" value="${esc(a.nachkaufen)}" aria-label="Gekaufte Anzahl für ${esc(a.name)}">
             <button class="btn small secondary" data-ek-ok="${a.id}">${Icon.check} Aufgefüllt</button>
           </div>`).join('')}</div>`
         : `<div class="ek-kopf"><p class="meta">Alles ausreichend da. 👍 Verbrauchsmaterial und Mindestbestand legst du beim Bearbeiten eines Gegenstands fest.</p>${werkzeuge}</div>`,
@@ -12117,7 +12146,7 @@ const Admin = (() => {
         const z = ok.closest('[data-ek]');
         try {
           const a = await Inventar.auffuellen(Number(ok.dataset.ekOk), $('input', z).value);
-          Feedback.ok(`„${a.name}“ aufgefüllt – jetzt ${a.gesamtzahl}`);
+          Feedback.ok(`„${a.name}“ aufgefüllt – jetzt ${esc(a.gesamtzahl)}`);
           Modal.close();
           await neuLaden();
           einkaufListe();
@@ -12135,7 +12164,7 @@ const Admin = (() => {
           <tbody>${liste.map((a) => `<tr><td>☐</td><td>${a.art === 'spray' && a.farbe && a.farbe.hex
             ? `<span class="ek-farbe" style="background:${esc(a.farbe.hex)}"></span>` : ''}${esc(a.name)}${a.art === 'spray' && a.farbe
             ? `<br><small>${esc([Medien.MARKEN[a.farbe.marke], a.farbe.linie ? Medien.linieKurz(a.farbe.linie).replace(/^(Montana|Loop|Molotow)\s*/, '') : '', a.farbe.code].filter(Boolean).join(' · '))}</small>` : ''}</td>
-            <td class="r"><b>${a.nachkaufen}</b></td><td class="r">${a.gesamtzahl} / ${a.mindestbestand}</td></tr>`).join('')}</tbody></table></div>`);
+            <td class="r"><b>${esc(a.nachkaufen)}</b></td><td class="r">${esc(a.gesamtzahl)} / ${esc(a.mindestbestand)}</td></tr>`).join('')}</tbody></table></div>`);
       }
     });
   }
@@ -12311,7 +12340,7 @@ const Admin = (() => {
           return `
           <div class="vz-zeile ${ist === undefined ? '' : diff ? 'abweichung' : 'passt'} ${st.zuletzt === a.id ? 'zuletzt' : ''}" data-vz-id="${a.id}">
             <span class="vz-bild">${a.art === 'spray' && a.farbe ? farbFleck(a.farbe, 'fuellt') : artSymbol(a)}</span>
-            <span class="vz-name"><b>${esc(a.name)}</b><small>Soll im Regal: ${soll}${a.ausgeliehen ? ` · ${a.ausgeliehen} verliehen` : ''}${a.box_name ? ` · Box „${esc(a.box_name)}“` : ''}</small></span>
+            <span class="vz-name"><b>${esc(a.name)}</b><small>Soll im Regal: ${soll}${a.ausgeliehen ? ` · ${esc(a.ausgeliehen)} verliehen` : ''}${a.box_name ? ` · Box „${esc(a.box_name)}“` : ''}</small></span>
             <span class="vz-diff">${diff === null ? '' : diff === 0 ? badge('gruen', 'passt') : badge(diff < 0 ? 'orange' : 'blau', `${diff > 0 ? '+' : ''}${diff}`)}</span>
             <span class="stepper">
               <button type="button" data-vz-d="-1" ${!ist ? 'disabled' : ''} aria-label="weniger">−</button>
@@ -12570,7 +12599,7 @@ const Admin = (() => {
       const summe = summeVon(r);
       return `
         <section class="lk-karte lk-regal">
-          <header class="rg-kopf"><b>${Icon.regal} ${esc(r.name)}</b><span>${r.ebenen} Ebenen · ${summe ? `${summe} ${summe === 1 ? 'Teil' : 'Teile'}` : 'leer'}</span></header>
+          <header class="rg-kopf"><b>${Icon.regal} ${esc(r.name)}</b><span>${esc(r.ebenen)} Ebenen · ${summe ? `${summe} ${summe === 1 ? 'Teil' : 'Teile'}` : 'leer'}</span></header>
           <div class="lk-ebenen">${ebenen.map((e) => {
             const p = `R:${r.id}:${e}`;
             return fach(p, `Ebene ${e}`, `<span class="rg-nr">${e}</span>`, karte.get(p) || leer);
@@ -12775,7 +12804,7 @@ const Admin = (() => {
         input = `<input type="file" accept="image/*" capture="environment" data-foto-datei hidden>
           <input type="hidden" name="${f.name}" value="__gleich" data-foto-feld>
           <span class="foto-feld">
-            <span class="foto-vorschau" data-foto-vorschau>${v ? `<img src="${v}" alt="">` : `${Icon.camera}<small>Noch kein Foto</small>`}</span>
+            <span class="foto-vorschau" data-foto-vorschau>${v ? `<img src="${esc(v)}" alt="">` : `${Icon.camera}<small>Noch kein Foto</small>`}</span>
             <span class="foto-knoepfe">
               <button type="button" class="btn secondary" data-foto-neu>${Icon.camera} ${v ? 'Neues Foto' : 'Foto aufnehmen'}</button>
               <button type="button" class="btn ghost" data-foto-weg ${v ? '' : 'hidden'}>${Icon.trash} Foto entfernen</button>
@@ -12926,7 +12955,7 @@ const Admin = (() => {
     if (fotoDatei) {
       const setzen = (data) => {
         $('[data-foto-feld]', form).value = data || '';
-        $('[data-foto-vorschau]', form).innerHTML = data ? `<img src="${data}" alt="">` : `${Icon.camera}<small>Kein Foto</small>`;
+        $('[data-foto-vorschau]', form).innerHTML = data ? `<img src="${esc(data)}" alt="">` : `${Icon.camera}<small>Kein Foto</small>`;
         $('[data-foto-weg]', form).hidden = !data;
         $('[data-foto-neu]', form).innerHTML = `${Icon.camera} ${data ? 'Neues Foto' : 'Foto aufnehmen'}`;
       };
@@ -13152,7 +13181,7 @@ const Admin = (() => {
           const blob = await Medien.coverHolen(b.cover);
           if (blob) {
             fotoFeld.value = await fotoVerkleinern(blob, 600, 0.8);
-            $('[data-foto-vorschau]', form).innerHTML = `<img src="${fotoFeld.value}" alt="">`;
+            $('[data-foto-vorschau]', form).innerHTML = `<img src="${esc(fotoFeld.value)}" alt="">`;
             $('[data-foto-weg]', form).hidden = false;
           }
         }
@@ -13457,7 +13486,7 @@ const Admin = (() => {
       let ergebnis = null;
       const m = Modal.open({
         title: 'Gibt es schon',
-        body: `<p class="confirm-text">${text || `„${esc(a.name)}“ gibt es schon`} – ${esc(standort(a))}, ${a.gesamtzahl} Stück.</p>
+        body: `<p class="confirm-text">${text || `„${esc(a.name)}“ gibt es schon`} – ${esc(standort(a))}, ${esc(a.gesamtzahl)} Stück.</p>
           <p class="meta">Ein weiteres Exemplar? Dann einfach die Anzahl erhöhen – so bleibt alles in einem Eintrag.</p>`,
         footer: `<button class="btn ghost" data-action="modal-close">Abbrechen</button>
           ${neuErlaubt ? '<button class="btn secondary" data-doppelt="neu">Trotzdem neu anlegen</button>' : ''}
@@ -13472,7 +13501,7 @@ const Admin = (() => {
     try {
       const neu = await Inventar.auffuellen(a.id, 1);
       if (assistentFenster && assistentFenster.isConnected && Modal.top() === assistentFenster) Modal.close();
-      Feedback.ok(`„${neu.name}“: jetzt ${neu.gesamtzahl} Stück`);
+      Feedback.ok(`„${neu.name}“: jetzt ${esc(neu.gesamtzahl)} Stück`);
       await neuLaden();
     } catch (err) { Feedback.err(err.message); }
   }
@@ -13707,7 +13736,7 @@ const Admin = (() => {
     const autoren = Array.isArray(b.autoren) ? b.autoren.join(', ') : b.autoren || '';
     return `
       <div class="w-buch">
-        <span class="w-cover">${x.cover ? `<img src="${x.cover}" alt="">` : Icon.book}</span>
+        <span class="w-cover">${x.cover ? `<img src="${esc(x.cover)}" alt="">` : Icon.book}</span>
         <div class="w-buch-info">
           <div class="feld-zeile">
             <input id="w-isbn" data-halten type="text" inputmode="numeric" maxlength="20" autocomplete="off"
@@ -13715,7 +13744,7 @@ const Admin = (() => {
             <button type="button" class="btn secondary" data-w-isbn>${Icon.search} Nachschlagen</button>
           </div>
           ${st ? `<p class="w-buch-status ${st[0]}">${st[0] === 'laden' ? '<span class="spinner klein"></span>' : ''}${esc(st[1])}</p>` : ''}
-          ${autoren || b.verlag || b.jahr ? `<p class="w-buch-meta">${autoren ? `<b>${esc(autoren)}</b>` : ''}${[b.verlag, b.jahr, b.seiten ? `${b.seiten} Seiten` : '', b.sprache]
+          ${autoren || b.verlag || b.jahr ? `<p class="w-buch-meta">${autoren ? `<b>${esc(autoren)}</b>` : ''}${[b.verlag, b.jahr, b.seiten ? `${esc(b.seiten)} Seiten` : '', b.sprache]
             .filter(Boolean).map((t) => ` · ${esc(t)}`).join('')}</p>` : ''}
           ${b.beschreibung ? `<p class="w-buch-text">${esc(b.beschreibung)}</p>` : ''}
         </div>
@@ -13958,7 +13987,7 @@ const Admin = (() => {
             <small class="meta">${esc([deckkraftWort(f), f.hex ? f.hex.toUpperCase() : 'kein Farbwert'].filter(Boolean).join(' · '))}</small></div></div>
         ${aehnlich.length ? `<h4 class="d-unter">Ähnliche Farben im Bestand</h4><div class="d-aehnlich">${aehnlich.map((x) => `
           <button class="d-zeile" data-action="a-waehle" data-seite="gegenstaende" data-id="${x.id}">${farbFleck(x.farbe)}
-            <b>${esc(x.name)}</b><span class="meta">${x.verfuegbar} da</span></button>`).join('')}</div>` : ''}`];
+            <b>${esc(x.name)}</b><span class="meta">${esc(x.verfuegbar)} da</span></button>`).join('')}</div>` : ''}`];
     }
     return null;
   }
@@ -14197,7 +14226,7 @@ const Admin = (() => {
           html: (x) => `
             <div class="w-anzahl">
               <button type="button" class="btn ghost big" data-anz="-1">−</button>
-              <input id="w-anz" type="number" inputmode="numeric" min="1" value="${x.gesamtzahl}">
+              <input id="w-anz" type="number" inputmode="numeric" min="1" value="${esc(x.gesamtzahl)}">
               <button type="button" class="btn ghost big" data-anz="1">+</button>
             </div>
             <div class="chips center">${[1, 2, 5, 10, 20].map((n) => `<button type="button" class="chip ${x.gesamtzahl === n ? 'aktiv' : ''}" data-anz-set="${n}">${n}</button>`).join('')}</div>
@@ -14217,7 +14246,7 @@ const Admin = (() => {
             if (mind) mind.addEventListener('input', (e) => { x.mindestbestand = Math.max(0, Number(e.target.value) || 0); });
           },
           pruefen: (x) => (x.gesamtzahl >= 1 ? null : 'Mindestens 1 Stück.'),
-          zusammenfassung: (x) => `${x.gesamtzahl} Stück${x.verbrauch && x.art !== 'buch' && x.art !== 'film' ? ` · Verbrauchsmaterial${x.mindestbestand ? ` (mind. ${x.mindestbestand})` : ''}` : ''}` },
+          zusammenfassung: (x) => `${esc(x.gesamtzahl)} Stück${x.verbrauch && x.art !== 'buch' && x.art !== 'film' ? ` · Verbrauchsmaterial${x.mindestbestand ? ` (mind. ${esc(x.mindestbestand)})` : ''}` : ''}` },
         { titel: 'Wohin', frage: 'Wo kommt es hin?',
           hilfe: 'In eine Box – oder liegt es frei (z. B. Pavillon, Bierzeltgarnitur)? Box-Barcode scannen geht auch.',
           html: (x) => {
@@ -14318,10 +14347,10 @@ const Admin = (() => {
           <div class="w-erfolg">
             <div class="erfolg-icon klein">${Icon.check}</div>
             <h2>„${esc(a.name)}“ ist angelegt!</h2>
-            <p class="w-hilfe">${a.gesamtzahl} Stück · ${a.box_name ? `in Box „${esc(a.box_name)}“` : esc(Inventar.ortText(a) || 'ohne Box')}${a.barcode ? ` · Barcode <span class="mono">${esc(a.barcode)}</span>` : ''}</p>
+            <p class="w-hilfe">${esc(a.gesamtzahl)} Stück · ${a.box_name ? `in Box „${esc(a.box_name)}“` : esc(Inventar.ortText(a) || 'ohne Box')}${a.barcode ? ` · Barcode <span class="mono">${esc(a.barcode)}</span>` : ''}</p>
             <div class="w-optionen">
               <button type="button" class="w-option" data-e="noch">${Icon.plus}<span><b>${a.art === 'spray' ? 'Noch eine Dose' : a.art === 'buch' ? 'Noch ein Buch' : a.art === 'film' ? 'Noch ein Film' : 'Noch einen Gegenstand'}</b><small>${a.box_name ? `Wieder in „${esc(a.box_name)}“` : Inventar.platzText(a.platz) ? `Wieder nach ${esc(Inventar.platzText(a.platz))}` : 'Gleich weitermachen'}</small></span></button>
-              ${a.barcode ? `<button type="button" class="w-option" data-e="etikett">${Icon.printer}<span><b>Etikett drucken</b><small>${a.gesamtzahl > 1 ? `${a.gesamtzahl} Stück – Anzahl im Druckfenster` : 'Für den Aufkleber'}</small></span></button>` : ''}
+              ${a.barcode ? `<button type="button" class="w-option" data-e="etikett">${Icon.printer}<span><b>Etikett drucken</b><small>${a.gesamtzahl > 1 ? `${esc(a.gesamtzahl)} Stück – Anzahl im Druckfenster` : 'Für den Aufkleber'}</small></span></button>` : ''}
             </div>
           </div>`,
         binden: (m, a) => {
@@ -14630,7 +14659,7 @@ const Admin = (() => {
 
   const fotoDaumen = (typ, id, ersatz) => {
     const f = Inventar.foto(typ, id);
-    return f ? `<img class="a-foto" src="${f}" alt="">` : ersatz;
+    return f ? `<img class="a-foto" src="${esc(f)}" alt="">` : ersatz;
   };
 
   // ---------- Anleitungen ----------
@@ -14655,7 +14684,7 @@ const Admin = (() => {
       ${listeDetail(
         liste.length ? liste.map((y) => zeile({
           seite: 'anleitungen', id: y.id, bild: Icon.book, titel: esc(y.titel),
-          meta: `${zuText(y)}${y.seiten ? ` · ${y.seiten} ${y.seiten === 1 ? 'Foto' : 'Fotos'}` : ''}`,
+          meta: `${zuText(y)}${y.seiten ? ` · ${esc(y.seiten)} ${y.seiten === 1 ? 'Foto' : 'Fotos'}` : ''}`,
           badges: y.zu.length ? '' : badge('orange', 'nicht zugeordnet'),
         })).join('') : leer(Icon.book, alle.length ? 'Keine Anleitung passt zur Suche.'
           : 'Noch keine Anleitungen. Lege z. B. „Pavillon aufbauen“ an – als Text oder mit Fotos der Papier-Anleitung – und drucke sie bei Bedarf neu aus.',
@@ -14683,7 +14712,7 @@ const Admin = (() => {
         x.text ? ['Text', `${anleitungSteckbrief(anleitungStil(x))}<div class="an-text an-vorschau">${anleitungHtml(x.text)}</div>`] : null,
         bilder.length ? [`Fotos der Anleitung <span class="pill">${bilder.length}</span>`, `<div class="an-bilder">${bilder.map((b, i) => `
           <button class="an-bild" data-action="a-anl-bild" data-id="${x.id}" data-nr="${i}" aria-label="Seite ${i + 1} vergrößern">
-            <img src="${b}" alt=""><small>Seite ${i + 1}</small></button>`).join('')}</div>`] : null,
+            <img src="${esc(b)}" alt=""><small>Seite ${i + 1}</small></button>`).join('')}</div>`] : null,
       ],
       gefahr: `<p class="meta">Die Boxen und Gegenstände bleiben erhalten.</p>
         <button class="btn ghost danger-text" data-action="a-anl-del" data-id="${x.id}">${Icon.trash} Anleitung löschen</button>`,
@@ -15128,7 +15157,7 @@ const Admin = (() => {
       const dinge = st.zu.map((z) => {
         if (z.typ === 'box') {
           const inhalt = Speicher.alle('artikel').filter((a) => a.eurobox_id === z.id && a.status !== 'ausgemustert')
-            .map((a) => `${a.gesamtzahl > 1 ? `${a.gesamtzahl}× ` : ''}${a.name}`);
+            .map((a) => `${a.gesamtzahl > 1 ? `${esc(a.gesamtzahl)}× ` : ''}${a.name}`);
           return `Box „${name(z)}“${inhalt.length ? ` (Inhalt: ${inhalt.join(', ')})` : ''}`;
         }
         return `„${name(z)}“`;
@@ -15320,7 +15349,7 @@ const Admin = (() => {
     };
     const zeichneBilder = () => {
       feld('bilder').innerHTML = st.bilder.map((b, i) => `
-        <div class="an-bild"><img src="${b}" alt=""><small>Seite ${i + 1}</small>
+        <div class="an-bild"><img src="${esc(b)}" alt=""><small>Seite ${i + 1}</small>
           <span class="an-bild-knoepfe">
             ${i ? `<button type="button" class="an-x" data-an-bild-vor="${i}" aria-label="Seite ${i + 1} nach vorn">${Icon.arrowLeft}</button>` : ''}
             <button type="button" class="an-x" data-an-bild-weg="${i}" aria-label="Seite ${i + 1} entfernen">${Icon.trash}</button>
@@ -15515,7 +15544,7 @@ const Admin = (() => {
   function paketInhalt(p) {
     return `<div class="paket-inhalt">${p.eintraege.map((e) => (e.typ === 'box'
       ? `<span class="${e.komplett ? '' : 'weg'}">${Icon.box} ${esc(e.name)}${e.unterwegs ? ' (unterwegs)' : e.da ? '' : ' (nichts da)'}</span>`
-      : `<span class="${e.verfuegbar < e.menge ? 'weg' : ''}">${Icon.tag} ${e.menge}× ${esc(e.name)}${e.verfuegbar < e.menge ? ` (${e.verfuegbar} da)` : ''}</span>`)).join('')
+      : `<span class="${e.verfuegbar < e.menge ? 'weg' : ''}">${Icon.tag} ${esc(e.menge)}× ${esc(e.name)}${e.verfuegbar < e.menge ? ` (${esc(e.verfuegbar)} da)` : ''}</span>`)).join('')
       || '<span class="meta">leer</span>'}</div>`;
   }
 
@@ -15586,7 +15615,7 @@ const Admin = (() => {
                 <span class="grow"><b>${esc(nameVon(e))}</b><small class="meta">${e.typ === 'box' ? 'ganze Box' : 'Gegenstand'}</small></span>
                 ${e.typ === 'artikel' ? `<div class="stepper klein">
                   <button type="button" data-pkw-menge="${i}" data-delta="-1" ${e.menge <= 1 ? 'disabled' : ''} aria-label="weniger">−</button>
-                  <span class="wert">${e.menge}</span>
+                  <span class="wert">${esc(e.menge)}</span>
                   <button type="button" data-pkw-menge="${i}" data-delta="1" ${e.menge >= max ? 'disabled' : ''} aria-label="mehr">+</button></div>` : ''}
                 <button type="button" class="btn small ghost danger-text" data-pkw-weg="${i}" aria-label="Entfernen">${Icon.trash}</button>
               </div>`;
@@ -15625,7 +15654,7 @@ const Admin = (() => {
         };
       },
       pruefen: (x) => (x.eintraege.length ? null : 'Bitte mindestens eine Box oder einen Gegenstand hinzufügen.'),
-      zusammenfassung: (x) => x.eintraege.map((e) => (e.typ === 'box' ? `Box „${esc(nameVon(e))}“` : `${e.menge}× ${esc(nameVon(e))}`)).join(', '),
+      zusammenfassung: (x) => x.eintraege.map((e) => (e.typ === 'box' ? `Box „${esc(nameVon(e))}“` : `${esc(e.menge)}× ${esc(nameVon(e))}`)).join(', '),
     };
   }
 
@@ -15715,7 +15744,7 @@ const Admin = (() => {
             <span class="grow"><b>${esc(nameVon(e))}</b><small class="meta">${e.typ === 'box' ? 'ganze Box mit allem Inhalt' : 'Gegenstand'}</small></span>
             ${e.typ === 'artikel' ? `<div class="stepper klein">
               <button type="button" data-pk-menge="${i}" data-delta="-1" ${e.menge <= 1 ? 'disabled' : ''} aria-label="weniger">−</button>
-              <span class="wert">${e.menge}</span>
+              <span class="wert">${esc(e.menge)}</span>
               <button type="button" data-pk-menge="${i}" data-delta="1" aria-label="mehr"
                 ${e.menge >= ((Speicher.get('artikel', e.id) || {}).gesamtzahl || 1) ? 'disabled' : ''}>+</button></div>` : ''}
             <button type="button" class="btn small ghost danger-text" data-pk-weg="${i}" aria-label="Entfernen">${Icon.trash}</button>
@@ -16440,7 +16469,7 @@ const Admin = (() => {
           abschnitte: [
             [`Noch nicht zurück <span class="pill">${stueck(v)} Stück</span>`, `<ul class="pos-liste">${v.positionen.map((p) => `
               <li><b>${p.offen}×</b> ${esc(p.artikel_name)}
-                <span class="meta">${esc(p.box_name || 'ohne Box')}${p.menge_zurueck ? ` · ${p.menge_zurueck} von ${p.menge} schon zurück` : ''}</span></li>`).join('')}</ul>`],
+                <span class="meta">${esc(p.box_name || 'ohne Box')}${p.menge_zurueck ? ` · ${esc(p.menge_zurueck)} von ${esc(p.menge)} schon zurück` : ''}</span></li>`).join('')}</ul>`],
             ['Angaben', steckbrief([
               ['Zurück bis', v.rueckgabe_geplant ? fmtDatum(v.rueckgabe_geplant, false) : 'nicht festgelegt'],
               ['Packliste', (v.pakete || []).length ? esc(v.pakete.map((p) => p.name).join(', ')) : ''],
@@ -16448,7 +16477,7 @@ const Admin = (() => {
               ['Bemerkung', v.bemerkung ? esc(v.bemerkung) : ''],
               ['Leihvertrag', v.unterschrift ? `${badge('gruen', 'am Tablet unterschrieben')} ${fmtDatum(v.unterschrift.am)}${v.unterschrift.name && v.unterschrift.name !== v.person ? ` von ${esc(v.unterschrift.name)}` : ''}` : 'auf Papier bzw. nicht unterschrieben'],
               ['Fehlte schon', (v.fehlteile_bei_ausleihe || []).length
-                ? v.fehlteile_bei_ausleihe.map((x) => `${x.menge}× ${esc(x.artikel_name)}`).join(', ') : ''],
+                ? v.fehlteile_bei_ausleihe.map((x) => `${esc(x.menge)}× ${esc(x.artikel_name)}`).join(', ') : ''],
             ])],
           ],
         }) : keinDetail('Tippe links auf eine Ausleihe.'),
@@ -16479,7 +16508,7 @@ const Admin = (() => {
           unter: zeitraum(v),
           badges: badges(v),
           abschnitte: [
-            ['Vorgemerkt', `<ul class="pos-liste">${v.positionen.map((p) => `<li><b>${p.menge}×</b> ${esc(p.artikel_name)}</li>`).join('')}</ul>`],
+            ['Vorgemerkt', `<ul class="pos-liste">${v.positionen.map((p) => `<li><b>${esc(p.menge)}×</b> ${esc(p.artikel_name)}</li>`).join('')}</ul>`],
             v.bemerkung ? ['Bemerkung', esc(v.bemerkung)] : null,
           ],
           gefahr: `<button class="btn ghost danger-text" data-action="a-vm-del" data-id="${v.id}">${Icon.trash} Vormerkung löschen</button>`,
@@ -16533,7 +16562,7 @@ const Admin = (() => {
             (v.meldung_details || []).length ? ['Betroffen', `<div class="d-liste">${v.meldung_details.map((d) => `
               <button class="d-zeile" data-action="a-waehle" data-seite="${d.typ === 'box' ? 'boxen' : 'gegenstaende'}" data-id="${d.id}">
                 ${d.typ === 'box' ? Icon.box : Icon.tag}<b>${esc(d.name || '')}</b>
-                <span class="meta">${[d.kaputt ? `kaputt: ${esc(d.kaputt)}` : '', (d.fehlt || []).length ? `fehlt: ${d.fehlt.map((f) => `${f.menge}× ${esc(f.name)}`).join(', ')}` : ''].filter(Boolean).join(' · ')}</span>${Icon.arrowRight}</button>`).join('')}</div>`] : null,
+                <span class="meta">${[d.kaputt ? `kaputt: ${esc(d.kaputt)}` : '', (d.fehlt || []).length ? `fehlt: ${d.fehlt.map((f) => `${esc(f.menge)}× ${esc(f.name)}`).join(', ')}` : ''].filter(Boolean).join(' · ')}</span>${Icon.arrowRight}</button>`).join('')}</div>`] : null,
             ['Zurückgegeben', `<p>${esc(v.positionen_text || '')}</p>`],
             v.status === 'abgeschlossen' && v.erledigt_am ? ['Erledigt', fmtDatum(v.erledigt_am)] : null,
           ],
@@ -16749,14 +16778,14 @@ const Admin = (() => {
     return `
     <div class="regal-karte" data-regal-zeile>
       <input type="hidden" data-f="id" value="${esc(r.id)}">
-      <input type="hidden" data-f="ebenen" value="${r.ebenen}">
+      <input type="hidden" data-f="ebenen" value="${esc(r.ebenen)}">
       <div class="rgk-bild" data-regal-bild>${lastenregalMini(r.ebenen, null)}</div>
       <div class="rgk-felder">
         <div class="rgk-kopf"><span class="rgk-kuerzel" title="Kürzel – steht auf den Regal-Etiketten">${esc(r.id)}</span>
           <input data-f="name" type="text" maxlength="40" value="${esc(r.name)}" aria-label="Name des Regals"></div>
         <div class="rgk-ebenen"><span>Ebenen</span>
           <button type="button" class="btn ghost" data-action="a-lager-ebenen" data-d="-1" aria-label="weniger Ebenen">−</button>
-          <b data-ebenen-zahl>${r.ebenen}</b>
+          <b data-ebenen-zahl>${esc(r.ebenen)}</b>
           <button type="button" class="btn ghost" data-action="a-lager-ebenen" data-d="1" aria-label="mehr Ebenen">+</button></div>
         <div class="rgk-fuss">${belegt ? `<small class="meta">${belegt} ${belegt === 1 ? 'Teil steht' : 'Teile stehen'} darin</small>` : '<small class="meta">leer</small>'}
           <button type="button" class="btn small ghost" data-action="a-platz-etikett" data-regal="${esc(r.id)}" title="Etiketten für die Ebenen dieses Regals drucken" aria-label="Etiketten für dieses Regal drucken">${Icon.printer}</button>
@@ -17496,7 +17525,7 @@ const Admin = (() => {
       const x = anleitungFinden(el.dataset.id);
       const b = x && Inventar.anleitungBilder(x.id)[Number(el.dataset.nr)];
       if (!b) return;
-      Modal.open({ title: `${x.titel} · Seite ${Number(el.dataset.nr) + 1}`, wide: true, body: `<img class="foto-gross" src="${b}" alt="">`,
+      Modal.open({ title: `${x.titel} · Seite ${Number(el.dataset.nr) + 1}`, wide: true, body: `<img class="foto-gross" src="${esc(b)}" alt="">`,
         footer: '<button class="btn primary big" data-action="modal-close">Schließen</button>' });
     },
     async 'a-anl-del'(el) {
@@ -17635,7 +17664,7 @@ const Admin = (() => {
     async 'a-art-edit'(el) { if (!A.artikel.length) await ladeStammdaten(); artikelForm(A.artikel.find((a) => a.id === Number(el.dataset.id))); },
     async 'a-art-del'(el) {
       const a = A.artikel.find((x) => x.id === Number(el.dataset.id));
-      if (a.ausgeliehen > 0) return Feedback.err(`„${a.name}“ ist noch ausgeliehen (${a.ausgeliehen} Stück) und kann erst nach der Rückgabe gelöscht werden.`);
+      if (a.ausgeliehen > 0) return Feedback.err(`„${a.name}“ ist noch ausgeliehen (${esc(a.ausgeliehen)} Stück) und kann erst nach der Rückgabe gelöscht werden.`);
       if (!(await confirmDialog(`„${a.name}“ endgültig löschen? Tipp: Ausmustern behält ihn in Verlauf und Statistik.`, { ok: 'Endgültig löschen', danger: true }))) return;
       await Inventar.artikelLoeschen(a.id);
       delete A.auswahl.gegenstaende;
@@ -17706,11 +17735,11 @@ const Admin = (() => {
     'a-mindest-pruefen'() { mindestPruefen(); },
     async 'a-einkauf-auffuellen'(el) {
       const a = Speicher.get('artikel', Number(el.dataset.id));
-      const n = await eingabeDialog(`„${a.name}“ aufgefüllt`, `Wie viele Stück sind dazugekommen? Bestand bisher: ${a.gesamtzahl}.`, 'Anzahl', 'number');
+      const n = await eingabeDialog(`„${a.name}“ aufgefüllt`, `Wie viele Stück sind dazugekommen? Bestand bisher: ${esc(a.gesamtzahl)}.`, 'Anzahl', 'number');
       if (n === null) return;
       try {
         const neu = await Inventar.auffuellen(a.id, n);
-        Feedback.ok(`Jetzt ${neu.gesamtzahl} Stück`);
+        Feedback.ok(`Jetzt ${esc(neu.gesamtzahl)} Stück`);
         await neuLaden();
       } catch (e) { Feedback.err(e.message); }
     },
@@ -18207,7 +18236,7 @@ const Admin = (() => {
           <label class="art-treffer-zeile ${auswahl.has(a.id) ? 'gewaehlt' : ''}">
             <input type="checkbox" class="gross-check" data-ein-id="${a.id}" ${auswahl.has(a.id) ? 'checked' : ''}>
             <span class="grow"><b>${esc(a.name)}</b>
-              <span class="meta">${a.box_name ? `jetzt in ${esc(a.box_name)}` : 'ohne Box'}${a.barcode ? ` · ${esc(a.barcode)}` : ''} · ${a.gesamtzahl} Stück</span></span>
+              <span class="meta">${a.box_name ? `jetzt in ${esc(a.box_name)}` : 'ohne Box'}${a.barcode ? ` · ${esc(a.barcode)}` : ''} · ${esc(a.gesamtzahl)} Stück</span></span>
           </label>`).join('') : `<p class="leer">${nurOhne ? 'Alle Gegenstände sind bereits einer Box zugeordnet. Haken „Nur Gegenstände ohne Box“ entfernen, um aus anderen Boxen umzuräumen.' : 'Keine passenden Gegenstände.'}</p>`;
         const ok = $('#ein-ok', m);
         ok.disabled = !auswahl.size;
@@ -18639,7 +18668,7 @@ const App = (() => {
   const dosenFeld = (a, cls) => (a && a.art === 'spray' && a.farbe ? `<span class="${cls}">${farbFleck(a.farbe)}</span>` : '');
   const fotoMini = (typ, id, ersatz = '', cls = '') => {
     const f = Inventar.foto(typ, id);
-    return f ? `<button type="button" class="foto-mini ${cls}" data-action="foto-gross" data-typ="${typ}" data-id="${id}" aria-label="Foto vergrößern"><img src="${f}" alt=""></button>` : ersatz;
+    return f ? `<button type="button" class="foto-mini ${cls}" data-action="foto-gross" data-typ="${typ}" data-id="${id}" aria-label="Foto vergrößern"><img src="${esc(f)}" alt=""></button>` : ersatz;
   };
 
   /** Schritte der Ausleihe: 1 Gegenstände → 2 Wer leiht aus? → 3 Prüfen → 4 Leihvertrag/Fertig */
@@ -18930,7 +18959,7 @@ const App = (() => {
             const foto = Inventar.foto('artikel', a.id);
             return `
             <button class="kat-kachel" data-action="kat-detail" data-id="${a.id}">
-              <span class="kat-bild">${foto ? `<img src="${foto}" alt="">` : artSymbol(a)}</span>
+              <span class="kat-bild">${foto ? `<img src="${esc(foto)}" alt="">` : artSymbol(a)}</span>
               <span class="kat-text">
                 <b>${esc(a.name)}</b>
                 <small>${artKurz(a) ? esc(artKurz(a)) : a.box_name ? `in der Box „${esc(a.box_name)}“` : 'einzeln'}</small>
@@ -19030,7 +19059,7 @@ const App = (() => {
       body: `${zu ? `<p class="meta">Gehört zu: ${zu} · Stand ${fmtDatum(x.geaendert_am, false)}</p>` : ''}
         ${anleitungSteckbrief(anleitungStil(x))}
         ${x.text ? `<div class="an-text an-text-haken">${anleitungHtml(x.text)}</div>` : ''}
-        ${bilder.map((b, i) => `<figure class="anl-seite"><img src="${b}" alt="Seite ${i + 1}">
+        ${bilder.map((b, i) => `<figure class="anl-seite"><img src="${esc(b)}" alt="Seite ${i + 1}">
           ${bilder.length > 1 ? `<figcaption>Seite ${i + 1} von ${bilder.length}</figcaption>` : ''}</figure>`).join('')}
         ${!x.text && !bilder.length ? '<p class="leer">Diese Anleitung ist noch leer.</p>' : ''}`,
       footer: `<button class="btn ghost" data-action="anl-fehler" data-id="${x.id}">Hier stimmt was nicht</button><span class="grow"></span>
@@ -19145,7 +19174,7 @@ const App = (() => {
       wide: true,
       cls: f ? 'kat-dose-modal' : '',
       body: `<div class="kat-detail">
-          <div class="kat-detail-bild ${f && !foto ? 'farbe' : ''}">${foto ? `<img src="${foto}" alt="">` : f ? farbFleck(f, 'fuellt') : artSymbol(a)}</div>
+          <div class="kat-detail-bild ${f && !foto ? 'farbe' : ''}">${foto ? `<img src="${esc(foto)}" alt="">` : f ? farbFleck(f, 'fuellt') : artSymbol(a)}</div>
           <dl class="steckbrief">
             ${b ? `${b.autoren ? `<dt>Autor</dt><dd><b>${esc(b.autoren)}</b></dd>` : ''}
               ${b.verlag || b.jahr ? `<dt>Verlag</dt><dd>${esc([b.verlag, b.jahr].filter(Boolean).join(', '))}</dd>` : ''}
@@ -19160,7 +19189,7 @@ const App = (() => {
                 <button class="kat-aehnlich-knopf" data-action="kat-detail" data-ersetzen="1" data-id="${x.id}" title="${esc(x.name)}">${farbFleck(x.farbe)}
                   <span>${esc(x.farbe.code || x.farbe.name || x.name)}</span></button>`).join('')}</dd>` : ''}` : ''}
             <dt>Verfügbar</dt><dd>${katalogStatus(a)}</dd>
-            <dt>Bestand</dt><dd>${a.gesamtzahl} Stück${a.verbrauch ? ` ${vbBadge(a)}` : ''}</dd>
+            <dt>Bestand</dt><dd>${esc(a.gesamtzahl)} Stück${a.verbrauch ? ` ${vbBadge(a)}` : ''}</dd>
             <dt>Wo</dt><dd>${wo}</dd>
             ${vm.length ? `<dt>Vorgemerkt</dt><dd>${vm.slice(0, 3).map((v) => `${langDatum(v.von)}${v.bis !== v.von ? ` – ${langDatum(v.bis)}` : ''}`).join('<br>')}</dd>` : ''}
             ${anleitungen.length ? `<dt>Anleitung</dt><dd class="kat-anl-liste">${anleitungen.map((x) => `
@@ -19224,7 +19253,7 @@ const App = (() => {
     // gewählt = grüner Rahmen + runder Haken (bei Gegenständen mit Anzahl) – kein langes Abzeichen, das den Namen verdrängt
     const haken = (n = 0) => `<span class="rk-haken ${n ? 'mit-zahl' : ''}" title="gewählt" aria-label="${n ? `${n} gewählt` : 'gewählt'}">${Icon.check}${n ? `<b>${n}</b>` : ''}</span>`;
     // Foto groß links in der Kachel; die Lupe öffnet es bildschirmfüllend (antippen sonst = auswählen)
-    const kachelBild = (typ, id, foto) => `<span class="rk-bild"><img src="${foto}" alt="">
+    const kachelBild = (typ, id, foto) => `<span class="rk-bild"><img src="${esc(foto)}" alt="">
       <span class="rk-lupe" role="button" data-action="foto-gross" data-typ="${typ}" data-id="${id}" aria-label="Foto vergrößern">${Icon.search}</span></span>`;
 
     // --- links: Packlisten, Boxen, einzelne Gegenstände ---
@@ -19238,7 +19267,7 @@ const App = (() => {
           : v === 'teils' ? '<span class="badge orange">nicht alles da</span>' : '<span class="badge gruen">alles da</span>';
         // was gerade fehlt, wird durchgestrichen
         const teile = p.eintraege.map((e) => {
-          const text = e.typ === 'box' ? `Box „${esc(e.name)}“` : `${e.menge}× ${esc(e.name)}`;
+          const text = e.typ === 'box' ? `Box „${esc(e.name)}“` : `${esc(e.menge)}× ${esc(e.name)}`;
           return e.komplett ? text : `<s title="gerade nicht (vollständig) da">${text}</s>`;
         });
         return `
@@ -19314,7 +19343,7 @@ const App = (() => {
         const f = a.farbe;
         return `
           <button class="rk-kachel rk-dose ${zustand}" data-action="art-kachel" data-id="${a.id}" title="${esc(a.name)}">
-            <span class="rk-dose-farbe">${farbFleck(f, 'fuellt')}${a.gesamtzahl > 1 ? `<span class="rk-dose-anzahl" title="${a.gesamtzahl} Dosen">${a.gesamtzahl}×</span>` : ''}${im ? haken(im) : ''}</span>
+            <span class="rk-dose-farbe">${farbFleck(f, 'fuellt')}${a.gesamtzahl > 1 ? `<span class="rk-dose-anzahl" title="${esc(a.gesamtzahl)} Dosen">${esc(a.gesamtzahl)}×</span>` : ''}${im ? haken(im) : ''}</span>
             <span class="rk-text">
               ${/* Farbcode hat die ganze Breite – die Stückzahl steht als „2×“ auf dem Farbfeld */ ''}
               <span class="rk-dose-kopf"><b>${esc(f.code || f.name || a.name)}</b></span>
@@ -19381,7 +19410,7 @@ const App = (() => {
               : `<button class="btn small ghost" data-action="box-alles" data-id="${res.box.id}">Ganze Box</button>`}
             <button class="btn small ghost" data-action="box-weg" data-id="${res.box.id}" aria-label="Box abwählen">${Icon.x}</button>
           </div>
-          ${istGanz && fehlt.length ? `<div class="fehlt-info">${Icon.alert} Fehlt schon:${fehlt.map((f) => `${f.menge}× ${esc(f.artikel_name)}`).join(', ')}
+          ${istGanz && fehlt.length ? `<div class="fehlt-info">${Icon.alert} Fehlt schon:${fehlt.map((f) => `${esc(f.menge)}× ${esc(f.artikel_name)}`).join(', ')}
             – steht im Leihvertrag, musst du nicht zurückgeben.</div>` : ''}
           ${(() => {
             // Graffiti-Dosen einer ganz mitgenommenen Box: eine Zeile statt 30 (wer weniger will, tippt „Einzeln“)
@@ -19703,7 +19732,7 @@ const App = (() => {
       <div class="naechstes">
         <div class="naechstes-kopf">
           <span class="meta">Als Nächstes holen · noch ${eintraege.length - erledigt} offen</span>
-          <h2 title="${esc(naechstes.name)}">${naechstes.typ === 'box' ? `${Icon.box} <span class="zeilen-2">Box „${esc(naechstes.name)}“</span>` : `${dosenFeld(Speicher.get('artikel', naechstes.id), 'naechstes-farbe') || Icon.tag} <span class="zeilen-2">${naechstes.menge}× ${esc(naechstes.name)}</span>`}</h2>
+          <h2 title="${esc(naechstes.name)}">${naechstes.typ === 'box' ? `${Icon.box} <span class="zeilen-2">Box „${esc(naechstes.name)}“</span>` : `${dosenFeld(Speicher.get('artikel', naechstes.id), 'naechstes-farbe') || Icon.tag} <span class="zeilen-2">${esc(naechstes.menge)}× ${esc(naechstes.name)}</span>`}</h2>
         </div>
         <div class="ziel-ort">${Icon.pin}<span>${woText(naechstes)}</span></div>
         ${naechstes.platz && Inventar.platzParse(naechstes.platz) ? regalGrafik(naechstes.platz, { klein: true, nurZiel: true, holen: true, symbol: naechstes.typ === 'box' || naechstes.box ? Icon.box : Icon.tag }) : ''}
@@ -19726,7 +19755,7 @@ const App = (() => {
       </div>`;
     const ZEIG_FEHLT = 3;
     const fehltHinweis = fehlend.length ? `<div class="hinweis warn kompakt">${Icon.alert}<span><b>Fehlt schon jetzt in der Box</b> (steht im Leihvertrag, musst du nicht zurückgeben):
-        ${fehlend.slice(0, ZEIG_FEHLT).map((f) => `${f.menge}× ${esc(f.artikel_name)}`).join(', ')}${fehlend.length > ZEIG_FEHLT ? ` und ${fehlend.length - ZEIG_FEHLT} weitere` : ''}</span></div>` : '';
+        ${fehlend.slice(0, ZEIG_FEHLT).map((f) => `${esc(f.menge)}× ${esc(f.artikel_name)}`).join(', ')}${fehlend.length > ZEIG_FEHLT ? ` und ${fehlend.length - ZEIG_FEHLT} weitere` : ''}</span></div>` : '';
 
     const hinweise = checkoutHinweise() + fehltHinweis;
     return `
@@ -19750,8 +19779,8 @@ const App = (() => {
                         data-zeile="h${e.key}" data-stand="${ok ? n + 1 : teil}" aria-pressed="${ok}">
                   <span class="haken-kreis">${ok ? Icon.check : teil ? `${teil}/${n}` : ''}</span>
                   ${e.typ === 'artikel' ? dosenFeld(Speicher.get('artikel', e.id), 'haken-farbe') : ''}
-                  <span class="grow"><b>${e.typ === 'box' ? `Box „${esc(e.name)}“` : `${e.menge}× ${esc(e.name)}`}</b>${e.typ === 'artikel' ? ` ${vbBadge(Speicher.get('artikel', e.id), true)}` : ''}
-                    <small>${teil ? `<b class="teil-text">${teil} von ${n} gescannt – noch ${n - teil}</b> · ` : ''}${e.typ === 'box' ? `ganze Box · ${e.menge} Stück` : e.box ? `aus Box „${esc(e.box.name)}“` : 'ohne Box'}${e.ort ? ` · ${esc(e.ort)}` : ''}</small></span>
+                  <span class="grow"><b>${e.typ === 'box' ? `Box „${esc(e.name)}“` : `${esc(e.menge)}× ${esc(e.name)}`}</b>${e.typ === 'artikel' ? ` ${vbBadge(Speicher.get('artikel', e.id), true)}` : ''}
+                    <small>${teil ? `<b class="teil-text">${teil} von ${n} gescannt – noch ${n - teil}</b> · ` : ''}${e.typ === 'box' ? `ganze Box · ${esc(e.menge)} Stück` : e.box ? `aus Box „${esc(e.box.name)}“` : 'ohne Box'}${e.ort ? ` · ${esc(e.ort)}` : ''}</small></span>
                 </button>`;
             }).join('')}
           </div>
@@ -20289,7 +20318,7 @@ const App = (() => {
           <div class="scroll station-mitte" data-scroll="station">${inhalt}
             ${st.ganzeBox && st.fehltSonst && st.fehltSonst.length ? `
               <div class="hinweis nicht-suchen">${Icon.info}<span><b>Darf in der Box fehlen – nicht suchen:</b>
-                <ul>${st.fehltSonst.map((f) => `<li>${f.menge}× ${esc(f.artikel_name)} – ${esc(f.text)}</li>`).join('')}</ul></span></div>` : ''}
+                <ul>${st.fehltSonst.map((f) => `<li>${esc(f.menge)}× ${esc(f.artikel_name)} – ${esc(f.text)}</li>`).join('')}</ul></span></div>` : ''}
             ${problemFelder}
           </div>
           <div class="station-unten">
@@ -20368,7 +20397,7 @@ const App = (() => {
           <h2>Abschließen</h2>
           <dl class="abschluss-zahlen">
             <dt>Zurückgelegt</dt><dd><b>${zahlen.zurueck}</b> Stück</dd>
-            ${zahlen.verbraucht ? `<dt>Aufgebraucht</dt><dd><b>${zahlen.verbraucht}</b> Stück</dd>` : ''}
+            ${zahlen.verbraucht ? `<dt>Aufgebraucht</dt><dd><b>${esc(zahlen.verbraucht)}</b> Stück</dd>` : ''}
             ${zahlen.fehlt ? `<dt>Noch nicht zurück</dt><dd class="orange-text"><b>${zahlen.fehlt}</b> Stück</dd>` : ''}
             ${sts.some((s) => s.kaputt) ? `<dt>Gemeldet</dt><dd class="rot-text"><b>${sts.filter((s) => s.kaputt).length}</b>× kaputt</dd>`
               : sts.some((s) => s.problem && s.text.trim()) ? `<dt>Gemeldet</dt><dd class="rot-text"><b>${sts.filter((s) => s.problem && s.text.trim()).length}</b>× Hinweis</dd>` : ''}
@@ -20571,7 +20600,7 @@ const App = (() => {
 
     const zeile = (a) => `
       <tr>
-        <th class="bel-name"><b>${esc(a.name)}</b><small>${a.gesamtzahl} Stück${a.status === 'defekt' ? ' · kaputt' : ''}</small></th>
+        <th class="bel-name"><b>${esc(a.name)}</b><small>${esc(a.gesamtzahl)} Stück${a.status === 'defekt' ? ' · kaputt' : ''}</small></th>
         ${balkenZellen(tage.map((_, i) => zellInfo(a, (karte.get(a.id) || [])[i])), tage, heute,
           (i) => `data-action="kal-zelle" data-artikel="${a.id}" data-i="${i}"`)}
       </tr>`;
@@ -20645,7 +20674,7 @@ const App = (() => {
         <ul class="bel-box-liste">${teile.map((a) => {
           const info = zellInfo(a, (karte.get(a.id) || [])[i]);
           return `<li><i class="bel-muster ${info.klasse || 'frei'}"></i><b>${esc(a.name)}</b>
-            <span class="meta">${info.schluessel ? esc(info.titel) : (a.gesamtzahl > 1 ? `alle ${a.gesamtzahl} frei` : 'frei')}</span></li>`;
+            <span class="meta">${info.schluessel ? esc(info.titel) : (a.gesamtzahl > 1 ? `alle ${esc(a.gesamtzahl)} frei` : 'frei')}</span></li>`;
         }).join('')}</ul>`,
       footer: `<button class="btn ghost" data-action="modal-close">Schließen</button>
                ${d >= Inventar.heute() ? `<button class="btn primary" id="box-vormerken">${Icon.plus} Ab diesem Tag vormerken</button>` : ''}`,
@@ -20669,15 +20698,15 @@ const App = (() => {
       body: `
         <p class="lead">${langDatum(d)}${a.box_name ? ` · Box „${esc(a.box_name)}“` : ''}</p>
         <div class="bel-detail">
-          <div><span class="zahl">${a.gesamtzahl}</span>insgesamt</div>
+          <div><span class="zahl">${esc(a.gesamtzahl)}</span>insgesamt</div>
           <div><span class="zahl">${c.aus + c.offen}</span>unterwegs</div>
           <div><span class="zahl">${c.vm}</span>vorgemerkt</div>
           <div class="frei"><span class="zahl">${info.frei}</span>frei</div>
         </div>
-        ${c.rueckgaben.length ? `<h3>Ausgeliehen</h3><ul>${c.rueckgaben.map((r) => `<li>${r.menge} Stück –
+        ${c.rueckgaben.length ? `<h3>Ausgeliehen</h3><ul>${c.rueckgaben.map((r) => `<li>${esc(r.menge)} Stück –
           ${r.ueberfaellig ? `<b class="rot-text">überfällig</b> (war bis ${fmtDatum(r.bis, false)} geplant)`
             : r.bis ? `zurück bis ca. <b>${fmtDatum(r.bis, false)}</b>` : 'Rückgabedatum offen'}</li>`).join('')}</ul>` : ''}
-        ${vms.length ? `<h3>Vormerkungen</h3><ul>${vms.map((v) => `<li>${v.menge} Stück vom ${fmtDatum(v.von, false)}${v.bis !== v.von ? ` bis ${fmtDatum(v.bis, false)}` : ''}</li>`).join('')}</ul>` : ''}
+        ${vms.length ? `<h3>Vormerkungen</h3><ul>${vms.map((v) => `<li>${esc(v.menge)} Stück vom ${fmtDatum(v.von, false)}${v.bis !== v.von ? ` bis ${fmtDatum(v.bis, false)}` : ''}</li>`).join('')}</ul>` : ''}
         ${a.status === 'defekt' ? '<div class="hinweis warn">Dieser Gegenstand ist gerade kaputt.</div>' : ''}`,
       footer: `<button class="btn ghost" data-action="modal-close">Schließen</button>
                ${d >= Inventar.heute() ? `<button class="btn primary" id="zell-vormerken">${Icon.plus} Ab diesem Tag vormerken</button>` : ''}`,
@@ -20827,7 +20856,7 @@ const App = (() => {
     const ics = (t) => String(t).replace(/\\/g, '\\\\').replace(/[;,]/g, (c) => `\\${c}`).replace(/\r?\n/g, '\\n');
     const tag = v.rueckgabe_geplant.replace(/-/g, '');
     const folgetag = Inventar.plusTage(v.rueckgabe_geplant, 1).replace(/-/g, '');
-    let was = v.positionen.filter((p) => p.menge).map((p) => `${p.menge}x ${p.artikel_name}`).join(', ');
+    let was = v.positionen.filter((p) => p.menge).map((p) => `${esc(p.menge)}x ${p.artikel_name}`).join(', ');
     if (was.length > 160) was = `${was.slice(0, 157)}…`;
     return ['BEGIN:VEVENT', `SUMMARY:${ics(`${THEMA.kurz}: Ausgeliehenes zurückgeben`)}`, `DTSTART;VALUE=DATE:${tag}`, `DTEND;VALUE=DATE:${folgetag}`,
       `DESCRIPTION:${ics(`Ausleihe Nr. ${v.id}: ${was}`)}`, 'END:VEVENT'].join('\n');
@@ -20894,7 +20923,7 @@ const App = (() => {
           <div class="erfolg-icon us-erfolg-icon">${Icon.check}</div>
           <h1>Unterschrieben – viel Spaß!</h1>
           <p class="gross">${esc(v.person)} · ${stueck} Stück</p>
-          ${bild ? `<div class="us-vorschau"><img src="${bild}" alt="Deine Unterschrift"></div>` : ''}
+          ${bild ? `<div class="us-vorschau"><img src="${esc(bild)}" alt="Deine Unterschrift"></div>` : ''}
           <p class="lead">Der Leihvertrag Nr. ${v.id} ist im Tablet gespeichert.</p>
           <div class="btn-row us-fertig">
             ${fertigKnopf('vertrag-erledigt')}
@@ -21014,7 +21043,7 @@ const App = (() => {
           <h1>${S.erfolg.abgelegt ? 'Alles erledigt – viel Spaß!' : 'Ausleihe gespeichert – viel Spaß!'}</h1>
           <p class="gross">${esc(v.person)}</p>
           <ul class="erfolg-liste">
-            ${v.positionen.slice(0, 6).map((p) => `<li><b>${p.menge}×</b> ${esc(p.artikel_name)}</li>`).join('')}
+            ${v.positionen.slice(0, 6).map((p) => `<li><b>${esc(p.menge)}×</b> ${esc(p.artikel_name)}</li>`).join('')}
             ${v.positionen.length > 6 ? `<li class="meta">… und ${v.positionen.length - 6} weitere</li>` : ''}
           </ul>
           <p class="lead">Zum Zurückgeben auf der Startseite „Etwas zurückgeben“ wählen und die Box scannen.</p>
@@ -21028,8 +21057,8 @@ const App = (() => {
         <h1>Rückgabe gespeichert – danke!</h1>
         <p class="gross">${esc(v.person)}</p>
         <ul class="erfolg-liste">
-          ${pos.map((p) => (p.verbraucht && !p.menge ? `<li><b>${p.verbraucht}×</b> ${esc(p.artikel_name)} <span class="meta">aufgebraucht</span></li>`
-            : `<li><b>${p.menge}×</b> ${esc(p.artikel_name)}${p.verbraucht ? ` <span class="meta">(${p.verbraucht} aufgebraucht)</span>` : ''}</li>`)).join('')}
+          ${pos.map((p) => (p.verbraucht && !p.menge ? `<li><b>${esc(p.verbraucht)}×</b> ${esc(p.artikel_name)} <span class="meta">aufgebraucht</span></li>`
+            : `<li><b>${esc(p.menge)}×</b> ${esc(p.artikel_name)}${p.verbraucht ? ` <span class="meta">(${esc(p.verbraucht)} aufgebraucht)</span>` : ''}</li>`)).join('')}
           ${rest > 0 ? `<li class="meta">… und ${rest} weitere</li>` : ''}
         </ul>
         ${typ === 'rueckgabe' && (v.defekt || v.wunsch) ? `<p class="lead">Deine Meldung ist beim ${THEMA.kurz}-Team angekommen.</p>` : ''}
@@ -21350,7 +21379,7 @@ const App = (() => {
         const frei = a.status === 'verfuegbar' ? a.verfuegbar : 0;
         const neu = Math.min(Math.max(schon, e.menge), frei);
         if (neu > 0) { S.cart.set(a.id, { artikel: a, menge: neu }); n += 1; }
-        if (neu < e.menge) fehlt.push(`${e.menge}× ${e.name} – nur ${Math.max(neu, 0)} da`);
+        if (neu < e.menge) fehlt.push(`${esc(e.menge)}× ${e.name} – nur ${Math.max(neu, 0)} da`);
       }
     }
     if (!n) {
@@ -21398,7 +21427,7 @@ const App = (() => {
                  placeholder="z. B. Ferienfreizeit, Jugendfeuerwehr"></label>
         <div class="pl-inhalt"><b>Kommt in die Packliste:</b>
           <div class="paket-inhalt">${ganz.map((id) => `<span>${Icon.box} Box „${esc((Speicher.get('euroboxen', id) || {}).name || '')}“</span>`).join('')}
-            ${einzeln.map((i) => `<span>${Icon.tag} ${i.menge}× ${esc(i.artikel.name)}</span>`).join('')}</div></div>`,
+            ${einzeln.map((i) => `<span>${Icon.tag} ${esc(i.menge)}× ${esc(i.artikel.name)}</span>`).join('')}</div></div>`,
       footer: `<button class="btn ghost" data-action="modal-close">Abbrechen</button>
                <button class="btn primary" id="pl-ok">${Icon.check} Packliste speichern</button>`,
     });
@@ -21610,7 +21639,7 @@ const App = (() => {
                 <span class="box-tile-ic">${Icon.box}</span>
                 <b>${esc(b.name)}</b>
                 <span class="meta">${esc(b.ort || '')}</span>
-                <span class="meta">${mz(b.anzahl_artikel, 'Gegenstand', 'Gegenstände')}${b.ausgeliehen ? ` · ${b.ausgeliehen} Stk. verliehen` : ''}</span>
+                <span class="meta">${mz(b.anzahl_artikel, 'Gegenstand', 'Gegenstände')}${b.ausgeliehen ? ` · ${esc(b.ausgeliehen)} Stk. verliehen` : ''}</span>
               </button>`).join('') || '<p class="leer">Es wurden noch keine Boxen angelegt.</p>'}
             ${ohneBox ? `
               <button class="box-tile ohne-box" data-action="artikel-suche" data-filter="ohne" data-such="ohne box einzelartikel">
@@ -21664,8 +21693,8 @@ const App = (() => {
                 <span class="meta">${esc(a.box_name || 'ohne Box')}${a.barcode ? ` · ${esc(a.barcode)}` : ''}</span>
               </span>
               <span class="meta">${S.mode === 'ausleihe'
-                ? (a.status === 'defekt' ? 'kaputt' : `${a.verfuegbar} von ${a.gesamtzahl} frei${imKorb ? ` · ${imKorb} gewählt` : ''}`)
-                : (a.ausgeliehen ? `${a.ausgeliehen} ausgeliehen` : 'nicht ausgeliehen')}</span>
+                ? (a.status === 'defekt' ? 'kaputt' : `${esc(a.verfuegbar)} von ${esc(a.gesamtzahl)} frei${imKorb ? ` · ${imKorb} gewählt` : ''}`)
+                : (a.ausgeliehen ? `${esc(a.ausgeliehen)} ausgeliehen` : 'nicht ausgeliehen')}</span>
               ${gesperrt ? '' : Icon.plus}
             </button>`;
         }).join('') : '<p class="leer">Nichts gefunden. Prüfe die Schreibweise – oder scanne den Aufkleber.</p>';
@@ -21837,7 +21866,7 @@ const App = (() => {
       const f = Inventar.foto(el.dataset.typ, Number(el.dataset.id));
       if (!f) return;
       const x = el.dataset.typ === 'box' ? Speicher.get('euroboxen', Number(el.dataset.id)) : Speicher.get('artikel', Number(el.dataset.id));
-      Modal.open({ title: x ? x.name : 'Foto', wide: true, body: `<img class="foto-gross" src="${f}" alt="">`,
+      Modal.open({ title: x ? x.name : 'Foto', wide: true, body: `<img class="foto-gross" src="${esc(f)}" alt="">`,
         footer: '<button class="btn primary big" data-action="modal-close">Schließen</button>' });
     },
     'zurueck-name'() { S.view = 'checkout'; render(); },
