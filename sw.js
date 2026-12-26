@@ -4,7 +4,7 @@
    bis sie in der App freigegeben wird ("Jetzt aktualisieren" bzw. nachts automatisch, falls eingestellt).
    Bis dahin liefert der aktive Service Worker ausschließlich die Dateien SEINER Version aus – es gibt also nie
    eine Mischung aus alten und neuen Dateien. */
-const CACHE = 'kkjr-inventar-v126';
+const CACHE = 'kkjr-inventar-v127';
 // Die Startseite nur als './' – manche Hoster (z. B. Cloudflare Pages) leiten 'index.html' auf '/' um.
 const DATEIEN = [
   './',
