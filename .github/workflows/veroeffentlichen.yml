@@ -1,0 +1,32 @@
+# Testet die App und stellt sie auf GitHub Pages online. Nur von Hand (Actions → Veröffentlichen → Run workflow), nur von main.
+name: Veröffentlichen
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency:
+  group: veroeffentlichen
+jobs:
+  pruefen:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-package-lock playwright && npx playwright install --with-deps chromium
+      - run: node werkzeuge/selbsttest-linux.js
+      - run: node werkzeuge/seite-bauen.js seite
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: seite }
+  online:
+    needs: pruefen
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment:
+      name: github-pages
+      url: ${{ steps.seite.outputs.page_url }}
+    steps:
+      - id: seite
+        uses: actions/deploy-pages@v4

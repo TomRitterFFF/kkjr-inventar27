@@ -1,0 +1,11 @@
+// Eure eigene Online-Sicherung bei Cloudflare. Einrichten: siehe LIESMICH.md daneben.
+// Der Zugangscode (SPIEGEL_CODE) ist ein Geheimnis im Cloudflare-Dashboard und gehört NIE in diese Datei.
+{
+  "name": "inventar-spiegel",
+  "compatibility_date": "2026-10-01",
+  "main": "worker.js",
+  "vars": { "APP_ADRESSE": "https://inventar.beispiel.de" }, // Adresse eurer App, ohne Schrägstrich am Ende
+  "kv_namespaces": [
+    { "binding": "SPIEGEL", "id": "KV_ID_HIER_EINTRAGEN" }
+  ]
+}

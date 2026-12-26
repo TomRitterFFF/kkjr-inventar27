@@ -1,0 +1,11 @@
+# Neuerungen je Version – erscheinen auf dem Tablet beim Hinweis "Neue Version".
+# Das Tablet zeigt nur die Punkte der Versionen, die es noch nicht hat (auch wenn es Versionen übersprungen hat).
+#
+# So geht's: Bei jeder neuen Version OBEN einen Abschnitt "## <Versionsnummer>" anlegen (gleiche Nummer wie
+# APP_VERSION in index.html) und darunter je Zeile einen kurzen Punkt. Ältere Abschnitte einfach stehen lassen.
+# Zeilen mit # (aber ohne "## ") werden ignoriert.
+
+## 2.13.28
+Online-Sicherung startet von selbst: Das Tablet meldet sich, das Team gibt es am Computer frei, dann liegt alles verschlüsselt online
+Änderungen werden schon nach 2 Minuten gesichert und nach einem Neustart nachgeholt
+
