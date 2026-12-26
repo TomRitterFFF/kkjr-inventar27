@@ -13,26 +13,41 @@
  * Ein einmal angenommenes Schloss wird nie gegen ein anderes getauscht. Was noch nicht online ist, merkt sich das Gerät
  * dauerhaft und holt es nach einem Neustart nach. Als gesichert gilt ein Stand erst, wenn er zurückgeholt und gleich ist.
  * Fotos werden einzeln abgelegt und nur einmal hochgeladen; ein Stand enthält ihre IDs.
+ *
+ * Eigener Online-Speicher (werkzeuge/speicher, z. B. auf dem Webspace der Einrichtung): Steht in einrichtung.js eine Adresse
+ * unter „speicher“, meldet das Team das Tablet einmal mit Benutzername und Passwort an. Ab dann geht alles dorthin statt zum
+ * Spiegel. Das Passwort wird nicht gespeichert, nur die Geräte-Kennung. Bis zur Anmeldung läuft der Spiegel weiter.
  * In der Fernverwaltung (Laptop als Gast des Tablets) läuft das Modul nicht – dort gibt es nur eine Kopie ohne Namen.
  */
 (() => {
   'use strict';
   const ADRESSE = EINRICHTUNG.spiegel; // siehe einrichtung.js
-  const ABLAGE = 'kkjr-spiegel2'; // { token, fotoGeheimnis, schloss }
-  const STATUS = 'kkjr-spiegel2-status'; // { zeit, ok, fehler, groesse, fotos, fotosOffen }
-  const OFFEN = 'kkjr-spiegel2-offen'; // Zeitpunkt der letzten Änderung, die noch nicht online ist
-  const FOTOS_OBEN = 'kkjr-spiegel2-fotos'; // { seit, adresse, ids, tag, heute }
+  const SPEICHER = EINRICHTUNG.speicher; // eigener Online-Speicher, leer = gibt es nicht
+  const ZIEL = 'kkjr-speicher-an'; // gesetzt nach der Anmeldung am eigenen Online-Speicher
+  const speicherAdresse = () => { try { return localStorage.getItem('kkjr-speicher-test') || SPEICHER; } catch (e) { return SPEICHER; } };
+  let eigener; // true = eigener Online-Speicher
+  let ABLAGE; // { token, fotoGeheimnis, schloss }
+  let STATUS; // { zeit, ok, fehler, groesse, fotos, fotosOffen }
+  let OFFEN; // Zeitpunkt der letzten Änderung, die noch nicht online ist
+  let FOTOS_OBEN; // { seit, adresse, ids, tag, heute }
+  /** Spiegel und eigener Speicher haben getrennte Merker: Nichts vom einen gilt versehentlich für den anderen */
+  function zielWaehlen() {
+    try { eigener = Boolean(speicherAdresse() && localStorage.getItem(ZIEL)); } catch (e) { eigener = false; }
+    ABLAGE = eigener ? 'kkjr-speicher' : 'kkjr-spiegel2';
+    [STATUS, OFFEN, FOTOS_OBEN] = ['status', 'offen', 'fotos'].map((x) => `${ABLAGE}-${x}`);
+  }
+  zielWaehlen();
   const BUENDELN_MS = 2 * 60 * 1000; // Änderungen 2 Minuten sammeln
   const START_MS = 20 * 1000; // nach dem Start: erst die App in Ruhe laden lassen
   const NOCHMAL_MS = 15 * 60 * 1000; // nach einem Fehler
   const FRAGEN_MS = 5 * 60 * 1000; // solange die Freigabe fehlt
   const TAEGLICH_MS = 24 * 60 * 60 * 1000;
-  const FOTOS_JE_TAG = 600; // Cloudflare erlaubt 1.000 Schreibvorgänge am Tag, der Rest bleibt für die Stände
+  const FOTOS_JE_TAG = () => (eigener ? 5000 : 600); // Cloudflare erlaubt 1.000 Schreibvorgänge am Tag, der Rest bleibt für die Stände
   const MAGIC = new TextEncoder().encode('KKJR2');
   const st = { timer: null, faellig: 0, uhr: null, laeuft: false, nochmal: false, aktiv: false, zustand: '' };
   const q = (s, r = document) => r.querySelector(s);
 
-  const adresse = () => { try { return localStorage.getItem('kkjr-spiegel-test') || ADRESSE; } catch (e) { return ADRESSE; } };
+  const adresse = () => { if (eigener) return speicherAdresse(); try { return localStorage.getItem('kkjr-spiegel-test') || ADRESSE; } catch (e) { return ADRESSE; } };
   const lesen = (k, ersatz) => { try { return JSON.parse(localStorage.getItem(k)) || ersatz; } catch (e) { return ersatz; } };
   const schreiben = (k, w) => localStorage.setItem(k, JSON.stringify(w));
   const status = () => lesen(STATUS, {});
@@ -96,12 +111,39 @@
     return art === 'bytes' ? r.arrayBuffer() : r.json();
   }
 
+  const lage = () => {
+    const n = (s) => Speicher.alle(s).length;
+    return { geraet: geraetName(), version: APP_VERSION, boxen: n('euroboxen'), gegenstaende: n('artikel'), vorgaenge: n('vorgaenge') };
+  };
+  /** Einmal am Tablet: mit Benutzername und Passwort am eigenen Online-Speicher anmelden */
+  async function anmelden(benutzer, passwort) {
+    if (st.laeuft) throw new Error('Gerade läuft noch eine Sicherung. Bitte in einer Minute noch einmal versuchen.');
+    const e = { token: zufall(), fotoGeheimnis: zufall(), schloss: null };
+    let r;
+    try {
+      r = await fetch(`${speicherAdresse()}/v1/anmelden`, {
+        method: 'PUT', cache: 'no-store', body: JSON.stringify({ benutzer, passwort, ...lage() }),
+        headers: { Authorization: `Bearer ${e.token}`, 'Content-Type': 'application/octet-stream' },
+      });
+    } catch (x) { throw new Error('Keine Verbindung zum Online-Speicher. Ist das Internet da?'); }
+    const a = await r.json().catch(() => ({}));
+    if (!r.ok || !a.schloss) throw new Error(a.fehler || `Der Online-Speicher antwortet mit Fehler ${r.status}.`);
+    // Wer sich neu anmeldet, bekommt nie still ein anderes Schloss untergeschoben
+    const alt = lesen('kkjr-speicher', {});
+    if (alt.schloss && alt.schloss !== a.schloss) throw new Error('Der Schlüssel des Online-Speichers wurde ausgetauscht. Zur Sicherheit wird nichts hochgeladen.');
+    schreiben('kkjr-speicher', { ...e, schloss: a.schloss });
+    localStorage.setItem(ZIEL, '1');
+    zielWaehlen();
+    localStorage.removeItem(FOTOS_OBEN);
+    st.zustand = 'frei';
+    schreiben(OFFEN, Date.now());
+    planen(1000);
+    melden();
+  }
+
   /** Beim Spiegel melden (nur Anzahlen, keine Namen) → true, wenn die Freigabe da ist */
   async function freigabeHolen() {
-    const n = (s) => Speicher.alle(s).length;
-    const a = await anfrage('PUT', '/v1/melden', {
-      body: JSON.stringify({ geraet: geraetName(), version: APP_VERSION, boxen: n('euroboxen'), gegenstaende: n('artikel'), vorgaenge: n('vorgaenge') }),
-    });
+    const a = await anfrage('PUT', '/v1/melden', { body: JSON.stringify(lage()) });
     st.zustand = a.zustand;
     if (a.zustand !== 'frei') return false;
     const e = kennung();
@@ -112,7 +154,7 @@
 
   // ---------- Sichern ----------
   async function sichern() {
-    if (window.FernSpeicher) return null;
+    if (window.FernSpeicher || !adresse()) return null;
     if (st.laeuft) { st.nochmal = true; return null; }
     st.laeuft = true;
     st.nochmal = false;
@@ -120,7 +162,7 @@
     try {
       if (!(await freigabeHolen())) {
         schreiben(STATUS, { ...status(), ok: true, fehler: '' });
-        planen(st.zustand === 'ersetzt' ? TAEGLICH_MS : FRAGEN_MS);
+        planen(['ersetzt', 'gesperrt'].includes(st.zustand) ? TAEGLICH_MS : FRAGEN_MS);
         return null;
       }
       const { schloss, fotoGeheimnis } = kennung();
@@ -165,7 +207,7 @@
     let rest = 0;
     for (let i = 0; i < fotos.length; i++) {
       if (schon.has(ids[i])) continue;
-      if (oben.heute >= FOTOS_JE_TAG) { rest++; continue; }
+      if (oben.heute >= FOTOS_JE_TAG()) { rest++; continue; }
       const a = await anfrage('PUT', `/v1/foto/${ids[i]}`, { body: await packen(fotos[i], schloss) });
       schon.add(ids[i]);
       if (!a.schon) oben.heute++;
@@ -211,28 +253,70 @@
     const app = typeof AppNachrichten !== 'undefined' && AppNachrichten.inApp && AppNachrichten.inApp();
     return app ? 'Tablet (App)' : /Android/.test(navigator.userAgent) ? 'Tablet (Browser)' : 'Computer';
   }
+  const kurzAdresse = (a) => a.replace(/^https?:\/\//, '');
   function karte() {
     if (window.FernSpeicher) return '';
     const s = status();
     const frei = Boolean(kennung().schloss);
     const alt = s.zeit && Date.now() - Date.parse(s.zeit) > 2 * TAEGLICH_MS;
     const problem = s.ok === false ? `<p class="rot-text">${esc(s.fehler || 'Unbekanntes Problem.')} <small class="meta">Das Gerät versucht es in 15 Minuten wieder.</small></p>` : '';
-    if (st.zustand === 'ersetzt') return '<div class="spiegel-karte"><p class="rot-text">Ein anderes Gerät hat übernommen. Dieses hier sichert nicht mehr online.</p></div>';
-    if (!frei) return `<div class="spiegel-karte">${problem || '<p class="meta">Das Gerät hat sich gemeldet und wartet auf die Freigabe. Bis dahin verlässt nichts dieses Gerät außer Anzahlen.</p>'}</div>`;
+    if (eigener && ['ersetzt', 'gesperrt'].includes(st.zustand)) {
+      return `<div class="spiegel-karte"><p class="rot-text">${st.zustand === 'gesperrt' ? 'Dieses Gerät wurde gesperrt.' : 'Ein anderes Gerät hat übernommen.'} Es sichert nicht mehr online.</p>
+        <div class="einst-fuss"><button class="btn primary" data-spiegel="anmelden">Neu anmelden</button></div></div>`;
+    }
+    const wechsel = !eigener && speicherAdresse() ? `<p class="meta">Neu: euer eigener Online-Speicher (${esc(kurzAdresse(speicherAdresse()))}). Dafür das Gerät einmal anmelden.</p>
+        <div class="einst-fuss"><button class="btn primary" data-spiegel="anmelden">Anmelden</button></div>` : '';
+    if (!eigener && !ADRESSE) return `<div class="spiegel-karte">${wechsel}</div>`;
+    if (st.zustand === 'ersetzt') return '<div class="spiegel-karte"><p class="rot-text">Ein anderes Gerät hat übernommen. Dieses hier sichert nicht mehr online.</p>' + wechsel + '</div>';
+    if (!frei) return `<div class="spiegel-karte">${problem || '<p class="meta">Das Gerät hat sich gemeldet und wartet auf die Freigabe. Bis dahin verlässt nichts dieses Gerät außer Anzahlen.</p>'}${wechsel}</div>`;
     return `
       <div class="spiegel-karte">
         <dl class="steckbrief">
           <dt>Zuletzt gesichert</dt><dd>${st.laeuft ? 'läuft gerade …' : s.zeit ? `<b class="${alt ? 'rot-text' : ''}">${wann(s.zeit)}</b> <small class="meta">· ${mb(s.groesse || 0)}, ${s.fotos || 0} Fotos${s.fotosOffen ? ` (${s.fotosOffen} folgen noch)` : ''}</small>` : '<span class="orange-text">noch nie</span>'}</dd>
         </dl>
         ${problem}
-        <p class="meta">Das Gerät sichert nach jeder Änderung selbst. Zurückholen geht am Computer: ${esc(adresse().replace(/^https?:\/\//, ''))}</p>
+        <p class="meta">Das Gerät sichert nach jeder Änderung selbst. ${eigener ? 'Ansehen und zurückholen' : 'Zurückholen'} geht am Computer: ${esc(kurzAdresse(adresse()))}</p>
+        ${wechsel}
         <div class="einst-fuss">
-          <button class="btn primary" data-spiegel="jetzt" ${st.laeuft ? 'disabled' : ''}>${Icon.upload || Icon.download} Jetzt sichern</button>
+          <button class="btn ${wechsel ? 'ghost' : 'primary'}" data-spiegel="jetzt" ${st.laeuft ? 'disabled' : ''}>${Icon.upload || Icon.download} Jetzt sichern</button>
         </div>
       </div>`;
   }
 
+  function anmeldeFenster() {
+    const m = Modal.open({
+      title: 'Am Online-Speicher anmelden',
+      body: `<form data-speicher-form autocomplete="off">
+        <p class="meta">Adresse: <b>${esc(kurzAdresse(speicherAdresse()))}</b></p>
+        <label class="feld"><span>Benutzername</span><input name="benutzer" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="tablet"></label>
+        <label class="feld"><span>Passwort</span><input name="passwort" type="password" autocomplete="off"></label>
+        <p class="rot-text" data-speicher-fehler role="alert"></p></form>`,
+      footer: '<button class="btn ghost" data-spiegel-zu>Abbrechen</button><button class="btn primary" data-spiegel="anmelden-los">Anmelden</button>',
+    });
+    return m;
+  }
+  async function anmeldenLos(b) {
+    const f = q('[data-speicher-form]');
+    const fehler = q('[data-speicher-fehler]', f);
+    fehler.textContent = '';
+    if (!f.benutzer.value.trim() || !f.passwort.value) { fehler.textContent = 'Bitte Benutzername und Passwort eingeben.'; return; }
+    b.disabled = true;
+    try {
+      await anmelden(f.benutzer.value, f.passwort.value);
+      f.passwort.value = '';
+      fensterFertig({ titel: 'Angemeldet', text: 'Das Tablet sichert ab jetzt im eigenen Online-Speicher. Die erste Sicherung läuft gerade.' });
+    } catch (e) { fehler.textContent = e.message; b.disabled = false; }
+  }
+
   function klick(ev) {
+    const k = ev.target.closest && ev.target.closest('[data-spiegel^="anmelden"], [data-spiegel-zu]');
+    if (k && !k.disabled) {
+      ev.preventDefault();
+      if (k.dataset.spiegel === 'anmelden') anmeldeFenster();
+      else if (k.dataset.spiegel === 'anmelden-los') anmeldenLos(k);
+      else Modal.closeAll();
+      return;
+    }
     const b = ev.target.closest && ev.target.closest('[data-spiegel="jetzt"]');
     if (!b || b.disabled) return;
     ev.preventDefault();
@@ -259,6 +343,6 @@
     },
     status: () => ({ eingerichtet: Boolean(kennung().schloss), ...status() }),
     slot(ort) { return ort === 'sicherung' ? karte() : ''; },
-    _test: { geplant: () => (st.timer ? st.faellig - Date.now() : null), packen, sichern, status, ABLAGE, STATUS, OFFEN, FOTOS_OBEN },
+    _test: { geplant: () => (st.timer ? st.faellig - Date.now() : null), packen, sichern, status, anmelden, get ABLAGE() { return ABLAGE; }, get STATUS() { return STATUS; }, get OFFEN() { return OFFEN; }, get FOTOS_OBEN() { return FOTOS_OBEN; }, zielWaehlen, ZIEL },
   });
 })();

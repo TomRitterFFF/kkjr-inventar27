@@ -936,6 +936,12 @@ setzen und das Modul einschalten; der „Laptop“ ist dann `http://localhost:80
   unter *Einstellungen → Sicherung speichern* eine JSON-Datei erzeugen und auf PC, USB-Stick oder Cloud kopieren.
   Die Übersicht erinnert daran, wenn die letzte Sicherung älter als 7 Tage ist.
 
+### Eigener Online-Speicher (in Vorbereitung)
+
+Statt über Cloudflare kann das Tablet auf dem **eigenen Webspace** sichern. Das Team meldet es einmal unter *Einstellungen → Sicherung → „Anmelden“*
+mit Benutzername und Passwort an. Die Leitung sieht am Computer, was ausgeliehen ist, und holt die Daten bei Bedarf zurück.
+Einrichten: [werkzeuge/speicher/LIESMICH.md](werkzeuge/speicher/LIESMICH.md). Bis dahin läuft die Online-Sicherung unten weiter.
+
 ### Schutz bei Updates
 
 Ein Update darf den vorhandenen Bestand nie beschädigen. Dafür sorgt die App selbst:

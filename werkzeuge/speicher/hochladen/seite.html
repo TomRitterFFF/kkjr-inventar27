@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Inventar online</title><link rel="stylesheet" href="seite.css"></head><body>
+<header><h1>Inventar online</h1><button id="abmelden" class="zweit" hidden>Abmelden</button></header>
+<p id="meldung" role="status"></p>
+
+<form id="einrichten" class="karte" hidden><h2>Einmal einrichten</h2>
+  <label>Einrichtungscode<input name="code" autocomplete="off" required><small>Steht auf eurem Webspace in der Datei <b>daten/EINRICHTUNGSCODE.txt</b>.</small></label>
+  <fieldset><legend>Zugang für die Leitung (für diese Seite)</legend>
+    <label>Benutzername<input name="leitung" value="leitung" autocomplete="off" required></label>
+    <label>Passwort<input name="leitungPasswort" type="password" autocomplete="new-password" minlength="12" required><small>Mindestens 12 Zeichen.</small></label></fieldset>
+  <fieldset><legend>Zugang für das Tablet</legend>
+    <label>Benutzername<input name="tablet" value="tablet" autocomplete="off" required></label>
+    <label>Passwort<input name="tabletPasswort" type="password" autocomplete="new-password" minlength="12" required><small>Ein anderes als oben. Es wird einmal am Tablet eingetippt.</small></label></fieldset>
+  <button>Weiter</button></form>
+
+<form id="neu" class="karte" hidden><h2>Euer Wiederherstellungsschlüssel</h2>
+  <p>Nur damit lassen sich die Daten öffnen. <b>Ohne ihn sind sie verloren, auch für euch.</b> Er wird nur dieses eine Mal angezeigt.</p>
+  <div id="schluessel"></div>
+  <p>Jetzt im Passwort-Manager speichern und auf Papier sicher aufbewahren. Nicht per Mail oder Chat verschicken.</p>
+  <label>Zur Kontrolle: die letzten 4 Zeichen<input id="ende" autocomplete="off" maxlength="5" required></label>
+  <button type="button" class="zweit" data-zurueck="einrichten">Zurück</button><button>Einrichten</button></form>
+
+<form id="anmelden" class="karte" hidden><h2>Anmelden</h2>
+  <label>Benutzername<input name="benutzer" autocomplete="username" required></label>
+  <label>Passwort<input name="passwort" type="password" autocomplete="current-password" required></label>
+  <button>Anmelden</button></form>
+
+<main id="uebersicht" hidden>
+  <div id="geraete"></div>
+  <form id="oeffnen" class="karte" hidden><h2>Daten ansehen</h2>
+    <label>Stand<select id="wahl"></select></label>
+    <label>Wiederherstellungsschlüssel<input id="rs" type="password" autocomplete="off" required><small>Er bleibt in diesem Browser und wird nicht übertragen.</small></label>
+    <button>Öffnen</button></form>
+  <details class="karte"><summary>Passwort ändern</summary><form id="passwort">
+    <label>Für wen?<select id="konto"></select></label>
+    <label>Neues Passwort<input name="neu" type="password" autocomplete="new-password" minlength="12" required><small>Mindestens 12 Zeichen. Ein angemeldetes Tablet läuft weiter.</small></label>
+    <label>Euer jetziges Leitungs-Passwort<input name="eigenes" type="password" autocomplete="current-password" required></label>
+    <button>Passwort ändern</button></form></details>
+</main>
+
+<main id="daten" hidden>
+  <p id="stand" class="leise"></p>
+  <nav><button data-blatt="ausleihen" class="an">Ausgeliehen</button><button data-blatt="gegenstaende">Gegenstände</button><button data-blatt="boxen">Boxen</button></nav>
+  <label>Suchen<input id="suche" type="search" autocomplete="off"></label>
+  <div id="tabelle"></div>
+  <p><button class="zweit" id="zu">Schließen</button><button class="zweit" id="datei">Als Datei speichern</button></p>
+  <p class="leise">Die Datei enthält Namen und Unterschriften <b>unverschlüsselt</b>. Nur auf einem Computer eurer Einrichtung speichern.</p>
+</main>
+<script src="seite.js"></script></body></html>

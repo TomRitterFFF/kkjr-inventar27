@@ -95,6 +95,7 @@ try {
   Schritt 'Mail-Versand an Mitglieder' 'versand'
   Schritt 'Raumplan' 'raumplan'
   Schritt 'Online-Sicherung (verschlüsselt)' 'spiegel'
+  Schritt 'Eigener Online-Speicher' 'speicher'
   Schritt 'Fremde Daten entschärft' 'fremddaten'
   Schritt 'Fernverwaltung (Tablet-Seite)' 'fernverwaltung'
   Lade '/';          Schritt 'Neustart' 'nachNeustart'

@@ -26,10 +26,14 @@ const dateien = [...eins(/const DATEIEN = \[([\s\S]*?)\];/, sw, 'DATEIEN').match
 
 const fenster = {};
 new Function('window', lies('einrichtung.js'))(fenster);
-const spiegel = fenster.KKJR_EINRICHTUNG.spiegel || '';
-if (spiegel && !/^https:\/\/[a-z0-9.-]+$/.test(spiegel)) stopp('spiegel in einrichtung.js muss so aussehen: https://name.beispiel.de (ohne Schrägstrich am Ende)');
+const dienste = [];
+for (const n of ['spiegel', 'speicher']) {
+  const a = fenster.KKJR_EINRICHTUNG[n] || '';
+  if (a && !/^https:\/\/[a-z0-9.-]+(\/[a-z0-9._-]+)*$/.test(a)) stopp(`${n} in einrichtung.js muss so aussehen: https://name.beispiel.de (ohne Schrägstrich am Ende)`);
+  if (a) dienste.push(new URL(a).origin);
+}
 const csp = eins(/Content-Security-Policy: (.+)/, lies('_headers'), 'Content-Security-Policy')
-  .replace(/ frame-ancestors [^;]+;?/, '').replace('connect-src ', `connect-src ${spiegel} `).replace(/ {2,}/g, ' ').trim().replace(/;$/, '');
+  .replace(/ frame-ancestors [^;]+;?/, '').replace('connect-src ', `connect-src ${dienste.join(' ')} `).replace(/ {2,}/g, ' ').trim().replace(/;$/, '');
 
 // Neuerungen: „## 2.4.1“ + darunter je Zeile ein Punkt (wie veroeffentlichen.ps1)
 const verlauf = [];

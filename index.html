@@ -3512,7 +3512,7 @@ input[type="text"], input[type="search"], input[type="number"], input[type="pass
 <body class="mode-start">
   <script>
 /* Thema (Name, Logo, Farben): gilt sofort beim Laden, die gespeicherte Auswahl kommt nach Speicher.init() dazu */
-const EINRICHTUNG = { thema: 'neutral', adresse: '', spiegel: '', ...(window.KKJR_EINRICHTUNG || {}) };
+const EINRICHTUNG = { thema: 'neutral', adresse: '', spiegel: '', speicher: '', ...(window.KKJR_EINRICHTUNG || {}) };
 const THEMEN = window.KKJR_THEMEN || {};
 const THEMA = {};
 function themaAnwenden(name) {
@@ -6175,7 +6175,7 @@ const Module = (() => {
     if (window.FernSpeicher || Speicher.istDemo()) return false;
     let test = false;
     try { test = Boolean(localStorage.getItem('kkjr-spiegel-test')); } catch (e) { /* egal */ }
-    if (!test && (!EINRICHTUNG.spiegel || location.hostname !== EINRICHTUNG.adresse)) return false;
+    if (!test && (!(EINRICHTUNG.spiegel || EINRICHTUNG.speicher) || location.hostname !== EINRICHTUNG.adresse)) return false;
     if (!Speicher.alle('euroboxen').length && !Speicher.alle('artikel').length) return false;
     return AppNachrichten.inApp() || json(Speicher.einstellung('kiosk'), {}).autoUpdate === true;
   }
@@ -11549,6 +11549,7 @@ const Admin = (() => {
     const spalten = {};
     $$('[data-adm-scroll]', overlay).forEach((el) => { spalten[el.dataset.admScroll] = el.scrollTop; });
     await renderTab();
+    if (!overlay) return; // inzwischen geschlossen
     if (content()) content().scrollTop = scroll;
     $$('[data-adm-scroll]', overlay).forEach((el) => { if (spalten[el.dataset.admScroll]) el.scrollTop = spalten[el.dataset.admScroll]; });
     navZahlen();

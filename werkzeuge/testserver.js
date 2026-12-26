@@ -22,7 +22,7 @@ for (const z of fs.readFileSync(path.join(root, '_headers'), 'utf8').split(/\r?\
 // nur hier am PC: die Test-Brücke der Fernverwaltung (werkzeuge/fern-testbruecke.js) und den Test-Spiegel (werkzeuge/spiegel, Port 8787) ansprechen dürfen
 for (const r of regeln) {
   const c = r.h['Content-Security-Policy'];
-  if (c) r.h['Content-Security-Policy'] = c.replace('connect-src ', 'connect-src http://localhost:8091 http://localhost:8787 ');
+  if (c) r.h['Content-Security-Policy'] = c.replace('connect-src ', 'connect-src http://localhost:8091 http://localhost:8787 http://localhost:8788 ');
 }
 const passt = (muster, p) => (muster.endsWith('*') ? p.startsWith(muster.slice(0, -1)) : muster === p);
 const erlaubt = new Set(['index.html', 'einrichtung.js', 'themen.js', 'sw.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'niimbluelib.min.js', 'fern.js', 'farbtabellen.js', 'qrcode.js', 'versand.js', 'raumplan.js', 'spiegel.js']);

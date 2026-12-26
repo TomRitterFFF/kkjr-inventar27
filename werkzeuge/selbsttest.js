@@ -964,6 +964,78 @@
       return 'Startet nur auf dem Tablet von selbst · ohne Freigabe nur Anzahlen · danach alles verschlüsselt und vollständig · Gegenprobe · Änderung wird nachgeholt';
     },
 
+    async speicher() {
+      // Eigener Online-Speicher: Anmelden mit Benutzername und Passwort (Server nachgespielt; mit echtem PHP: werkzeuge/speicher/test.js)
+      const n = 'spiegel';
+      const BASIS = 'http://speicher.selbsttest';
+      const PASSWORT = 'selbsttest-passwort';
+      const echt = window.fetch;
+      const paar = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+      const schloss = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey('raw', paar.publicKey))));
+      const ablage = new Map();
+      const antwort = (d, status = 200) => new Response(JSON.stringify(d), { status });
+      let angemeldet = null;
+      window.fetch = async (url, o = {}) => {
+        if (!String(url).startsWith(BASIS)) return echt(url, o);
+        const pfad = String(url).slice(BASIS.length);
+        if (pfad === '/v1/anmelden') {
+          const d = JSON.parse(o.body);
+          if (d.benutzer !== 'tablet' || d.passwort !== PASSWORT) return antwort({ fehler: 'Benutzername oder Passwort stimmt nicht.' }, 401);
+          angemeldet = o.headers.Authorization;
+          return antwort({ zustand: 'frei', schloss });
+        }
+        if (o.headers.Authorization !== angemeldet) return antwort({ fehler: 'nicht angemeldet' }, 401);
+        if (pfad === '/v1/melden') return antwort({ zustand: 'frei', schloss });
+        if (o.method === 'PUT') { const k = `k${ablage.size}`; ablage.set(k, new Uint8Array(o.body)); return antwort({ schluessel: k }, 201); }
+        return new Response(ablage.get(pfad.split('/').pop()));
+      };
+      let t = null;
+      try {
+        localStorage.setItem('kkjr-speicher-test', BASIS);
+        localStorage.setItem('kkjr-spiegel-test', BASIS); // nie die echte Online-Sicherung ansprechen
+        await Module.schalten(n, true);
+        await w(300);
+        t = Module.schnittstelle(n)._test;
+        t.zielWaehlen();
+        pruef(!localStorage.getItem(t.ZIEL), 'Vor der Anmeldung ist der eigene Speicher schon aktiv');
+        await adminAuf();
+        await tab('einstellungen');
+        klick($1('[data-action="a-filter"][data-wert="sicherung"]'), 'Einstellungen Sicherung');
+        await w(500);
+        const eingeben = async (passwort) => {
+          const f = $1('[data-speicher-form]');
+          pruef(f, 'Anmeldefenster fehlt');
+          pruef(!f.contains(document.activeElement), 'Textfeld im Anmeldefenster wird von selbst aktiviert');
+          f.benutzer.value = 'tablet';
+          f.passwort.value = passwort;
+          klick($1('[data-spiegel="anmelden-los"]'), 'Anmelden');
+          await w(400);
+        };
+        klick($1('[data-spiegel="anmelden"]'), 'Anmelden öffnen');
+        await w(200);
+        await eingeben('falsch');
+        pruef(/stimmt nicht/.test($1('[data-speicher-fehler]').textContent) && !localStorage.getItem(t.ZIEL), 'Falsches Passwort wird angenommen');
+        await eingeben(PASSWORT);
+        pruef(/Angemeldet/.test(document.body.textContent) && localStorage.getItem(t.ZIEL), 'Anmeldung klappt nicht');
+        pruef(!Object.values({ ...localStorage }).some((v) => v.includes(PASSWORT)) && !JSON.stringify(Inventar.exportJson()).includes(PASSWORT), 'Passwort wird gespeichert');
+        Modal.closeAll();
+        for (let i = 0; i < 40 && !t.status().zeit; i++) await w(150);
+        pruef(t.status().ok === true && ablage.size > 0, 'Nach der Anmeldung wird nicht gesichert');
+        pruef([...ablage.values()].every((b) => new TextDecoder().decode(b.slice(0, 5)) === 'KKJR2'), 'Unverschlüsselte Daten im Online-Speicher');
+      } finally {
+        await Module.schalten(n, false);
+        window.fetch = echt;
+        if (t) {
+          [t.ZIEL, 'kkjr-speicher', 'kkjr-speicher-status', 'kkjr-speicher-offen', 'kkjr-speicher-fotos', 'kkjr-speicher-test', 'kkjr-spiegel-test'].forEach((k) => localStorage.removeItem(k));
+          t.zielWaehlen();
+          [t.ABLAGE, t.STATUS, t.OFFEN, t.FOTOS_OBEN].forEach((k) => localStorage.removeItem(k));
+        }
+        Modal.closeAll();
+        await kioskStart();
+      }
+      return 'Falsches Passwort abgewiesen · Anmeldung · Passwort wird nicht gespeichert · danach verschlüsselt gesichert';
+    },
+
     async raumplan() {
       await adminZu();
       const n = 'raumplan';

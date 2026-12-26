@@ -33,7 +33,10 @@ In `themen.js` einen Abschnitt kopieren und anpassen. Was die Felder bedeuten, s
 
 ## Online-Sicherung (freiwillig)
 
-Ein kleiner eigener Dienst bei Cloudflare, der nur verschlüsselte Daten annimmt: [Einrichten](werkzeuge/spiegel/LIESMICH.md).
+Beide Wege nehmen nur verschlüsselte Daten an:
+
+* auf eurem eigenen Webspace mit PHP: [Einrichten](werkzeuge/speicher/LIESMICH.md)
+* bei Cloudflare: [Einrichten](werkzeuge/spiegel/LIESMICH.md)
 
 ## Android-App (freiwillig, für Fortgeschrittene)
 
