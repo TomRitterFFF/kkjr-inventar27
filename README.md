@@ -13,7 +13,7 @@ das Team verwaltet am Laptop oder Smartphone, alle sehen den Katalog.
 
 | Stufe | | Stand |
 |---|---|---|
-| 1 | Fundament: Server, Anmeldung, Prüfungen, Veröffentlichen, Baukasten | gebaut, Lasttest am echten Webspace steht aus |
+| 1 | Fundament: Server, Anmeldung, Prüfungen, Veröffentlichen, Baukasten | fertig, Lasttest am echten Webspace bestanden |
 | 2 | Geräteprobe: Drucken, Scanner, Etikettendrucker, Kamera | |
 | 3 | Import der alten Daten | |
 | 4 | Tablet | |
