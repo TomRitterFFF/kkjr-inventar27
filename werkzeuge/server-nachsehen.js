@@ -13,6 +13,13 @@ for (const p of ['daten/', 'daten/EINRICHTUNGSCODE.txt', 'daten/.htaccess', `pro
   const r = await holen(p).catch(() => null);
   if (!r) probleme.push(`${p}: keine Antwort`); else if (r.status < 400) probleme.push(`${p} ist von außen erreichbar (${r.status})! Den Server erst benutzen, wenn das behoben ist.`);
 }
+// Liegt der Ordner in dem der Internetseite, ist er auch über deren Adresse erreichbar. Dort darf der Server nicht antworten
+const [, ordner, seite] = /^https:\/\/([^.]+)\.([^/]+\.[^/]+)$/.exec(server) ?? [];
+if (seite) for (const p of ['v1', 'daten/EINRICHTUNGSCODE.txt', `programm/${fassung}/einstellungen.php`, 'aktuell.txt']) {
+  const u = `https://${seite}/${ordner}/${p}`;
+  const r = await fetch(u, { signal: AbortSignal.timeout(15000), redirect: 'manual' }).catch(() => null);
+  if (r && r.status < 300) probleme.push(`${u} ist erreichbar (${r.status})! Den Server erst benutzen, wenn das behoben ist.`);
+}
 if (app) { const r = await holen('v1', { headers: { Origin: app } }).catch(() => null); if (r?.headers.get('access-control-allow-origin') !== app) probleme.push(`Die App unter ${app} darf den Server nicht fragen.`); }
 if (probleme.length) { console.error(probleme.join('\n')); process.exit(1); }
 console.log(`Server ${fassung} läuft, Daten und Programm sind von außen gesperrt.${stand.bereit ? '' : ' Er muss noch eingerichtet werden (docs/einrichten.md, Schritt 5).'}`);

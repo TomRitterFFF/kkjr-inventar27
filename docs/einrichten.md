@@ -1,6 +1,6 @@
 # Einrichten
 
-Ihr braucht ein GitHub-Konto und einen Webspace mit PHP ab 8.1 und SQLite, zum Beispiel bei Hetzner. Passwörter tippt ihr immer selbst ein, sie gehören in keinen Chat und in keine Datei.
+Ihr braucht ein GitHub-Konto und einen Webspace mit PHP ab 8.1 (mit SQLite und mbstring), zum Beispiel bei Hetzner. Passwörter tippt ihr immer selbst ein, sie gehören in keinen Chat und in keine Datei.
 
 Die Beispiele benutzen `verleih.example.org` für die App und `verleih-server.example.org` für den Server. **Beide Adressen danach nicht mehr ändern.**
 
@@ -9,7 +9,7 @@ Die Beispiele benutzen `verleih.example.org` für die App und `verleih-server.ex
 | Adresse | Zeigt auf | Wo |
 |---|---|---|
 | `verleih.example.org` (App) | CNAME auf `<GitHub-Name>.github.io` | DNS eurer Domain |
-| `verleih-server.example.org` (Server) | einen **neuen, leeren Ordner** auf dem Webspace, nicht den Ordner der Internetseite | Verwaltung des Webspace (Subdomain) |
+| `verleih-server.example.org` (Server) | einen **neuen, leeren Ordner** auf dem Webspace, nicht den Ordner der Internetseite selbst. Er darf darin liegen | Verwaltung des Webspace (Subdomain) |
 
 Für die Server-Adresse in der Verwaltung des Webspace auch das kostenlose Zertifikat (https) und eine PHP-Version ab 8.1 einschalten.
 
@@ -66,4 +66,5 @@ Jeder Lauf von „Veröffentlichen“ nennt in seinem Bericht eine Kennung. *Run
 | „Hier nicht erreichbar.“ | Die Server-Adresse im Browser ist eine andere als `SERVER_ADRESSE` |
 | „Von dieser Seite aus nicht erlaubt.“ | `APP_ADRESSE` stimmt nicht genau, zum Beispiel mit Schrägstrich am Ende |
 | „Der Server ist noch nicht fertig eingerichtet.“ | Falsche PHP-Version oder das Hochladen brach ab |
+| „Dem Webspace fehlt die PHP-Erweiterung …“ | In der PHP-Einstellung des Webspace einschalten |
 | „… ist von außen erreichbar!“ | Der Webspace beachtet `.htaccess` nicht. Den Server so nicht benutzen |
