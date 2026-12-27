@@ -27,7 +27,13 @@ test('App lässt sich auf den Startbildschirm legen', async () => {
   const m = await p.evaluate(async () => { const l = document.querySelector<HTMLLinkElement>('link[rel=manifest]')!.href; const x = await (await fetch(l)).json(); return { ...x, da: await Promise.all(x.icons.map(async (i: any) => (await fetch(new URL(i.src, l))).ok)) }; });
   expect(m).toMatchObject({ name: 'KKJR Inventar', display: 'fullscreen', da: [true, true] });
   await p.getByText('Geöffnet als', { exact: true }).waitFor();
-  await seite('1-tablet'); await klappt();
+  await seite('1-tablet');
+  await p.setViewportSize({ width: 1280, height: 648 }); // so viel bleibt am Tablet mit der Adresszeile von Chrome
+  const ja = knopf('Ja, klappt'); await ja.scrollIntoViewIfNeeded();
+  const [k, f] = [(await ja.boundingBox())!, (await p.locator('.fuss').boundingBox())!];
+  expect(k.y + k.height).toBeLessThanOrEqual(f.y);
+  if (bilder) await p.screenshot({ path: path.join(bilder, 'probe-1-klein.png') });
+  await ja.click(); await p.setViewportSize({ width: 1280, height: 800 });
 });
 test('Scanner, auch mit englischer Einstellung', async () => {
   expect(await knopf('Ja, klappt').isDisabled()).toBe(true);

@@ -16,6 +16,7 @@ Damit findet ihr heraus, ob euer Tablet taugt. Das Ausprobieren dauert etwa eine
 1. Öffnet in Chrome die Adresse eurer App und meldet das Tablet an. Dann sieht die Leitung das Ergebnis auch am Laptop.
 2. Tippt auf der Startseite auf „Geräteprobe“.
 3. Geht die Liste von oben nach unten durch. Antwortet ehrlich: Ein „Nein“ hilft genauso weiter wie ein „Ja“.
+   Öffnet ihr die App zum ersten Mal vom Startbildschirm, meldet Android den Vollbildmodus. Tippt dort auf „Ok“.
 4. Tippt am Ende auf „Dauerlauf starten“. Lasst das Tablet eine Woche an, am Strom, mit der App vorn. Ihr dürft es dabei normal benutzen.
 5. Fragt die App „Was ist passiert?“, war sie zwischendurch aus. Wählt aus, was stimmt.
 

@@ -62,7 +62,7 @@ function Geraet({ antwort }: { antwort: Antwort }) {
     probeAendern((p) => ({ ...p, geraet }));
     setWerte([['Gerät', geraet || 'unbekannt'], ['Chrome', chrome?.split('.')[0] ?? 'ein anderer Browser'], ['Bildschirm', `${innerWidth} × ${innerHeight}`], ['Geöffnet als', app ? 'App' : 'Seite in Chrome'], ['Bluetooth', n.bluetooth ? 'möglich' : 'nicht möglich'], ['Freier Speicher', e?.quota ? `${((e.quota - (e.usage ?? 0)) / 1e9).toLocaleString('de-DE', { maximumFractionDigits: 1 })} GB` : 'unbekannt'], ['Daten geschützt', fest ? 'ja' : 'noch nicht']]);
   })(); }, []);
-  return <Rahmen teil="geraet" antwort={antwort} tun="Leg die App zuerst auf den Startbildschirm: in Chrome oben rechts auf die drei Punkte, dann „Zum Startbildschirm hinzufügen“. Öffne sie danach von dort." frage="Steht bei „Geöffnet als“ jetzt „App“?"><Steckbrief zeilen={werte} /></Rahmen>;
+  return <Rahmen teil="geraet" antwort={antwort} tun="Leg die App zuerst auf den Startbildschirm: in Chrome oben rechts auf die drei Punkte, dann „App installieren“ oder „Zum Startbildschirm hinzufügen“. Öffne sie danach von dort." frage="Steht bei „Geöffnet als“ jetzt „App“?"><Steckbrief zeilen={werte} /></Rahmen>;
 }
 
 const useScans = () => { const [s, setS] = useState<Scan[]>([]); useLayoutEffect(() => scannerHoeren((x) => setS((a) => [x, ...a].slice(0, 3))), []); return s; };

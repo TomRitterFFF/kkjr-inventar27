@@ -146,6 +146,11 @@ button.zeile { cursor: pointer; }
 .steckbrief dt { color: var(--leise); font-weight: 650; }
 .steckbrief dd { margin: 0; }
 
+/* Mit Adresszeile von Chrome bleiben nur etwa 650 von 800 Punkten: Dann darf auch eine Karte rollen, sonst fehlen ihre Knöpfe */
+@media (max-height: 760px) {
+  .spalten > .karte { overflow-y: auto; }
+  .spalten > .karte > * { flex-shrink: 0; }
+}
 @media (max-width: 900px) {
   :root { font-size: 16px; }
   .spalten, .kacheln { grid-template-columns: minmax(0, 1fr); }
