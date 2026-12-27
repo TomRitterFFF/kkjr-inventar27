@@ -40,7 +40,7 @@ DocumentRoot ${web}
   </FilesMatch>
 </Directory>
 `);
-const apache = spawn('/usr/sbin/apache2', ['-f', path.join(o, 'apache.conf'), '-DFOREGROUND'], { stdio: 'inherit' });
+const apache = spawn('/usr/sbin/apache2', ['-f', path.join(o, 'apache.conf'), '-DFOREGROUND'], { stdio: 'inherit', detached: true }); // eigene Gruppe: Apache beendet beim Aufhören alles in seiner Gruppe
 let schlecht = 0;
 const pruef = (gut, was) => { console.log(`${gut ? 'OK    ' : 'FEHLER'} ${was}`); if (!gut) schlecht++; };
 const X = { 'X-Forwarded-Proto': 'https' };
