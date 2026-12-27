@@ -29,7 +29,18 @@ final class Bestand {
      CREATE INDEX positionen_vorgang ON positionen (vorgang);
      CREATE TABLE auftraege (nummer TEXT PRIMARY KEY, geraet INTEGER, abdruck TEXT NOT NULL, antwort TEXT NOT NULL, zeit INTEGER NOT NULL);
      CREATE TABLE fotos (id TEXT PRIMARY KEY, art TEXT NOT NULL, groesse INTEGER NOT NULL, zeit TEXT NOT NULL)",
+    // Übernahme aus der bisherigen App. „geheim“: Notizen und alles, was einen Menschen nennen könnte. „zu“: woran geheim gebunden ist
+    "ALTER TABLE boxen ADD COLUMN foto TEXT;
+     ALTER TABLE boxen ADD COLUMN geheim TEXT;
+     ALTER TABLE gegenstaende ADD COLUMN geheim TEXT;
+     ALTER TABLE positionen ADD COLUMN geheim TEXT;
+     CREATE TABLE eintraege (art TEXT NOT NULL, id INTEGER NOT NULL, inhalt TEXT NOT NULL DEFAULT '{}', geheim TEXT, zu TEXT,
+       fassung INTEGER NOT NULL DEFAULT 1, stand INTEGER NOT NULL, geloescht INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (art, id));
+     CREATE TABLE einstellungen (name TEXT PRIMARY KEY, inhalt TEXT NOT NULL DEFAULT 'null', geheim TEXT, fassung INTEGER NOT NULL DEFAULT 1, stand INTEGER NOT NULL);
+     CREATE TABLE bilder (name TEXT PRIMARY KEY, foto TEXT, geheim TEXT, stand INTEGER NOT NULL)",
   ];
+  /** Alles, was Übungsdaten und Übernahme ersetzen. Reihenfolge zum Leeren: Verweise zuerst */
+  const INHALT = ['positionen', 'vorgaenge', 'gegenstaende', 'boxen', 'codes', 'eintraege', 'einstellungen', 'bilder'];
   const MAX_FOTO = 2 * 1024 * 1024;
   const PLATZ_FOTOS = 3 * 1024 ** 3;
   const FOTO = '/^[a-f0-9]{64}$/';
@@ -37,23 +48,48 @@ final class Bestand {
 
   public PDO $db;
   private string $eigen;
-  public function __construct(private string $ordner, private string $bereich, private string $schloss) {
+  public function __construct(public readonly string $ordner, public readonly string $bereich, private string $schloss) {
     $this->db = Datenbank::oeffnen($ordner, "bestand-$bereich", self::UMBAUTEN);
     $this->eigen = "$ordner/fotos-$bereich";
   }
 
   // ---------- Stand ----------
   private function neuerStand(): int { return (int) $this->db->query("UPDATE merker SET wert = wert + 1 WHERE name = 'stand' RETURNING wert")->fetchColumn(); }
-  /** Reihe wechselt, wenn eine Sicherung zurückgeholt wird. Dann holen die Geräte alles neu, statt Änderungen zu verpassen */
-  private function standText(): string { return merker($this->db, 'reihe') . '.' . merker($this->db, 'stand'); }
+  /**
+   * Reihe wechselt, wenn alles ersetzt oder eine Sicherung zurückgeholt wird. Dann holen die Geräte alles neu, statt Änderungen zu verpassen.
+   * Das Datum gehört dazu, weil über Nacht eine Prüfung überfällig werden kann, ohne dass jemand etwas ändert
+   */
+  private function standText(): string { return merker($this->db, 'reihe') . '.' . merker($this->db, 'stand') . '.' . heute(); }
   /** Ab welcher Zahl ist etwas neu? 0 = alles holen */
-  private function ab(string $seit): int { [$reihe, $n] = explode('.', $seit . '.'); return $reihe === merker($this->db, 'reihe') ? (int) $n : 0; }
+  private function ab(string $seit): int { [$reihe, $n, $tag] = explode('.', $seit . '..'); return $reihe === merker($this->db, 'reihe') && $tag === heute() ? (int) $n : 0; }
 
-  private function gegenstaende(string $wo, array $werte = []): array {
-    return array_map(fn ($g) => ['unterwegs' => (bool) $g['unterwegs'], 'geloescht' => (bool) $g['geloescht'], 'frei' => Regeln::verfuegbar($g)] + $g,
-      frage($this->db, 'SELECT g.id, g.code, g.name, g.gesamtzahl, g.box, g.platz, g.status, g.beschreibung, g.foto, g.unterwegs, g.fassung, g.geloescht, ' . self::GELIEHEN . " AS ausgeliehen FROM gegenstaende g WHERE $wo ORDER BY g.id", $werte)->fetchAll());
+  public function gegenstaende(string $wo, array $werte = []): array {
+    return array_map(function ($g) {
+      $g['gesperrt'] = Regeln::gesperrt([...self::pruefungen($g['mehr']), ...self::pruefungen($g['box_mehr'])], heute());
+      unset($g['mehr'], $g['box_mehr']);
+      return ['unterwegs' => (bool) $g['unterwegs'], 'geloescht' => (bool) $g['geloescht'], 'frei' => Regeln::verfuegbar($g)] + $g;
+    }, frage($this->db, 'SELECT g.id, g.code, g.name, g.gesamtzahl, g.box, g.platz, g.status, g.beschreibung, g.foto, g.unterwegs, g.fassung, g.geloescht, g.mehr, b.mehr AS box_mehr, ' . self::GELIEHEN . " AS ausgeliehen FROM gegenstaende g LEFT JOIN boxen b ON b.id = g.box WHERE $wo ORDER BY g.id", $werte)->fetchAll());
   }
+  private static function pruefungen(?string $mehr): array { $p = $mehr && str_contains($mehr, '"pruefungen"') ? json_decode($mehr, true)['pruefungen'] ?? null : null; return is_array($p) ? $p : []; }
   private function gegenstand(int $id): array { return $this->gegenstaende('g.id = ? AND g.geloescht = 0', [$id])[0] ?? nein(404, 'gibt_es_nicht', 'Diesen Gegenstand gibt es nicht mehr.'); }
+
+  /** Regale und sonstige Orte */
+  public function lager(): array { return (array) json_decode((string) frage($this->db, "SELECT inhalt FROM einstellungen WHERE name = 'lager'")->fetchColumn(), true) + ['regale' => [], 'orte' => []]; }
+  /** Was steckt hinter diesen Codes? Ein Platz geht vor. art null = unbekannt */
+  public function nachschlagen(mixed $codes): array {
+    if (!is_array($codes) || !$codes || count($codes) > 500) nein(400, 'code', 'Dieser Barcode geht nicht.');
+    $lager = $this->lager();
+    return array_map(function ($c) use ($lager) {
+      if (!is_string($c) || mb_strlen($c) > 128) nein(400, 'code', 'Dieser Barcode geht nicht.');
+      foreach (Regeln::scanFormen($c) as $form) {
+        if ($platz = Regeln::platzAusCode($form, $lager)) return ['code' => $c, 'art' => 'platz', 'platz' => $platz, 'name' => Regeln::platzText($platz, $lager)];
+        $z = frage($this->db, "SELECT c.art, c.ziel AS id, CASE c.art WHEN 'box' THEN (SELECT name FROM boxen WHERE id = c.ziel) WHEN 'gegenstand' THEN (SELECT name FROM gegenstaende WHERE id = c.ziel)
+          ELSE (SELECT json_extract(inhalt, '$.name') FROM eintraege WHERE art = c.art AND id = c.ziel) END AS name FROM codes c WHERE c.form = ?", [$form])->fetch();
+        if ($z) return ['code' => $c] + $z;
+      }
+      return ['code' => $c, 'art' => null];
+    }, array_values($codes));
+  }
 
   public function lesen(string $seit): array {
     return lesend($this->db, function () use ($seit) {
@@ -61,12 +97,14 @@ final class Bestand {
       if ($seit === $stand) return ['stand' => $stand, 'unveraendert' => true];
       $ab = $this->ab($seit);
       return ['stand' => $stand, 'alles' => $ab === 0, 'gegenstaende' => $this->gegenstaende('g.stand > ?' . ($ab ? '' : ' AND g.geloescht = 0'), [$ab]),
-        'boxen' => array_map(fn ($b) => ['geloescht' => (bool) $b['geloescht']] + $b, frage($this->db, 'SELECT id, code, name, platz, fassung, geloescht FROM boxen WHERE stand > ?' . ($ab ? '' : ' AND geloescht = 0') . ' ORDER BY id', [$ab])->fetchAll())];
+        'boxen' => array_map(fn ($b) => ['geloescht' => (bool) $b['geloescht']] + $b, frage($this->db, 'SELECT id, code, name, platz, fassung, geloescht FROM boxen WHERE stand > ?' . ($ab ? '' : ' AND geloescht = 0') . ' ORDER BY id', [$ab])->fetchAll())]
+        + (!$ab || frage($this->db, "SELECT 1 FROM einstellungen WHERE name = 'lager' AND stand > ?", [$ab])->fetchColumn() ? ['lager' => $this->lager()] : []);
     });
   }
   /** Für alle mit dem Link: ohne Plätze, Codes, Preise, Zustand und Namen */
   public function katalog(string $seit): array {
-    if ($this->bereich !== 'probe' && merker($this->db, 'katalog') !== 'offen') nein(404, 'katalog_zu', 'Der Katalog ist noch nicht freigegeben.');
+    // Übungsdaten sind frei. Nach einer Übernahme bleibt der Katalog zu, bis ihn jemand freigibt
+    if ((merker($this->db, 'katalog') ?? ($this->bereich === 'probe' ? 'offen' : 'zu')) !== 'offen') nein(404, 'katalog_zu', 'Der Katalog ist noch nicht freigegeben.');
     return lesend($this->db, function () use ($seit) {
       $stand = $this->standText();
       if ($seit === $stand) return ['stand' => $stand, 'unveraendert' => true];
@@ -87,7 +125,7 @@ final class Bestand {
    * Führt einen Auftrag genau einmal aus. Kam die Antwort nicht an und das Gerät fragt mit derselben Nummer noch einmal, bekommt es
    * dieselbe Antwort. Abgelehnte Aufträge merkt sich der Server nicht, denn dabei ist nichts passiert.
    */
-  private function auftrag(array $d, array $ich, callable $tun): array {
+  public function auftrag(array $d, array $ich, callable $tun): array {
     $nr = text($d, 'auftrag', 40);
     if (!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/', $nr)) nein(400, 'auftrag', 'Die Auftragsnummer fehlt.');
     $abdruck = hash('sha256', $_SERVER['REQUEST_METHOD'] . ' ' . $_SERVER['REQUEST_URI'] . "\n" . rumpf());
@@ -106,8 +144,10 @@ final class Bestand {
   }
   /** Name und Freitext: nur verschlüsselt und nur mit dem gültigen Schlüssel */
   private function geheim(array $d): string {
-    $g = text($d, 'geheim', 20000);
-    if (!preg_match('/^G1\.([a-f0-9]{16})\.[A-Za-z0-9_-]{120,16000}$/', $g, $m)) nein(400, 'geheim', 'Der Name kam nicht verschlüsselt an und wurde nicht gespeichert.');
+    return $this->verschlossen(text($d, 'geheim', 20000));
+  }
+  public function verschlossen(mixed $g): string {
+    if (!is_string($g) || !preg_match('/^G1\.([a-f0-9]{16})\.[A-Za-z0-9_-]{120,}$/D', $g, $m)) nein(400, 'geheim', 'Der Name kam nicht verschlüsselt an und wurde nicht gespeichert.');
     if (!hash_equals($this->schloss, $m[1])) nein(409, 'schloss_alt', 'Der Schlüssel wurde gewechselt. Bitte dieses Gerät neu anmelden.');
     return $g;
   }

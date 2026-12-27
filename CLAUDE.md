@@ -9,6 +9,7 @@ Oberfläche, Kommentare, Commit-Texte und Antworten sind **deutsch**, in Alltags
 * **Dieses Projekt ist öffentlich.** Nie hinein: Passwörter, Schlüssel, Codes, echte Sicherungen, Namen und Adressen von Menschen. Vor jedem Commit `npm run geheimnisse`. Passwörter trägt immer ein Mensch selbst ein.
 * **Daten nie zerstören.** Datenbank-Umbauten nur ergänzend, `daten/` nie beim Veröffentlichen anfassen.
 * **Namen und Freitexte** gehen nur verschlüsselt an den Server. Keine Namen in Benachrichtigungen, keine Empfänger-Adresse fest im Programm, nie Mails an Händler.
+* **Übernahme:** `importieren/muster/` enthält nur Erfundenes und muss genau `muster-ergebnis.json` ergeben. Echte Sicherungen liest der Inhaber selbst am Gerät ein, nie hier.
 * **Jede Änderung an Daten** trägt eine Auftragsnummer, Änderungen an Vorhandenem auch die Fassung. „Gespeichert“ erscheint erst nach der Antwort des Servers.
 * **Neue Regel der Ausleihe:** erst den Prüffall in `kern/prueffaelle/regeln.json`, dann PHP und TypeScript.
 * Den Namen der Einrichtung nie fest schreiben, sondern `THEMA` benutzen.

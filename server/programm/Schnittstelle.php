@@ -68,6 +68,7 @@ final class Schnittstelle {
       case 'GET v1/ausleihen': $z->ich('tablet'); json(200, $b()->offeneAusleihen());
       case 'POST v1/ausleihen': $ich = $z->ich('tablet'); json(201, $b()->ausleihen(angaben($buchung), $ich));
       case 'POST v1/rueckgaben': $ich = $z->ich('tablet'); json(201, $b()->zurueckgeben(angaben(['auftrag', 'positionen']), $ich));
+      case 'POST v1/nachschlagen': $z->ich('tablet'); json(200, ['treffer' => $b()->nachschlagen(angaben(['codes'])['codes'] ?? null)]);
       case 'POST v1/melden': $z->melden($z->ich('tablet'), angaben(['version', 'speicherFrei', 'wartend', 'probe'])); json(200, ['ok' => true]);
       case 'POST v1/abmelden': $z->abmelden($z->ich('tablet')); json(200, ['ok' => true]);
       // Team
@@ -79,6 +80,8 @@ final class Schnittstelle {
         if ($bereich !== 'probe') nein(403, 'nur_probe', 'Das geht nur beim Üben.');
         json(200, Probe::neu($b(), text(angaben(['umfang']), 'umfang')));
       // Leitung
+      case 'POST v1/uebernahme/*': $z->ich('leitung'); json(201, (new Uebernahme($b()))->teilAblegen($ziel));
+      case 'POST v1/uebernahme': $ich = $z->ich('leitung'); json(200, (new Uebernahme($b()))->abschliessen(angaben(['auftrag', 'teile']), $ich));
       case 'GET v1/status':
         $ich = $z->ich('leitung');
         json(200, ['geraete' => $z->geraete($ich['id']), 'sicherung' => $b()->sicherungZuletzt(), 'fassung' => basename(__DIR__), 'php' => PHP_VERSION, 'zeit' => date('c')]);

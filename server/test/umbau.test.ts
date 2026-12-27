@@ -9,6 +9,6 @@ test('Umbau der Datenbank und Sicherung', () => {
   try {
     const aus = execFileSync(process.env.PHP || 'php', [path.join(import.meta.dirname, 'umbau.php'), o]).toString();
     expect(aus).not.toContain('FEHLER');
-    expect(aus.match(/^OK/gm)).toHaveLength(9);
+    expect(aus.match(/^OK/gm)).toHaveLength(10);
   } finally { rmSync(o, { recursive: true, force: true }); }
 });

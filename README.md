@@ -3,7 +3,7 @@
 Inventar und Verleih für Jugendarbeit, Vereine und Ehrenamt. Jugendliche leihen an einem Tablet an der Wand selbst aus und geben zurück,
 das Team verwaltet am Laptop oder Smartphone, alle sehen den Katalog.
 
-> **In Entwicklung.** Fertig ist Stufe 1, das Fundament. Zum echten Arbeiten taugt die App erst ab Version 1.0, bis dahin läuft sie nur mit Übungsdaten.
+> **In Entwicklung.** Fertig sind das Fundament, die Geräteprobe und die Übernahme der Daten aus der bisherigen App. Zum echten Arbeiten taugt die App erst ab Version 1.0, bis dahin läuft sie nur mit Übungsdaten.
 > Die bisherige App ohne Server bleibt [in der Vorgeschichte](../../tree/70171b14dd6bb7f00ca85c4857231042a5831a28) erhalten (Stand 2.13.29).
 
 * **Ein Server, viele Geräte.** Tablets, Laptops und Smartphones sehen denselben Stand. Das letzte Stück bekommt genau ein Gerät.

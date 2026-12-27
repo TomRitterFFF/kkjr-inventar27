@@ -14,4 +14,8 @@ export const antworten = (): Record<string, Antwort[]> => ({
   rueckgabe: faelle.rueckgabe.map((f) => antwort(() => { const r = R.rueckgabe(f.positionen, alsMap(f.offen)); return { mengen: alsObjekt(r.mengen), status: alsObjekt(r.status) }; })),
   gesamtzahl: faelle.gesamtzahl.map((f) => antwort(() => R.gesamtzahl(f.neu, f.ausgeliehen))),
   code: faelle.code.map((f) => antwort(() => ({ code: R.code(f.code), form: R.codeForm(f.code) }))),
+  gesperrt: faelle.gesperrt.map((f) => antwort(() => R.gesperrt(f.pruefungen, f.heute))),
+  scanFormen: faelle.scanFormen.map((f) => antwort(() => R.scanFormen(f.code))),
+  platz: faelle.platz.map((f) => antwort(() => { const p = R.platzAusCode(R.codeForm(f.code), f.lager); return p && { platz: p, text: R.platzText(p, f.lager) }; })),
+  platzText: faelle.platzText.map((f) => antwort(() => R.platzText(f.platz, f.lager))),
 });

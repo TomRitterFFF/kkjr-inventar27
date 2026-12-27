@@ -11,9 +11,11 @@ final class Probe {
   public static function neu(Bestand $b, string $umfang): array {
     $db = $b->db;
     return schreibend($db, function () use ($db, $umfang) {
-      foreach (['positionen', 'vorgaenge', 'gegenstaende', 'boxen', 'codes', 'auftraege'] as $t) $db->exec("DELETE FROM $t");
+      foreach ([...Bestand::INHALT, 'auftraege'] as $t) $db->exec("DELETE FROM $t");
       merken($db, 'stand', '1');
       merken($db, 'reihe', bin2hex(random_bytes(6)));
+      merken($db, 'katalog', 'offen');
+      frage($db, "INSERT INTO einstellungen (name, inhalt, stand) VALUES ('lager', ?, 1)", [json_encode(['regale' => [['id' => 'A', 'name' => 'Regal A', 'ebenen' => 5], ['id' => 'B', 'name' => 'Regal B', 'ebenen' => 5]], 'orte' => []])]);
       foreach ([['BOX-0001', 'Spielekiste Outdoor', 'R:A:1'], ['BOX-0002', 'Technik & Musik', 'R:B:3']] as $i => [$code, $name, $platz]) {
         frage($db, 'INSERT INTO boxen (id, code, name, platz, stand) VALUES (?, ?, ?, ?, 1)', [$i + 1, $code, $name, $platz]);
         frage($db, 'INSERT INTO codes VALUES (?, ?, ?)', [$code, 'box', $i + 1]);
