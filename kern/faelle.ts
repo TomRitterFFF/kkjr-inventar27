@@ -22,4 +22,6 @@ export const antworten = (): Record<string, Antwort[]> => ({
   scanFormen: faelle.scanFormen.map((f) => antwort(() => R.scanFormen(f.code))),
   platz: faelle.platz.map((f) => antwort(() => { const p = R.platzAusCode(R.codeForm(f.code), f.lager); return p && { platz: p, text: R.platzText(p, f.lager) }; })),
   platzText: faelle.platzText.map((f) => antwort(() => R.platzText(f.platz, f.lager))),
+  pin: faelle.pin.map((f) => antwort(() => R.pin(f.pin))),
+  lager: faelle.lager.map((f) => antwort(() => R.lagerAendern(f.alt, f.neu, f.belegt))),
 });

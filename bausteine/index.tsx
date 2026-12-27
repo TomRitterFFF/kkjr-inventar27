@@ -70,17 +70,32 @@ export const Unterschrift = ({ striche, setzen }: { striche: Strich[]; setzen?: 
     {!striche.length && <span class="leise">Hier mit dem Finger unterschreiben</span>}</div>;
 };
 
-interface FeldAngaben { gross?: boolean; mehrzeilig?: boolean; name: string; wert: string; setzen?: (t: string) => void; art?: 'text' | 'password' | 'date' | 'number' | 'search'; hilfe?: string; falsch?: string; platzhalter?: string; ab?: string; ausfuellen?: string; aus?: boolean; ohneTitel?: boolean }
+interface FeldAngaben { reihen?: number; gross?: boolean; mehrzeilig?: boolean; name: string; wert: string; setzen?: (t: string) => void; art?: 'text' | 'password' | 'date' | 'number' | 'search'; hilfe?: string; falsch?: string; platzhalter?: string; ab?: string; ausfuellen?: string; aus?: boolean; ohneTitel?: boolean }
 /** Bekommt nie von selbst den Fokus: Am Tablet ginge sonst ungefragt die Tastatur auf */
-export const Feld = ({ name, wert, setzen, art = 'text', hilfe, falsch, platzhalter, ab, ausfuellen = 'off', aus, ohneTitel, gross, mehrzeilig }: FeldAngaben) => {
+export const Feld = ({ name, wert, setzen, art = 'text', hilfe, falsch, platzhalter, ab, ausfuellen = 'off', aus, ohneTitel, gross, mehrzeilig, reihen = 3 }: FeldAngaben) => {
   const id = useId();
   return (
     <label class={falsch ? 'feld falsch' : 'feld'}>{!ohneTitel && name}
-      {mehrzeilig ? <textarea rows={3} value={wert} placeholder={platzhalter} maxLength={1000} data-gross={gross} aria-label={ohneTitel ? name : undefined} onInput={(e) => setzen?.(e.currentTarget.value)} /> : <input data-gross={gross} type={art as "text"} value={wert} placeholder={platzhalter} min={ab} autocomplete={ausfuellen as 'off'} disabled={aus} aria-label={ohneTitel ? name : undefined} aria-invalid={falsch ? true : undefined} aria-describedby={falsch || hilfe ? id : undefined} onInput={(e) => setzen?.(e.currentTarget.value)} />}
+      {mehrzeilig ? <textarea rows={reihen} value={wert} placeholder={platzhalter} maxLength={reihen > 3 ? 20000 : 2000} data-gross={gross} aria-label={ohneTitel ? name : undefined} onInput={(e) => setzen?.(e.currentTarget.value)} /> : <input data-gross={gross} type={art as "text"} value={wert} placeholder={platzhalter} min={ab} autocomplete={ausfuellen as 'off'} disabled={aus} aria-label={ohneTitel ? name : undefined} aria-invalid={falsch ? true : undefined} aria-describedby={falsch || hilfe ? id : undefined} onInput={(e) => setzen?.(e.currentTarget.value)} />}
       {(falsch || hilfe) && <span class="hilfe" id={id}>{falsch || hilfe}</span>}
     </label>
   );
 };
+export interface Wahl { wert: string; name: string; gruppe?: string }
+/** Auswahl aus vielen. Bei wenigen lieber Chips nehmen, die sieht man alle auf einmal */
+export const Auswahl = ({ name, wert, wahl, setzen, hilfe, leer, ohneTitel }: { name: string; wert: string; wahl: Wahl[]; setzen?: (w: string) => void; hilfe?: string; leer?: string; ohneTitel?: boolean }) => {
+  const gruppen = [...new Set(wahl.map((w) => w.gruppe ?? ''))]; const eine = (w: Wahl) => <option key={w.wert} value={w.wert}>{w.name}</option>;
+  return <label class="feld">{!ohneTitel && name}<select aria-label={ohneTitel ? name : undefined} value={wert} onChange={(e) => setzen?.(e.currentTarget.value)}>{leer !== undefined && <option value="">{leer}</option>}{gruppen.map((g) => (g ? <optgroup key={g} label={g}>{wahl.filter((w) => w.gruppe === g).map(eine)}</optgroup> : wahl.filter((w) => !w.gruppe).map(eine)))}</select>{hilfe && <span class="hilfe">{hilfe}</span>}</label>;
+};
+/** Zahl mit Beschriftung für die Übersicht. Antippen führt dorthin */
+export const Zahl = ({ zahl, text, art, onClick }: { zahl: ComponentChildren; text: string; art?: 'achtung' | 'gefahr'; onClick?: () => void }) => <button type="button" class={`zahl ${art ?? ''}`} onClick={onClick}><b>{zahl}</b><span>{text}</span></button>;
+/** Vier Ziffern. Mit eigenen Tasten, damit am Tablet keine Tastatur aufgehen muss */
+export const PinFeld = ({ wert, setzen, aus }: { wert: string; setzen?: (p: string) => void; aus?: boolean }) => (
+  <div class="pin"><div role="status" aria-label={`${wert.length} von 4 Ziffern`}>{[0, 1, 2, 3].map((i) => <i key={i} class={i < wert.length ? 'voll' : ''} />)}</div>
+    <div class="ziffern">{['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((z) => <button key={z} type="button" disabled={aus} onClick={() => wert.length < 4 && setzen?.(wert + z)}>{z}</button>)}<span /><button type="button" disabled={aus} onClick={() => wert.length < 4 && setzen?.(`${wert}0`)}>0</button><button type="button" aria-label="Letzte Ziffer löschen" disabled={aus} onClick={() => setzen?.(wert.slice(0, -1))}>⌫</button></div></div>
+);
+/** Balken mit Wert dahinter. Für Vergleiche in der Statistik */
+export const Balken = ({ zeilen }: { zeilen: [string, number][] }) => { const max = Math.max(1, ...zeilen.map(([, n]) => n)); return <div class="balken">{zeilen.map(([k, n]) => <div key={k}><span>{k}</span><div>{n > 0 && <i style={{ width: `${(n / max) * 100}%` }} />}</div><b>{n}</b></div>)}</div>; };
 export const DateiFeld = ({ name, endungen, hilfe, setzen }: { name: string; endungen: string; hilfe?: string; setzen?: (f: File | null) => void }) => {
   const id = useId();
   return <label class="feld">{name}<input type="file" accept={endungen} aria-describedby={hilfe ? id : undefined} onChange={(e) => setzen?.(e.currentTarget.files?.[0] ?? null)} />{hilfe && <span class="hilfe" id={id}>{hilfe}</span>}</label>;
@@ -94,9 +109,10 @@ export const Geschafft = ({ titel, text, children }: Kinder & { titel: string; t
 
 /** Abschluss einer kurzen Aufgabe im selben Fenster */
 export const FensterFertig = ({ titel, text, zu }: { titel: string; text: string; zu?: () => void }) => <Fenster titel={titel} fuss={<Knopf art="tat" onClick={zu}>Schließen</Knopf>}><div class="mitte"><span class="haken klein"><Symbol name="ok" /></span><p class="gross">{text}</p></div></Fenster>;
-export const Fenster = ({ titel, fuss, children }: Kinder & { titel: string; fuss: ComponentChildren }) => {
+/** breit: für Formulare mit vielen Angaben */
+export const Fenster = ({ titel, fuss, breit, children }: Kinder & { titel: string; fuss: ComponentChildren; breit?: boolean }) => {
   const id = useId();
-  return <div class="schleier"><section class="fenster" role="dialog" aria-modal="true" aria-labelledby={id}><h2 id={id}>{titel}</h2><div>{children}</div><footer>{fuss}</footer></section></div>;
+  return <div class="schleier"><section class={breit ? 'fenster breit' : 'fenster'} role="dialog" aria-modal="true" aria-labelledby={id}><h2 id={id}>{titel}</h2><div>{children}</div><footer>{fuss}</footer></section></div>;
 };
 /** ok nennt die Tat. Zwei Knöpfe heißen nie gleich, darauf achtet der Baustein selbst */
 export const Rueckfrage = ({ titel, text, ok, nein = 'Abbrechen', gefahr, ja, zu }: { titel: string; text: string; ok: string; nein?: string; gefahr?: boolean; ja?: () => void; zu?: () => void }) => {
@@ -104,10 +120,10 @@ export const Rueckfrage = ({ titel, text, ok, nein = 'Abbrechen', gefahr, ja, zu
   return <Fenster titel={titel} fuss={<><Knopf onClick={zu}>{nein}</Knopf><Knopf art={gefahr ? 'gefahr' : 'tat'} onClick={ja}>{ok}</Knopf></>}><p>{text}</p></Fenster>;
 };
 
-export interface MenuePunkt { id: string; name: string; symbol: SymbolName; gruppe?: string }
+export interface MenuePunkt { id: string; name: string; symbol: SymbolName; gruppe?: string; zahl?: number }
 export const VerwaltungsSeite = ({ punkte, aktiv, wahl, titel, text, oben, children, fenster }: Kinder & { punkte: MenuePunkt[]; aktiv: string; wahl?: (id: string) => void; titel: string; text: string; oben?: ComponentChildren; fenster?: ComponentChildren }) => (
   <div class="verwaltung" data-bereich="verwaltung">
-    <nav class="menue" aria-label="Verwaltung">{punkte.map((p) => <>{p.gruppe && <small>{p.gruppe}</small>}<button key={p.id} type="button" aria-current={p.id === aktiv ? 'page' : undefined} onClick={() => wahl?.(p.id)}><Symbol name={p.symbol} /> {p.name}</button></>)}</nav>
+    <nav class="menue" aria-label="Verwaltung">{punkte.map((p) => <>{p.gruppe && <small>{p.gruppe}</small>}<button key={p.id} type="button" aria-current={p.id === aktiv ? 'page' : undefined} onClick={() => wahl?.(p.id)}><Symbol name={p.symbol} /> {p.name}{!!p.zahl && <i aria-hidden="true">{p.zahl}</i>}</button></>)}</nav>
     <main class="inhalt"><div class="reihe"><div class="dehnen"><h1>{titel}</h1><p class="leise">{text}</p></div>{oben}</div>{children}</main>
     {fenster}
   </div>

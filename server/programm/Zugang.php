@@ -17,10 +17,14 @@ final class Zugang {
      CREATE TABLE versuche (anschluss TEXT NOT NULL, art TEXT NOT NULL, zeit INTEGER NOT NULL);
      CREATE INDEX versuche_zeit ON versuche (zeit);
      CREATE TABLE bekannt (anschluss TEXT NOT NULL PRIMARY KEY, zeit INTEGER NOT NULL)",
+    // Das Team hat am Tablet die PIN eingegeben
+    "CREATE TABLE freigaben (kennung TEXT PRIMARY KEY, geraet INTEGER NOT NULL, bis INTEGER NOT NULL)",
   ];
   const FEHLVERSUCHE = 10; // je Anschluss in 15 Minuten
   const FEHLVERSUCHE_ALLE = 300; // alle fremden Anschlüsse zusammen. Bekannte sind ausgenommen, sonst könnte ein Fremder das Team aussperren
   const SITZUNG = 12 * 3600; // Leitung und Team; Tablets bleiben angemeldet, bis sie gesperrt werden
+  const PIN_VERSUCHE = 5; // je Tablet in 15 Minuten. Zählt der Server, deshalb hilft Neuladen nicht
+  const FREIGABE = 600; // Sekunden ohne Anfrage. Das Tablet sperrt schon nach 5 Minuten
   const RECHTE = ['tablet' => 1, 'team' => 2, 'leitung' => 3];
 
   public PDO $db;
@@ -121,15 +125,55 @@ final class Zugang {
       ? frage($this->db, 'SELECT g.*, k.rolle FROM geraete g JOIN konten k ON k.name = g.konto WHERE g.kennung = ?', [hash('sha256', $m[1])])->fetch() : false;
     if (!$g || $g['zustand'] === 'abgemeldet' || ($g['bis'] !== null && $g['bis'] < time())) nein(401, 'anmelden', 'Bitte neu anmelden.');
     if ($g['zustand'] === 'gesperrt') nein(401, 'gesperrt', 'Dieses Gerät ist gesperrt. Bitte beim Team melden.');
-    if (self::RECHTE[$g['rolle']] < self::RECHTE[$ab]) nein(403, 'darf_nicht', 'Dafür fehlt diesem Zugang die Erlaubnis.');
+    if (self::RECHTE[$g['rolle']] < self::RECHTE[$ab] && !($ab === 'team' && $this->freigegeben($g['id']))) nein(403, 'darf_nicht', 'Dafür fehlt diesem Zugang die Erlaubnis.');
     if ($g['gesehen'] < time() - 60) frage($this->db, 'UPDATE geraete SET gesehen = ? WHERE id = ?', [time(), $g['id']]); // höchstens einmal je Minute, sonst bremst jede Nachfrage
     return $g;
   }
+  // ---------- Verwaltung am Tablet ----------
+  private function freigegeben(int $geraet): bool {
+    $f = $_SERVER['HTTP_X_FREIGABE'] ?? '';
+    if (!is_string($f) || !preg_match('/^[a-f0-9]{64}$/D', $f)) return false;
+    $bis = frage($this->db, 'SELECT bis FROM freigaben WHERE kennung = ? AND geraet = ?', [hash('sha256', $f), $geraet])->fetchColumn();
+    if ($bis === false || $bis < time()) nein(403, 'pin_noetig', 'Bitte gebt die PIN noch einmal ein.');
+    if ($bis < time() + self::FREIGABE - 60) frage($this->db, 'UPDATE freigaben SET bis = ? WHERE kennung = ?', [time() + self::FREIGABE, hash('sha256', $f)]);
+    return true;
+  }
+  public function pinGesetzt(): bool { return merker($this->db, 'pin') !== null; }
+  public function pinSetzen(array $d): void {
+    $h = password_hash(Regeln::pin($d['pin'] ?? null), PASSWORD_DEFAULT);
+    schreibend($this->db, function () use ($h) { merken($this->db, 'pin', $h); $this->db->exec('DELETE FROM freigaben'); $this->db->exec("DELETE FROM versuche WHERE art = 'pin'"); });
+  }
+  /** Mit der richtigen PIN darf dieses Tablet für kurze Zeit, was das Team darf */
+  public function pinEingeben(array $ich, array $d): array {
+    $h = merker($this->db, 'pin') ?? nein(409, 'pin_fehlt', 'Es gibt noch keine PIN. Legt sie am Laptop unter „Tablet & PIN“ fest.');
+    $wer = "geraet:{$ich['id']}";
+    $rest = schreibend($this->db, function () use ($wer) {
+      frage($this->db, 'DELETE FROM versuche WHERE zeit < ?', [time() - 900]);
+      $alte = frage($this->db, "SELECT zeit FROM versuche WHERE anschluss = ? AND art = 'pin' ORDER BY zeit", [$wer])->fetchAll(PDO::FETCH_COLUMN);
+      if (count($alte) >= self::PIN_VERSUCHE) nein(429, 'pause', 'Zu oft die falsche PIN. Bitte wartet ' . max(1, (int) ceil(($alte[count($alte) - self::PIN_VERSUCHE] + 900 - time()) / 60)) . ' Minuten.');
+      frage($this->db, "INSERT INTO versuche VALUES (?, 'pin', ?)", [$wer, time()]);
+      return self::PIN_VERSUCHE - count($alte) - 1;
+    });
+    if (!password_verify(text($d, 'pin'), $h)) nein(401, 'pin_falsch', 'Die PIN stimmt nicht. ' . ($rest === 0 ? 'Jetzt ist 15 Minuten Pause.' : ($rest === 1 ? 'Ein Versuch ist noch übrig.' : "Noch $rest Versuche.")));
+    $f = bin2hex(random_bytes(32));
+    schreibend($this->db, function () use ($wer, $f, $ich) {
+      frage($this->db, 'DELETE FROM versuche WHERE anschluss = ?', [$wer]);
+      frage($this->db, 'DELETE FROM freigaben WHERE geraet = ? OR bis < ?', [$ich['id'], time()]);
+      frage($this->db, 'INSERT INTO freigaben VALUES (?, ?, ?)', [hash('sha256', $f), $ich['id'], time() + self::FREIGABE]);
+    });
+    return ['freigabe' => $f];
+  }
+  public function pinZu(array $ich): void { frage($this->db, 'DELETE FROM freigaben WHERE geraet = ?', [$ich['id']]); }
+  /** Neueste Kopie der Daten, die ein Gerät geholt und geprüft hat */
+  public function kopieZuletzt(): ?string { return $this->db->query("SELECT MAX(json_extract(lage, '$.kopie')) FROM geraete")->fetchColumn() ?: null; }
+
   public function abmelden(array $ich): void { frage($this->db, "UPDATE geraete SET zustand = 'abgemeldet' WHERE id = ?", [$ich['id']]); }
 
   // ---------- Statusseite ----------
   public function melden(array $ich, array $d): void {
     $lage = ['speicherFrei' => zahl($d['speicherFrei'] ?? null), 'wartend' => zahl($d['wartend'] ?? null) ?? 0];
+    $kopie = datum($d['kopie'] ?? null);
+    if ($kopie !== null && $kopie <= heute()) $lage['kopie'] = $kopie;
     if (is_array($d['probe'] ?? null)) $lage['probe'] = self::probe($d['probe']);
     frage($this->db, 'UPDATE geraete SET version = ?, lage = ?, gesehen = ? WHERE id = ?', [schlicht($d['version'] ?? '', 20), json_encode($lage), time(), $ich['id']]);
   }

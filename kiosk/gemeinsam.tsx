@@ -1,6 +1,6 @@
 /* Was alle Kiosk-Seiten brauchen */
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Sitzung } from '../abgleich/ablage.ts';
 import { finden, type Ausleihe, type Fund, type Gegenstand, type Lage } from '../abgleich/bestand.ts';
 import { BEREICH } from '../abgleich/server.ts';
@@ -26,7 +26,7 @@ const hoerer: { tun: (f: Fund, code: string) => void }[] = [];
 export const gescannt = (code: string, lage: Lage) => hoerer.at(-1)?.tun(finden(code, lage), code);
 export function useScan(tun: (f: Fund, code: string) => void): void {
   const r = useRef({ tun }); r.current.tun = tun;
-  useEffect(() => { const h = r.current; hoerer.push(h); return () => { hoerer.splice(hoerer.indexOf(h), 1); }; }, []);
+  useLayoutEffect(() => { const h = r.current; hoerer.push(h); return () => { hoerer.splice(hoerer.indexOf(h), 1); }; }, []);
 }
 export const unbekannt = (code: string) => `Den Code „${code.slice(0, 30)}“ kenne ich nicht. Such den Gegenstand bitte über seinen Namen.`;
 

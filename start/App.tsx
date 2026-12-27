@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { sitzungLesen, type Sitzung } from '../abgleich/ablage.ts';
 import { bestandVergessen, standLaden } from '../abgleich/bestand.ts';
+import { kopieDatum, taeglicheKopie } from '../abgleich/kopie.ts';
+import { verwaltungVergessen } from '../abgleich/verwaltung.ts';
 import { schlangeLaden, wartende } from '../abgleich/warteschlange.ts';
 import { abmelden, dienst, geraetMelden, KeineVerbindung, sitzungSetzen } from '../abgleich/server.ts';
 import { eigeneTastatur, Tastatur } from '../bausteine/Tastatur.tsx';
@@ -24,7 +26,7 @@ function Inhalt() {
 
   const drin = async (sitzung: Sitzung) => {
     await standLaden(sitzung.rolle === 'tablet');
-    sitzungSetzen(sitzung, (grund) => { bestandVergessen(); setZ({ art: 'anmelden', grund }); });
+    sitzungSetzen(sitzung, (grund) => { bestandVergessen(); verwaltungVergessen(); setZ({ art: 'anmelden', grund }); });
     setZ({ art: 'da', sitzung });
   };
   const beginnen = async () => {
@@ -40,15 +42,19 @@ function Inhalt() {
   const da = z.art === 'da';
   useEffect(() => {
     if (!da) return;
-    const melden = () => void geraetMelden(wartende().length, probeBericht()).catch(() => undefined);
-    melden();
+    const tablet = z.sitzung.rolle === 'tablet'; const schluessel = z.sitzung.schluessel;
+    const melden = async () => {
+      const kopie = tablet ? await taeglicheKopie(schluessel).catch((e) => { console.warn(e); return kopieDatum().catch(() => undefined); }) : undefined;
+      await geraetMelden(wartende().length, probeBericht(), kopie).catch(() => undefined);
+    };
+    void melden();
     const u = setInterval(melden, 5 * 60 * 1000);
     return () => clearInterval(u);
   }, [da]);
 
   if (weg.startsWith('#/baukasten')) return <Baukasten muster={weg.split('/')[2] ?? ''} />;
   if (weg.startsWith('#/geraeteprobe')) return <Geraeteprobe angemeldet={da} />;
-  const raus = async () => { await abmelden(); bestandVergessen(); setZ({ art: 'anmelden' }); };
+  const raus = async () => { await abmelden(); bestandVergessen(); verwaltungVergessen(); setZ({ art: 'anmelden' }); };
   switch (z.art) {
     case 'laedt': return <Seite><p class="leise">Einen Moment …</p></Seite>;
     case 'weg': return <Seite><Leer symbol="info" titel="Der Server ist nicht erreichbar"><p>Prüft bitte das Internet und versucht es dann noch einmal.</p><Knopf art="tat" onClick={beginnen}>Noch einmal versuchen</Knopf></Leer></Seite>;

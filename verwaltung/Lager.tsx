@@ -1,0 +1,94 @@
+/* Regale und Orte, Umräumen per Scan und der Raumplan */
+import { useRef, useState } from 'preact/hooks';
+import { platzVon, type Ding, type Lager, type Plan, type Raum } from '../abgleich/bestand.ts';
+import { Auswahl, Chip, Feld, Fenster, Hinweis, Karte, Kennzeichen, Knopf, Leer, Reiter, Rueckfrage, Zeile } from '../bausteine/index.tsx';
+import { grenzen, Raumbild } from '../bausteine/Raumbild.tsx';
+import { plaetze, platzText } from '../kern/regeln.ts';
+import { foto, symbolVon, unbekannt, useScan } from '../kiosk/gemeinsam.tsx';
+import { boxWahl, ding, imRegal, mehrzahl, ohnePlatz, passt, platzWahl, Tippt, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
+
+const REITER = ['Regale und Orte', 'Umräumen', 'Raumplan'];
+export function LagerSeite({ r }: { r: Rahmen }) {
+  const [reiter, setReiter] = useState(r.ziel?.art === 'reiter' ? String(r.ziel.id) : REITER[0]!); const oben = <Reiter namen={REITER} aktiv={reiter} wahl={setReiter} />;
+  return reiter === 'Umräumen' ? <Umraeumen r={r} oben={oben} /> : reiter === 'Raumplan' ? <Raumplan r={r} oben={oben} /> : <Regale r={r} oben={oben} />;
+}
+type Teil = { r: Rahmen; oben: preact.ComponentChildren };
+
+function Regale({ r, oben }: Teil) {
+  const { v } = r; const lager = v.lage.lager; const tun = useTun(r.sitzung); const [wahl, setWahl] = useState(''); const [offen, setOffen] = useState<{ art: 'regal' | 'ort'; id: string | null } | null>(null); const [frage, setFrage] = useState(false);
+  const speichern = (neu: Lager) => tun.senden('PUT einstellungen', { name: 'lager', fassung: v.einstellungen.lager?.fassung ?? 0, inhalt: neu });
+  const anzahl = (p: string) => { const x = imRegal(v, p); return x.boxen.length + x.dinge.length; };
+  const orte = [...lager.regale.map((x) => ({ wert: `R:${x.id}`, art: 'regal' as const, id: x.id, name: x.name, text: mehrzahl(x.ebenen, 'Ebene', 'Ebenen'), n: Array.from({ length: x.ebenen }, (_, i) => anzahl(`R:${x.id}:${i + 1}`)).reduce((a, b) => a + b, 0) })), ...lager.orte.map((x) => ({ wert: `O:${x.id}`, art: 'ort' as const, id: x.id, name: x.name, text: 'sonstiger Ort', n: anzahl(`O:${x.id}`) }))];
+  const o = orte.find((x) => x.wert === wahl); const hier = o ? plaetze(lager).filter((p) => p.platz === o.wert || p.platz.startsWith(`${o.wert}:`)) : [];
+  const loeschen = () => { setFrage(false); void tun.los(async () => { await speichern({ regale: lager.regale.filter((x) => o!.art !== 'regal' || x.id !== o!.id), orte: lager.orte.filter((x) => o!.art !== 'ort' || x.id !== o!.id) }); setWahl(''); return `„${o!.name}“ ist entfernt.`; }); };
+  return <VSeite r={r} tun={tun} titel="Lager und Plätze" text="Regale mit ihren Ebenen und sonstige Orte wie ein Schrank im Büro." oben={<><Knopf onClick={() => setOffen({ art: 'ort', id: null })}>Neuer Ort</Knopf><Knopf art="tat" onClick={() => setOffen({ art: 'regal', id: null })}>Neues Regal</Knopf></>} fenster={<>
+    {offen && <PlatzFenster lager={lager} was={offen} speichern={async (l, w) => { await speichern(l); setOffen(null); setWahl(w); tun.setGut('Gespeichert.'); }} zu={() => setOffen(null)} r={r} />}
+    {frage && o && <Rueckfrage titel={`„${o.name}“ entfernen?`} text="Die Etiketten an diesem Platz gelten danach nicht mehr. Geht nur, wenn dort nichts mehr liegt." ok="Entfernen" gefahr zu={() => setFrage(false)} ja={loeschen} />}</>}>{oben}
+    {orte.length ? <div class="spalten"><div class="liste">{orte.map((x) => <Zeile key={x.wert} symbol={x.art === 'regal' ? 'liste' : 'plan'} titel={x.name} text={x.text} aktiv={x.wert === wahl} onClick={() => setWahl(x.wert)} rechts={<Kennzeichen>{mehrzahl(x.n, 'Teil', 'Teile')}</Kennzeichen>} />)}</div>
+      {o ? <Karte><h2>{o.name}</h2><div class="liste">{hier.map((p) => { const x = imRegal(v, p.platz); return <div key={p.platz}><b>{hier.length > 1 || o.art === 'regal' ? `Ebene ${p.platz.split(':')[2]}` : o.name}</b> <span class="leise">{p.code}</span>
+        {x.boxen.map((b) => <Zeile key={`b${b.id}`} symbol="box" foto={foto(b.foto)} titel={b.name} onClick={() => r.wahl('boxen', { art: 'box', id: b.id })} />)}{x.dinge.map((g) => <Zeile key={g.id} symbol={symbolVon(g)} foto={foto(g.foto)} titel={g.name} onClick={() => r.wahl('gegenstaende', { art: 'gegenstand', id: g.id })} />)}{!x.boxen.length && !x.dinge.length && <p class="leise">Hier liegt nichts.</p>}</div>; })}</div>
+        <div class="reihe unten"><Knopf dehnen onClick={() => setOffen({ art: o.art, id: o.id })}>Bearbeiten</Knopf><Knopf dehnen onClick={() => r.wahl('etiketten', { art: 'etikett', id: o.wert })}>Etiketten drucken</Knopf><Knopf dehnen aus={tun.laeuft} onClick={() => setFrage(true)}>Entfernen</Knopf></div></Karte> : <Tippt was="ein Regal" />}</div>
+      : <Leer symbol="plan" titel="Noch keine Regale"><p>Legt das erste Regal an. Danach bekommt jede Ebene ihr Etikett.</p></Leer>}
+  </VSeite>;
+}
+const freieKennung = (lager: Lager) => { for (let i = 0; i < 26; i++) { const k = String.fromCharCode(65 + i); if (!lager.regale.some((x) => x.id === k)) return k; } return ''; };
+function PlatzFenster({ r, lager, was, speichern, zu }: { r: Rahmen; lager: Lager; was: { art: 'regal' | 'ort'; id: string | null }; speichern: (l: Lager, wahl: string) => Promise<void>; zu: () => void }) {
+  const tun = useTun(r.sitzung); const alt = was.art === 'regal' ? lager.regale.find((x) => x.id === was.id) : lager.orte.find((x) => x.id === was.id); const istRegal = was.art === 'regal';
+  const [kennung, setKennung] = useState(was.id ?? freieKennung(lager)); const [name, setName] = useState(alt?.name ?? ''); const [ebenen, setEbenen] = useState(String((alt as { ebenen?: number } | undefined)?.ebenen ?? 4));
+  const los = () => tun.los(async () => {
+    const id = was.id ?? (istRegal ? kennung.trim().toUpperCase() : `o${Math.max(0, ...lager.orte.map((x) => Number(/^o(\d+)$/.exec(x.id)?.[1] ?? 0))) + 1}`); const n = name.trim() || (istRegal ? `Regal ${id}` : '');
+    if (!n) throw new Error('Der Name fehlt.');
+    const neu = <T extends { id: string }>(l: T[], x: T) => (was.id ? l.map((y) => (y.id === id ? x : y)) : [...l, x]);
+    if (!was.id && istRegal && lager.regale.some((x) => x.id === id)) throw new Error(`Ein Regal ${id} gibt es schon.`);
+    await speichern(istRegal ? { ...lager, regale: neu(lager.regale, { id, name: n, ebenen: /^\d+$/.test(ebenen) ? Number(ebenen) : 0 }) } : { ...lager, orte: neu(lager.orte, { id, name: n }) }, `${istRegal ? 'R' : 'O'}:${id}`);
+  });
+  return <Fenster titel={was.id ? `„${alt?.name}“ bearbeiten` : istRegal ? 'Neues Regal' : 'Neuer Ort'} fuss={<><Knopf aus={tun.laeuft} onClick={zu}>Abbrechen</Knopf><Knopf art="tat" aus={tun.laeuft} onClick={los}>Speichern</Knopf></>}><div class="felder">{tun.anzeige}
+    {istRegal && <Feld name="Buchstabe auf dem Etikett" wert={kennung} setzen={setKennung} aus={!!was.id} hilfe={was.id ? 'Bleibt, damit die Etiketten am Regal weiter gelten.' : undefined} />}<Feld name="Name" wert={name} setzen={setName} platzhalter={istRegal ? `Regal ${kennung}` : 'z. B. Schrank im Büro'} />
+    {istRegal && <Feld name="Wie viele Ebenen?" art="number" wert={ebenen} setzen={setEbenen} hilfe="Ebene 1 ist unten." />}</div></Fenster>;
+}
+
+function Umraeumen({ r, oben }: Teil) {
+  const { v } = r; const tun = useTun(r.sitzung); const [ziel, setZiel] = useState(''); const [boxen, setBoxen] = useState<number[]>([]); const [dinge, setDinge] = useState<number[]>([]); const [suche, setSuche] = useState(''); const [fertig, setFertig] = useState<string[]>([]);
+  const um = (l: number[], id: number) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]); const n = boxen.length + dinge.length;
+  useScan((f, code) => {
+    tun.setGut(''); if (!f) return tun.setFehler(unbekannt(code).replace('Such den Gegenstand bitte über seinen Namen.', 'Sucht unten nach dem Namen.'));
+    tun.setFehler('');
+    if (f.art === 'platz') { if (ziel.startsWith('B:')) setBoxen((l) => [...new Set([...l, Number(ziel.slice(2))])]); setZiel(f.platz); } else if (f.art === 'gegenstand') setDinge((l) => [...new Set([...l, f.gegenstand.id])]); else if (f.art === 'box') { if (n && !ziel && !boxen.length) setZiel(`B:${f.box.id}`); else setBoxen((l) => [...new Set([...l, f.box.id])]); } else tun.setFehler('Eine Packliste hat keinen Platz.');
+  });
+  const inBox = ziel.startsWith('B:'); const wohin = inBox ? v.boxen.find((b) => b.id === Number(ziel.slice(2)))?.name : platzText(ziel, v.lage.lager);
+  const los = () => tun.los(async () => { const a = await tun.senden<{ anzahl: number; wohin: string }>('POST umraeumen', { boxen, gegenstaende: dinge, ...(inBox ? { box: Number(ziel.slice(2)) } : { platz: ziel }) }); setBoxen([]); setDinge([]); setZiel(''); const t = `${mehrzahl(a.anzahl, 'Teil liegt', 'Teile liegen')} jetzt hier: ${a.wohin}.`; setFertig((l) => [t, ...l].slice(0, 5)); return t; });
+  const lose = ohnePlatz(v); const treffer = suche.trim() ? { boxen: v.boxen.filter((b) => passt(suche, b.name, b.code)), dinge: v.gegenstaende.filter((g) => passt(suche, g.name, g.code)) } : lose;
+  return <VSeite r={r} tun={tun} titel="Lager und Plätze" text="Scannt erst die Teile, dann den Platz. Die Reihenfolge ist egal." >{oben}
+    <div class="spalten"><Karte><h2>{suche.trim() ? 'Gefunden' : 'Hat noch keinen Platz'}</h2><Feld name="Suchen" ohneTitel art="search" platzhalter="Name oder Barcode" wert={suche} setzen={setSuche} /><div class="liste">
+      {treffer.boxen.slice(0, 60).map((b) => <Zeile key={`b${b.id}`} symbol="box" foto={foto(b.foto)} titel={b.name} text={(b.platz && platzText(b.platz, v.lage.lager)) || 'kein Platz'} haken={boxen.includes(b.id)} onClick={() => setBoxen(um(boxen, b.id))} />)}
+      {treffer.dinge.slice(0, 60).map((g) => <Zeile key={g.id} symbol={symbolVon(g)} foto={foto(g.foto)} farbe={g.hex} titel={g.name} text={(g.box && v.lage.boxen.get(g.box)?.name) || platzText(platzVon(g, v.lage) ?? '', v.lage.lager) || 'kein Platz'} haken={dinge.includes(g.id)} onClick={() => setDinge(um(dinge, g.id))} />)}
+      {!treffer.boxen.length && !treffer.dinge.length && <p class="leise">{suche.trim() ? 'Dazu passt nichts.' : 'Alles hat einen Platz. Sucht oder scannt, was ihr umräumen wollt.'}</p>}</div></Karte>
+      <Karte><h2>Das räumt ihr um</h2><div class="liste">{boxen.map((id) => <Zeile key={`b${id}`} symbol="box" titel={v.boxen.find((b) => b.id === id)?.name ?? '?'} rechts={<Knopf onClick={() => setBoxen(um(boxen, id))}>Weg</Knopf>} />)}{dinge.map((id) => <Zeile key={id} symbol="teil" titel={ding(v, id)?.name ?? '?'} rechts={<Knopf onClick={() => setDinge(um(dinge, id))}>Weg</Knopf>} />)}{!n && <p class="leise">Noch nichts ausgewählt.</p>}{!n && fertig.map((t, i) => <p key={i} class="leise">✓ {t}</p>)}</div>
+        <Auswahl name="Wohin?" leer="Platz scannen oder auswählen" wert={ziel} setzen={setZiel} wahl={[...platzWahl(v), ...(boxen.length ? [] : boxWahl(v))]} /><Knopf art="tat" aus={!n || !wohin || tun.laeuft} onClick={los}>{wohin ? `Nach „${wohin}“ räumen` : 'Umräumen'}</Knopf></Karte></div>
+  </VSeite>;
+}
+
+const RASTER = 10; const rund = (n: number) => Math.round(n / RASTER) * RASTER;
+const MASSE: Record<Ding['art'], [number, number]> = { regal: [200, 50], ort: [100, 50], tuer: [100, 20], fenster: [120, 20], moebel: [120, 80], tablet: [40, 20] };
+const NAMEN: Record<Ding['art'], string> = { regal: 'Regal', ort: 'Ort', tuer: 'Tür', fenster: 'Fenster', moebel: 'Möbel', tablet: 'Tablet' };
+function Raumplan({ r, oben }: Teil) {
+  const { v } = r; const tun = useTun(r.sitzung); const [plan, setPlan] = useState<Plan | null>(null); const [aktiv, setAktiv] = useState(''); const [frage, setFrage] = useState(false); const zug = useRef<{ id: string; art: 'schieben' | 'groesse'; x: number; y: number; start: Raum | Ding; mit: Ding[]; g: ReturnType<typeof grenzen> } | null>(null); const flaeche = useRef<HTMLDivElement>(null);
+  const p = plan ?? v.plan; const d: (Raum | Ding) | undefined = [...p.raeume, ...p.dinge].find((x) => x.id === aktiv); const [fest, setFest] = useState<ReturnType<typeof grenzen> | undefined>();
+  const aendern = (id: string, neu: Partial<Ding>, mit: Ding[] = []) => setPlan((alt) => { const q = alt ?? v.plan; const m = new Map(mit.map((x) => [x.id, x])); return { raeume: q.raeume.map((x) => (x.id === id ? { ...x, ...(neu as Partial<Raum>) } : x)), dinge: q.dinge.map((x) => (x.id === id ? { ...x, ...neu } : m.get(x.id) ?? x)) }; });
+  const anfassen = (e: PointerEvent, was: Raum | Ding, art: 'schieben' | 'groesse', raum: boolean) => { e.stopPropagation(); flaeche.current!.setPointerCapture(e.pointerId); setAktiv(was.id); const g = grenzen(p); setFest(g); // was im Raum steht, wandert mit
+    zug.current = { id: was.id, art, x: e.clientX, y: e.clientY, start: was, g, mit: raum && art === 'schieben' ? p.dinge.filter((x) => x.x >= was.x && x.y >= was.y && x.x + x.b <= was.x + was.b && x.y + x.t <= was.y + was.t) : [] }; };
+  const ziehen = (e: PointerEvent) => { const z = zug.current; if (!z) return; const k = flaeche.current!.getBoundingClientRect(); const m = Math.max(z.g.b / k.width, z.g.t / k.height); const dx = rund((e.clientX - z.x) * m); const dy = rund((e.clientY - z.y) * m);
+    aendern(z.id, z.art === 'groesse' ? { b: Math.max(RASTER, z.start.b + dx), t: Math.max(RASTER, z.start.t + dy) } : { x: z.start.x + dx, y: z.start.y + dy }, z.mit.map((x) => ({ ...x, x: x.x + dx, y: x.y + dy }))); };
+  const dazu = (art: Ding['art'] | 'raum', name: string, bezug?: string) => { const id = crypto.randomUUID().slice(0, 8); const g = grenzen(p); const [b, t] = art === 'raum' ? [600, 400] : MASSE[art];
+    const x = art === 'raum' ? (p.raeume.length ? rund(g.x + g.b) : 0) : rund((p.raeume[0]?.x ?? 0) + 50); const y = art === 'raum' ? 0 : rund((p.raeume[0]?.y ?? 0) + 60);
+    setPlan(art === 'raum' ? { ...p, raeume: [...p.raeume, { id, name, x, y, b, t }] } : { ...p, dinge: [...p.dinge, { id, art, name, x, y, b, t, ...(bezug ? { bezug } : {}) }] }); setAktiv(id); };
+  const da = new Set(p.dinge.map((x) => `${x.art}:${x.bezug}`)); const fehlt = [...v.lage.lager.regale.filter((x) => !da.has(`regal:${x.id}`)).map((x) => ['regal', x] as const), ...v.lage.lager.orte.filter((x) => !da.has(`ort:${x.id}`)).map((x) => ['ort', x] as const)];
+  const speichern = () => tun.los(async () => { await tun.senden('PUT einstellungen', { name: 'raumplan', fassung: v.einstellungen.raumplan?.fassung ?? 0, inhalt: p }); setPlan(null); return 'Der Raumplan ist gespeichert. Am Tablet zeigt er jetzt, wo etwas liegt.'; });
+  const zahl = (name: string, k: 'b' | 't') => d && <Feld key={`${d.id}${k}`} name={name} art="number" wert={String(d[k])} setzen={(t) => /^\d+$/.test(t) && Number(t) > 0 && aendern(d.id, { [k]: Number(t) })} />;
+  return <VSeite r={r} tun={tun} titel="Lager und Plätze" text="So findet jeder am Tablet den richtigen Platz. Maße in Zentimetern." oben={plan && <><Knopf aus={tun.laeuft} onClick={() => setFrage(true)}>Verwerfen</Knopf><Knopf art="tat" aus={tun.laeuft} onClick={speichern}>Raumplan speichern</Knopf></>}
+    fenster={frage && <Rueckfrage titel="Änderungen verwerfen?" text="Der Raumplan sieht dann wieder so aus wie vorher." ok="Verwerfen" nein="Weiter zeichnen" gefahr zu={() => setFrage(false)} ja={() => { setPlan(null); setAktiv(''); setFrage(false); }} />}>{oben}
+    <div class="umbruch"><Chip an={false} onClick={() => dazu('raum', `Raum ${p.raeume.length + 1}`)}>+ Raum</Chip>{(['tuer', 'fenster', 'moebel', 'tablet'] as const).map((a) => <Chip key={a} an={false} onClick={() => dazu(a, NAMEN[a])}>+ {NAMEN[a]}</Chip>)}{fehlt.map(([a, x]) => <Chip key={`${a}${x.id}`} an={false} onClick={() => dazu(a, x.name, x.id)}>+ {x.name}</Chip>)}</div>
+    {p.raeume.length || p.dinge.length ? <div class="plan-flaeche" ref={flaeche} onPointerMove={ziehen} onPointerUp={() => { zug.current = null; setFest(undefined); }} onPointerCancel={() => { zug.current = null; setFest(undefined); }}><Raumbild plan={p} aktiv={aktiv} flaeche={fest} runter={(e, w, art) => anfassen(e, w, 'schieben', art === 'raum')} griff={(e, w) => anfassen(e, w, 'groesse', false)} /></div> : <Leer symbol="plan" titel="Noch kein Raumplan"><p>Fangt mit einem Raum an und stellt dann die Regale hinein.</p></Leer>}
+    {d ? <Karte><div class="reihe"><Feld name="Name" wert={d.name} setzen={(name) => aendern(d.id, { name })} />{zahl('Breite', 'b')}{zahl('Tiefe', 't')}<Knopf onClick={() => aendern(d.id, { b: d.t, t: d.b })}>Drehen</Knopf><Knopf onClick={() => { setPlan({ raeume: p.raeume.filter((x) => x.id !== d.id), dinge: p.dinge.filter((x) => x.id !== d.id) }); setAktiv(''); }}>Weg</Knopf></div></Karte> : !!p.raeume.length && <Hinweis>Antippen und ziehen verschiebt, der runde Griff ändert die Größe.</Hinweis>}
+  </VSeite>;
+}

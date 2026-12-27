@@ -157,3 +157,43 @@ export function platzText(platz: string, lager: Lager): string | null {
   if (m) { const r = lager.regale.find((x) => x.id === m[1]); const e = Number(m[2]); return r && e >= 1 && e <= r.ebenen ? `${r.name} · Ebene ${e}` : null; }
   return lager.orte.find((o) => `O:${o.id}` === platz)?.name ?? null;
 }
+
+/** PIN fürs Team am Tablet */
+export function pin(p: unknown): string {
+  if (typeof p !== 'string' || !/^\d{4}$/.test(p)) throw new Absage('pin', 'Die PIN braucht genau 4 Ziffern.');
+  if (p === '1234') throw new Absage('pin', '1234 errät jeder sofort. Nehmt bitte eine andere PIN.');
+  return p;
+}
+/** Alle Plätze mit dem Code auf ihrem Etikett, in der Reihenfolge der Regale */
+export const plaetze = (l: Lager): { platz: string; code: string }[] => [
+  ...l.regale.flatMap((r) => Array.from({ length: r.ebenen }, (_, i) => ({ platz: `R:${r.id}:${i + 1}`, code: `PLATZ-${r.id}${i + 1}` }))),
+  ...l.orte.map((o) => ({ platz: `O:${o.id}`, code: `PLATZ-O-${o.id}` })),
+];
+/**
+ * Regale und Orte ändern. Kennungen kleben auf Etiketten: Sie bleiben, wie sie sind, und kein neuer Platz darf wie ein anderer heißen.
+ * belegt: Plätze, an denen etwas liegt
+ */
+export function lagerAendern(alt: Lager, neu: Lager, belegt: string[]): Lager {
+  const pruefen = <T extends { id: string; name: string }>(vorher: T[], liste: T[], form: RegExp, text: string): T[] => {
+    const ids = vorher.map((x) => x.id); const da: string[] = []; let letzte = -1;
+    return liste.map((x) => {
+      const bekannt = ids.includes(x.id);
+      if (da.includes(x.id) || (!bekannt && !form.test(x.id))) throw new Absage('kennung', text);
+      const stelle = bekannt ? ids.indexOf(x.id) : ids.length;
+      if (stelle < letzte) throw new Absage('reihenfolge', 'Neue Regale und Orte kommen immer ans Ende der Liste.');
+      letzte = stelle; da.push(x.id);
+      const name = x.name.trim(); if (!name) throw new Absage('name', 'Der Name fehlt.');
+      if ('ebenen' in x && !((zahl(x.ebenen) ?? 0) >= 1 && (x.ebenen as number) <= 50)) throw new Absage('ebenen', 'Ein Regal hat 1 bis 50 Ebenen.');
+      return { ...x, name };
+    });
+  };
+  const sauber = {
+    regale: pruefen(alt.regale, neu.regale, /^[A-Z][A-Z0-9]{0,2}$/, 'Die Kennung braucht 1 bis 3 Zeichen, beginnt mit einem Buchstaben und darf nur einmal vorkommen, z. B. „C“.'),
+    orte: pruefen(alt.orte, neu.orte, /^[a-z0-9]{1,12}$/, 'Die Kennung des Ortes stimmt nicht.'),
+  };
+  const formen = (l: Lager) => new Map(plaetze(l).map((p) => [p.platz, codeForm(p.code)]));
+  const jetzt = formen(sauber); const vorher = formen(alt);
+  for (const p of belegt) if (vorher.has(p) && !jetzt.has(p)) throw new Absage('noch_belegt', `Auf „${platzText(p, alt)}“ liegt noch etwas. Räumt es zuerst um.`, { platz: p });
+  for (const [p, f] of jetzt) if (!vorher.has(p)) for (const [q, andere] of jetzt) if (p !== q && f === andere) throw new Absage('verwechselbar', `Das Etikett von „${platzText(p, sauber)}“ wäre dasselbe wie von „${platzText(q, sauber)}“. Nehmt bitte eine andere Kennung.`);
+  return sauber;
+}

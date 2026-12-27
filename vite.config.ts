@@ -8,6 +8,8 @@ const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.ur
 // Angaben der Installation kommen beim Bauen von außen (GitHub → Settings → Variables), nie aus dem Programm
 const server = process.env.SERVER_ADRESSE ?? '';
 if (server && !/^https:\/\/[a-z0-9.-]+$|^http:\/\/localhost:\d+$/.test(server)) throw new Error(`SERVER_ADRESSE stimmt nicht: „${server}“ (mit https://, ohne Schrägstrich am Ende)`);
+/** Buch- und Filmsuche in der Verwaltung. Dorthin geht nur eine ISBN oder ein Filmtitel, und nur auf Knopfdruck (kern/medien.ts) */
+const NACHSCHLAGEN = 'https://services.dnb.de https://openlibrary.org https://covers.openlibrary.org https://archive.org https://*.archive.org https://www.googleapis.com https://query.wikidata.org https://de.wikipedia.org';
 const thema = process.env.THEMA || 'neutral';
 
 export default defineConfig({
@@ -21,7 +23,7 @@ export default defineConfig({
     // GitHub Pages kann keine eigenen Kopfzeilen senden, deshalb stehen die Sicherheitsregeln in der Seite. Nur beim Bauen, nicht beim Entwickeln
     name: 'sicherheitsregeln', apply: 'build',
     transformIndexHtml: () => [{ tag: 'meta', injectTo: 'head-prepend', attrs: { 'http-equiv': 'Content-Security-Policy', content: [
-      "default-src 'none'", "script-src 'self'", "style-src 'self'", `img-src 'self' data: blob: ${server}`.trim(), `connect-src 'self' ${server}`.trim(), "manifest-src 'self'", "worker-src 'self' blob:", "base-uri 'none'", "form-action 'none'",
+      "default-src 'none'", "script-src 'self'", "style-src 'self'", `img-src 'self' data: blob: ${server}`.trim(), `connect-src 'self' ${NACHSCHLAGEN} ${server}`.trim(), "manifest-src 'self'", "worker-src 'self' blob:", "base-uri 'none'", "form-action 'none'",
     ].join('; ') } }, { tag: 'link', attrs: { rel: 'manifest', href: './app.webmanifest' } }],
     // Damit Chrome die App auf den Startbildschirm legen und ohne Adresszeile öffnen kann
     generateBundle() {

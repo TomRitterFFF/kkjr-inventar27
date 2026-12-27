@@ -9,10 +9,16 @@ export interface Box { id: number; code: string; name: string; platz: string | n
 export interface Position { id: number; gegenstand: number | null; name: string; menge: number; menge_zurueck: number }
 /** Nummern unter 0: von diesem Gerät, noch nicht übertragen */
 export interface Ausleihe { id: number; auftrag: string; datum: string; status: string; rueckgabe_geplant: string | null; geheim: string | null; positionen: Position[] }
-export interface Eintrag { art: 'packliste' | 'anleitung' | 'vormerkung' | 'klaerung'; id: number; inhalt: string; geheim: string | null; zu: string | null; geloescht: boolean }
-type Verweis = { typ: 'box' | 'artikel'; id: number; menge?: number };
+export interface Eintrag { art: 'packliste' | 'anleitung' | 'vormerkung' | 'klaerung'; id: number; inhalt: string; geheim: string | null; zu: string | null; fassung: number; geloescht: boolean }
+export type Verweis = { typ: 'box' | 'artikel'; id: number; menge?: number };
 export interface Packliste { id: number; name: string; barcode?: string; beschreibung?: string; eintraege: Verweis[] }
-export interface Anleitung { id: number; titel: string; text?: string; zu?: Verweis[] }
-export interface Vormerkung { id: number; von: string; bis: string; status: string; box_id?: number; positionen: { artikel_id: number; artikel_name: string; menge: number }[] }
+export interface Anleitung { id: number; titel: string; text?: string; zu?: Verweis[]; stil?: Stil }
+/** Aussehen einer Anleitung */
+export interface Stil { farbe?: string; gross?: boolean; foto?: boolean; strichcode?: boolean; personen?: string; dauer?: string; alter?: string; zeichen?: string[]; layout?: string; thema?: string }
+export interface Vormerkung { id: number; von: string; bis: string; status: string; box_id?: number; geheim: string | null; zu: string; positionen: { artikel_id: number; artikel_name: string; menge: number }[] }
 export interface Klaerung { id: number; was: 'ausleihe' | 'rueckgabe'; vorgang: number | null; zeit: string; erledigt_am?: string; punkte: { art: string; gegenstand?: number; name: string | null; menge: number }[] }
-export interface Bestandsantwort { stand: string; unveraendert?: true; alles: boolean; gegenstaende: Gegenstand[]; boxen: Box[]; eintraege: Eintrag[]; bilder: Record<string, string>; vertrag?: string | null; lager?: Lager }
+export interface Bestandsantwort { stand: string; unveraendert?: true; alles: boolean; gegenstaende: Gegenstand[]; boxen: Box[]; eintraege: Eintrag[]; bilder: Record<string, string>; vertrag?: string | null; lager?: Lager; raumplan?: string | null }
+/** Maße in Zentimetern. bezug: Kennung des Regals oder Ortes */
+export interface Ding { id: string; art: 'regal' | 'ort' | 'tuer' | 'fenster' | 'moebel' | 'tablet'; bezug?: string | null; name: string; x: number; y: number; b: number; t: number }
+export interface Raum { id: string; name: string; x: number; y: number; b: number; t: number }
+export interface Plan { raeume: Raum[]; dinge: Ding[] }

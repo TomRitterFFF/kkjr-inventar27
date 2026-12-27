@@ -3,7 +3,7 @@
 Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Server>/v1/`, Anfragen und Antworten sind JSON.
 
 * **Bereich:** `?bereich=probe` benutzt die Übungsdaten, ohne Angabe gelten die echten. Es sind getrennte Dateien.
-* **Anmeldung:** `Authorization: Bearer <zugang>` aus `POST anmelden`. Rollen: `tablet` < `team` < `leitung`, jede darf auch, was die davor dürfen.
+* **Anmeldung:** `Authorization: Bearer <zugang>` aus `POST anmelden`. Rollen: `tablet` < `team` < `leitung`, jede darf auch, was die davor dürfen. Ein Tablet mit `X-Freigabe` (aus `POST freigabe`) darf, was `team` darf. Fehlt sie, kommt 403 `pin_noetig`.
 * **Auftrag:** Buchungen und Änderungen tragen in `auftrag` eine UUID. Kommt die Antwort nicht an, dieselbe Anfrage mit **derselben** Nummer wiederholen: Sie zählt nur einmal, die Antwort ist dieselbe.
 * **Nachtragen:** `&nachtrag=1` in der Adresse heißt: Das ist während eines Ausfalls schon passiert. Der Server bucht dann, auch wenn etwas nicht passt, und legt es unter „Zu klären“ ab. Sonst bleibt der Auftrag gleich, auch seine Nummer.
 * **Fassung:** Änderungen nennen in `fassung` den Stand, den das Gerät vor sich hat. Ist er veraltet, kommt 409, und nichts wird überschrieben.
@@ -26,10 +26,21 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `POST vormerkungen` | tablet | `auftrag, von, bis, positionen, geheim`, dazu `box` |
 | `POST wuensche` | tablet | `auftrag, geheim` |
 | `POST geklaert/<id>` | team | Punkt unter „Zu klären“ ist erledigt |
-| `POST melden` | tablet | Für die Statusseite: `version, speicherFrei, wartend`, dazu `probe` mit den Ergebnissen der Geräteprobe |
+| `POST melden` | tablet | Für die Statusseite: `version, speicherFrei, wartend`, dazu `probe` mit den Ergebnissen der Geräteprobe und `kopie`, der Tag der letzten Kopie |
 | `POST abmelden` | tablet | |
-| `POST gegenstaende` | team | Neu. Den Barcode vergibt der Server |
-| `PUT gegenstaende/<id>` | team | Ändern, mit `fassung` |
+| `GET sicherung` | tablet | Alles für eine Kopie, Namen verschlüsselt. Fotos einzeln |
+| `POST freigabe`, `POST freigabe-ende` | tablet | `pin` → `freigabe`. Nach fünf falschen Versuchen 15 Minuten Pause |
+| `GET verwaltung` | team | Zusätze zum Bestand, Packlisten, Mittelgeber, Inventuren, Wünsche, Meldungen, offene Ausleihen, Einstellungen |
+| `GET verlauf`, `GET historie`, `GET statistik`, `GET unterschrift` | team | `vor, gegenstand` · `art, id` · `von, bis` · `vorgang` |
+| `POST`/`PUT boxen`, `gegenstaende`, `eintraege` | team | Anlegen und ändern, Ändern mit `/<id>` und `fassung`. Den Barcode vergibt der Server, wenn keiner angegeben ist |
+| `POST loeschen` | team | `art, id, fassung`. Geht nur, wenn nichts mehr daran hängt |
+| `POST umraeumen`, `POST etikettiert` | team | `boxen, gegenstaende` und `platz` oder `box` · `boxen, gegenstaende, packlisten` |
+| `POST verlaengern`, `POST absagen`, `POST erledigt` | team | `vorgang, bis` · `vormerkung` · `art, id, offen` |
+| `PUT einstellungen` | team | `name` (lager, raumplan, etiketten, vertrag), `fassung, inhalt` oder `geheim` |
+| `POST bilder` | team | `name, foto`: Bilder in Anleitungen |
+| `POST pin` | leitung | PIN fürs Tablet |
+| `GET`/`POST benachrichtigung`, `POST benachrichtigung-probe` | leitung | `an` (höchstens 5), `was`. Mails enthalten nie Namen |
+| `GET staende`, `POST zurueckholen` | leitung | Tagesstände. `stand` → ersetzt alles oder nichts, vorher entsteht eine Kopie |
 | `POST fotos` | team | Bild als Inhalt, höchstens 2 MB |
 | `POST probe` | team | Übungsdaten neu anlegen, nur mit `bereich=probe` |
 | `POST uebernahme/<Prüfwert>` | leitung | Ein Teil der Übernahme: JSON-Liste aus `[Tabelle, Werte]`, höchstens 4 MB |

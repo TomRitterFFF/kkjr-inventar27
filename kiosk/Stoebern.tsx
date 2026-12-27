@@ -3,6 +3,9 @@ import { useMemo, useState } from 'preact/hooks';
 import { woLiegt, type Gegenstand, type Lage } from '../abgleich/bestand.ts';
 import { auftragBauen, auftragSenden, KeineVerbindung, type Auftrag } from '../abgleich/server.ts';
 import { Bild, Chip, Feld, Fenster, FensterFertig, Hinweis, Karte, Knopf, Leer, Seite, Steckbrief, Stueck, Zeile } from '../bausteine/index.tsx';
+import { Anleitungstext } from '../bausteine/Anleitungstext.tsx';
+import { imPlan, Wegweiser } from '../bausteine/Raumbild.tsx';
+import { platzVon } from '../abgleich/bestand.ts';
 import { freiImZeitraum } from '../kern/regeln.ts';
 import { verschliessen } from '../kern/schluessel.ts';
 import { foto, kaputt, kurz, Notbetrieb, stueck, symbolVon, tag, unbekannt, useScan, type KioskAngaben } from './gemeinsam.tsx';
@@ -17,19 +20,21 @@ export function Katalog({ sitzung, lage, zurStartseite, ausleihen }: KioskAngabe
   const [suche, setSuche] = useState('');
   const [offen, setOffen] = useState<number | null>(null);
   const [wunsch, setWunsch] = useState(false);
-  const [fehler, setFehler] = useState('');
+  const [fehler, setFehler] = useState(''); const [weg, setWeg] = useState(false);
   useScan((f, code) => { setFehler(''); if (f?.art === 'gegenstand') setOffen(f.gegenstand.id); else if (f?.art === 'box') setSuche(f.box.name); else setFehler(f ? 'Scanne bitte den Code auf der Box oder dem Gegenstand.' : unbekannt(code)); });
   const t = suche.trim().toLowerCase();
   const liste = lage.gegenstaende.filter((g) => (art === null || artVon(g) === art) && (!nurFrei || g.frei) && (!t || [g.name, g.code, g.beschreibung, g.autoren, g.box ? lage.boxen.get(g.box)?.name : null].some((x) => x?.toLowerCase().includes(t))));
   const g = lage.gegenstaende.find((x) => x.id === offen);
+  const ziele = g ? imPlan(lage.plan, [platzVon(g, lage)]) : [];
   const anleitungen = g ? lage.anleitungen.filter((a) => a.zu?.some((z) => (z.typ === 'artikel' ? z.id === g.id : z.id === g.box))) : [];
   return <Seite bereich="stoebern" links={<Knopf symbol="zurueck" onClick={zurStartseite}>Zurück</Knopf>} mitte={<b class="gross">Katalog</b>} rechts={<Knopf aus={lage.verbindung !== 'da' || !sitzung.schluessel} onClick={() => setWunsch(true)}>Etwas wünschen</Knopf>}>
     {fehler ? <Hinweis art="gefahr">{fehler}</Hinweis> : <Notbetrieb lage={lage} />}
     <div class="reihe"><Feld name="Im Katalog suchen" ohneTitel art="search" platzhalter="Suchen" wert={suche} setzen={setSuche} /><Chip an={art === null} onClick={() => setArt(null)}>Alles</Chip>{ARTEN.filter(([a]) => lage.gegenstaende.some((x) => artVon(x) === a)).map(([a, n]) => <Chip key={a} an={art === a} onClick={() => setArt(a)}>{n}</Chip>)}<Chip an={nurFrei} onClick={() => setNurFrei(!nurFrei)}>Gerade frei</Chip></div>
     {liste.length ? <div class="liste raster">{liste.map((x) => <Stueck key={x.id} symbol={symbolVon(x)} foto={foto(x.foto)} farbe={x.hex} titel={x.name} text={freiText(x)} onClick={() => setOffen(x.id)} />)}</div> : <Leer symbol="lupe" titel="Dazu passt nichts"><p>Versuch es mit einem anderen Wort.</p></Leer>}
-    {g && <Fenster titel={g.name} fuss={<><Knopf onClick={() => setOffen(null)}>Schließen</Knopf><Knopf art="tat" symbol="hoch" aus={!g.frei} onClick={() => ausleihen(g)}>Ausleihen</Knopf></>}><div class="felder">{g.foto && <div class="grossbild"><Bild symbol={symbolVon(g)} foto={foto(g.foto)} /></div>}{g.beschreibung && <p class="absatz">{g.beschreibung}</p>}
+    {g && <Fenster titel={g.name} fuss={<><Knopf onClick={() => setOffen(null)}>Schließen</Knopf>{!!ziele.length && <Knopf symbol="plan" onClick={() => setWeg(true)}>Wo ist das?</Knopf>}<Knopf art="tat" symbol="hoch" aus={!g.frei} onClick={() => ausleihen(g)}>Ausleihen</Knopf></>}><div class="felder">{g.foto && <div class="grossbild"><Bild symbol={symbolVon(g)} foto={foto(g.foto)} /></div>}{g.beschreibung && <p class="absatz">{g.beschreibung}</p>}
       <Steckbrief zeilen={[['Frei', kaputt(g) ?? `${g.frei} von ${g.gesamtzahl}`], ...(g.autoren ? [['Von', g.autoren] as [string, string]] : []), ...(g.fsk ? [['Ab', `${g.fsk} Jahren`] as [string, string]] : []), ...(g.box ? [['Box', lage.boxen.get(g.box)?.name] as [string, string]] : []), ['Platz', woLiegt(g, lage)]]} />
-      {anleitungen.map((a) => <div key={a.id}><h3>{a.titel}</h3>{Object.entries(lage.bilder).filter(([n]) => n.startsWith(`anleitung:${a.id}:`)).map(([n, f]) => <div class="grossbild" key={n}><Bild symbol="info" foto={foto(f)} /></div>)}<p class="absatz">{a.text}</p></div>)}</div></Fenster>}
+      {anleitungen.map((a) => <div key={a.id}><h3>{a.titel}</h3>{Object.entries(lage.bilder).filter(([n]) => n.startsWith(`anleitung:${a.id}:`)).map(([n, f]) => <div class="grossbild" key={n}><Bild symbol="info" foto={foto(f)} /></div>)}<Anleitungstext text={a.text ?? ''} bild={(k) => foto(lage.bilder[`anbild:${k}`])} farbe={a.stil?.farbe} /></div>)}</div></Fenster>}
+    {g && weg && lage.plan && <Wegweiser plan={lage.plan} ziele={ziele} zu={() => setWeg(false)} />}
     {wunsch && <Wunsch schloss={sitzung.schluessel!.schloss} zu={() => setWunsch(false)} />}
   </Seite>;
 }

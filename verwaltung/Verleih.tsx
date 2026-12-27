@@ -1,0 +1,101 @@
+/* Was gerade unterwegs ist, Vormerkungen, Verlauf, Schäden und Wünsche */
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { finden, type Ausleihe, type Position, type Vormerkung } from '../abgleich/bestand.ts';
+import { lesen } from '../abgleich/server.ts';
+import { vertragLesen } from '../abgleich/vertrag.ts';
+import { useOffen, type Vorgang, type Wunsch } from '../abgleich/verwaltung.ts';
+import { uhrzeit } from '../abgleich/warteschlange.ts';
+import { drucken } from '../bausteine/drucken.ts';
+import { Chip, Feld, Fenster, FensterFertig, Karte, Kennzeichen, Knopf, Leer, Reiter, Rueckfrage, Steckbrief, Zaehler, Zeile } from '../bausteine/index.tsx';
+import { Vertragsblatt, type Blattangaben } from '../bausteine/Vertragsblatt.tsx';
+import { oeffnen } from '../kern/schluessel.ts';
+import { stueck, tag, useScan } from '../kiosk/gemeinsam.tsx';
+import { datum, ding, nameVon, passt, Tippt, useTun, VSeite, zeitpunkt, type Rahmen } from './gemeinsam.tsx';
+import { KlaerListe } from './Klaeren.tsx';
+
+const offenVon = (p: Position) => p.menge - p.menge_zurueck; const offene = (a: Ausleihe) => a.positionen.filter((p) => offenVon(p) > 0);
+type Name = { name?: string }; type Teil = { r: Rahmen; oben: preact.ComponentChildren };
+const teile = (l: { auftrag: string; geheim: string | null }[]) => l.map((a) => ({ zu: a.auftrag, geheim: a.geheim }));
+
+export function Verleih({ r }: { r: Rahmen }) {
+  const start = r.ziel?.art === 'reiter' ? String(r.ziel.id) : 'Ausgeliehen'; const [reiter, setReiter] = useState(start === 'überfällig' ? 'Ausgeliehen' : start);
+  const oben = <Reiter namen={['Ausgeliehen', 'Vormerkungen', 'Verlauf']} aktiv={reiter} wahl={setReiter} />;
+  return reiter === 'Vormerkungen' ? <Vormerkungen r={r} oben={oben} /> : reiter === 'Verlauf' ? <Verlauf r={r} oben={oben} /> : <Ausgeliehen r={r} oben={oben} nurSpaet={start === 'überfällig'} />;
+}
+async function vertragDrucken(r: Rahmen, a: Pick<Vorgang, 'id' | 'datum' | 'rueckgabe_geplant' | 'positionen'>, name: string) {
+  const s = r.sitzung.schluessel!; const { unterschrift: u } = await lesen<{ unterschrift: { name: string; geheim: string } | null }>(`unterschrift?vorgang=${a.id}`);
+  const vertrag = await vertragLesen(r.v.lage.vertrag, s); const unterschrift = u && await oeffnen<NonNullable<Blattangaben['unterschrift']>>(u.geheim, s, `bild:${u.name}`);
+  await drucken(<Vertragsblatt vertrag={vertrag} nummer={a.id} name={name} datum={a.datum} bis={a.rueckgabe_geplant} unterschrift={unterschrift} zeilen={a.positionen.map((p) => { const g = ding(r.v, p.gegenstand); return { menge: p.menge, name: p.name, code: g?.code, box: g?.box ? r.v.lage.boxen.get(g.box)?.name : '' }; })} />);
+}
+
+function Ausgeliehen({ r, oben, nurSpaet }: Teil & { nurSpaet: boolean }) {
+  const { v, sitzung } = r; const tun = useTun(sitzung); const heute = tag(0); const [spaet, setSpaet] = useState(nurSpaet); const [suche, setSuche] = useState(''); const [wahl, setWahl] = useState<number | null>(null); const [fenster, setFenster] = useState<'zurueck' | 'laenger' | null>(null); const [fertig, setFertig] = useState('');
+  const namen = useOffen<Name>(teile(v.ausleihen), sitzung.schluessel); const ueber = (a: Ausleihe) => !!a.rueckgabe_geplant && a.rueckgabe_geplant < heute;
+  const alle = [...v.ausleihen].sort((x, y) => (x.rueckgabe_geplant ?? '9999').localeCompare(y.rueckgabe_geplant ?? '9999')); const liste = alle.filter((a) => (!spaet || ueber(a)) && passt(suche, namen.get(a.auftrag)?.name, ...offene(a).map((p) => p.name))); const a = v.ausleihen.find((x) => x.id === wahl);
+  useScan((f) => { const ids = f?.art === 'gegenstand' ? [f.gegenstand.id] : f?.art === 'box' ? v.gegenstaende.filter((g) => g.box === f.box.id).map((g) => g.id) : []; const x = alle.find((y) => offene(y).some((p) => ids.includes(p.gegenstand!))); if (x) { setWahl(x.id); tun.setFehler(''); } else tun.setFehler('Das ist gerade nicht ausgeliehen.'); });
+  return <VSeite r={r} tun={tun} titel="Ausgeliehen" text="Wer hat was, und bis wann?" fenster={<>
+    {fenster === 'zurueck' && a && <Zuruecknehmen r={r} a={a} zu={(t) => { setFenster(null); if (t) { setFertig(t); setWahl(null); } }} />}{fenster === 'laenger' && a && <Verlaengern r={r} a={a} zu={(t) => { setFenster(null); if (t) tun.setGut(t); }} />}
+    {fertig && <FensterFertig titel="Zurückgenommen" text={fertig} zu={() => setFertig('')} />}</>}>{oben}
+    {alle.length ? <><div class="reihe"><Feld name="Suchen" ohneTitel art="search" platzhalter="Name oder Gegenstand" wert={suche} setzen={setSuche} /><Chip an={!spaet} onClick={() => setSpaet(false)}>Alle {alle.length}</Chip><Chip an={spaet} onClick={() => setSpaet(true)}>Überfällig {alle.filter(ueber).length}</Chip></div>
+      <div class="spalten"><div class="liste">{liste.map((x) => <Zeile key={x.id} symbol="hoch" titel={nameVon(namen, x.auftrag, sitzung)} text={offene(x).map((p) => p.name).join(', ')} aktiv={x.id === wahl} onClick={() => setWahl(x.id)} rechts={x.rueckgabe_geplant ? <Kennzeichen art={ueber(x) ? 'gefahr' : undefined}>{ueber(x) ? 'war fällig ' : 'bis '}{datum(x.rueckgabe_geplant)}</Kennzeichen> : <Kennzeichen>ohne Termin</Kennzeichen>} />)}{!liste.length && <p class="leise">Dazu passt nichts.</p>}</div>
+        {a ? <Karte><h2>{nameVon(namen, a.auftrag, sitzung)}</h2><div class="liste"><Steckbrief zeilen={[['Ausgeliehen am', zeitpunkt(a.datum)], ['Zurück am', a.rueckgabe_geplant ? datum(a.rueckgabe_geplant) : 'nach Absprache']]} />{a.positionen.map((p) => <Zeile key={p.id} symbol="teil" titel={p.name} text={p.menge_zurueck ? `${p.menge_zurueck} von ${p.menge} schon zurück` : undefined} rechts={<b>{offenVon(p) ? stueck(offenVon(p)) : 'zurück'}</b>} />)}</div>
+          <div class="reihe unten"><Knopf dehnen art="tat" onClick={() => setFenster('zurueck')}>Zurücknehmen</Knopf><Knopf dehnen onClick={() => setFenster('laenger')}>Verlängern</Knopf><Knopf dehnen aus={!sitzung.schluessel || tun.laeuft} onClick={() => void tun.los(() => vertragDrucken(r, a, nameVon(namen, a.auftrag, sitzung)))}>Vertrag drucken</Knopf></div></Karte> : <Tippt was="eine Ausleihe" />}</div></> : <Leer symbol="ok" titel={v.da ? 'Gerade ist nichts ausgeliehen' : 'Einen Moment …'} />}
+  </VSeite>;
+}
+function Zuruecknehmen({ r, a, zu }: { r: Rahmen; a: Ausleihe; zu: (t?: string) => void }) {
+  const tun = useTun(r.sitzung); const [m, setM] = useState<Record<number, number>>(() => Object.fromEntries(offene(a).map((p) => [p.id, offenVon(p)]))); const zeit = useRef(uhrzeit()); const n = Object.values(m).reduce((x, y) => x + y, 0);
+  const los = () => tun.los(async () => { await tun.senden('POST rueckgaben', { zeit: zeit.current, positionen: Object.entries(m).filter(([, k]) => k).map(([position, menge]) => ({ position: Number(position), menge })) }); zu(`${stueck(n)} ${n === 1 ? 'ist' : 'sind'} wieder da.`); });
+  return <Fenster titel="Was ist zurück?" fuss={<><Knopf aus={tun.laeuft} onClick={() => zu()}>Abbrechen</Knopf><Knopf art="tat" aus={!n || tun.laeuft} onClick={los}>Rückgabe abschließen</Knopf></>}><div class="felder">{tun.anzeige}{offene(a).map((p) => <Zeile key={p.id} symbol="teil" titel={p.name} text={ding(r.v, p.gegenstand)?.verbrauch ? `${offenVon(p)} mitgenommen. Was leer ist, zählt ihr nicht mit` : `${stueck(offenVon(p))} ausgeliehen`} rechts={<Zaehler was={p.name} wert={m[p.id] ?? 0} bis={offenVon(p)} setzen={(k) => setM({ ...m, [p.id]: k })} />} />)}</div></Fenster>;
+}
+function Verlaengern({ r, a, zu }: { r: Rahmen; a: Ausleihe; zu: (t?: string) => void }) {
+  const tun = useTun(r.sitzung); const [bis, setBis] = useState(tag(7)); const los = () => tun.los(async () => { if (!bis) throw new Error('Wählt bitte einen Tag aus.'); await tun.senden('POST verlaengern', { vorgang: a.id, bis }); zu(`Verlängert bis ${datum(bis)}.`); });
+  return <Fenster titel="Bis wann verlängern?" fuss={<><Knopf aus={tun.laeuft} onClick={() => zu()}>Abbrechen</Knopf><Knopf art="tat" aus={tun.laeuft} onClick={los}>Verlängern</Knopf></>}><div class="felder">{tun.anzeige}<Feld name="Neuer Rückgabetag" art="date" ab={tag(0)} wert={bis} setzen={setBis} /><div class="umbruch">{([['Eine Woche', 7], ['Zwei Wochen', 14], ['Vier Wochen', 28]] as const).map(([t, n]) => <Chip key={n} an={bis === tag(n)} onClick={() => setBis(tag(n))}>{t}</Chip>)}</div></div></Fenster>;
+}
+
+function Vormerkungen({ r, oben }: Teil) {
+  const { v, sitzung } = r; const tun = useTun(sitzung); const [frage, setFrage] = useState<Vormerkung | null>(null); const heute = tag(0); const liste = v.vormerkungen.filter((x) => x.bis >= heute).sort((a, b) => a.von.localeCompare(b.von)); const namen = useOffen<Name>(liste, sitzung.schluessel);
+  const absagen = () => { const x = frage!; setFrage(null); void tun.los(async () => { await tun.senden('POST absagen', { vormerkung: x.id }); return 'Die Vormerkung ist abgesagt. Sagt der Person bitte Bescheid.'; }); };
+  return <VSeite r={r} tun={tun} titel="Ausgeliehen" text="Was für später reserviert ist." fenster={frage && <Rueckfrage titel="Vormerkung absagen?" text="Die Gegenstände sind dann wieder frei. Die Person bekommt keine Nachricht von der App." ok="Vormerkung absagen" nein="Behalten" zu={() => setFrage(null)} ja={absagen} />}>{oben}
+    {liste.length ? <div class="liste">{liste.map((x) => <Zeile key={x.id} symbol="kalender" titel={`${nameVon(namen, x.zu, sitzung)}: ${x.von === x.bis ? datum(x.von) : `${datum(x.von)} bis ${datum(x.bis)}`}`} text={x.positionen.map((p) => `${p.menge} × ${p.artikel_name}`).join(', ')} rechts={<Knopf aus={tun.laeuft} onClick={() => setFrage(x)}>Absagen</Knopf>} />)}</div> : <Leer symbol="kalender" titel="Nichts vorgemerkt"><p>Vormerken geht am Tablet unter „Was ist gerade frei?“.</p></Leer>}</VSeite>;
+}
+function Verlauf({ r, oben }: Teil) {
+  const { v, sitzung } = r; const tun = useTun(sitzung); const [liste, setListe] = useState<Vorgang[]>([]); const [weitere, setWeitere] = useState(false); const [suche, setSuche] = useState(''); const [wahl, setWahl] = useState<number | null>(null); const [nur, setNur] = useState<{ id: number; name: string } | null>(null); const namen = useOffen<Name>(teile(liste.flatMap((x) => [x, ...(x.von ?? [])])), sitzung.schluessel);
+  const wer = (x: Vorgang) => (!namen.get(x.auftrag)?.name && x.von?.length ? [...new Set(x.von.map((y) => nameVon(namen, y.auftrag, sitzung)))].join(', ') : nameVon(namen, x.auftrag, sitzung));
+  const laden = (vor?: number) => tun.los(async () => { const a = await lesen<{ vorgaenge: Vorgang[]; weitere: boolean }>(`verlauf?${new URLSearchParams({ ...(vor ? { vor: String(vor) } : {}), ...(nur ? { gegenstand: String(nur.id) } : {}) })}`); setListe((l) => (vor ? [...l, ...a.vorgaenge] : a.vorgaenge)); setWeitere(a.weitere); });
+  useEffect(() => { void laden(); }, [nur?.id]);
+  useScan((f) => { if (f?.art === 'gegenstand') setNur({ id: f.gegenstand.id, name: f.gegenstand.name }); else tun.setFehler('Scannt bitte den Barcode eines Gegenstands.'); });
+  const zeigen = liste.filter((x) => passt(suche, wer(x), ...x.positionen.map((p) => p.name))); const a = liste.find((x) => x.id === wahl); const direkt = suche.trim() ? finden(suche.trim(), v.lage) : null;
+  return <VSeite r={r} tun={tun} titel="Ausgeliehen" text="Alle Ausleihen und Rückgaben, die neuesten zuerst.">{oben}
+    <div class="reihe"><Feld name="Suchen" ohneTitel art="search" platzhalter="Name oder Gegenstand" wert={suche} setzen={setSuche} />{direkt?.art === 'gegenstand' && <Knopf onClick={() => { setNur({ id: direkt.gegenstand.id, name: direkt.gegenstand.name }); setSuche(''); }}>Nur dieser Barcode</Knopf>}{nur && <Chip an onClick={() => setNur(null)}>Nur „{nur.name}“ ✕</Chip>}</div>
+    <div class="spalten"><div class="liste">{zeigen.map((x) => <Zeile key={x.id} symbol={x.art === 'ausleihe' ? 'hoch' : 'runter'} titel={`${wer(x)}: ${x.art === 'ausleihe' ? 'ausgeliehen' : 'zurückgegeben'}`} text={`${datum(x.datum)} · ${x.positionen.map((p) => p.name).join(', ')}`} aktiv={x.id === wahl} onClick={() => setWahl(x.id)} />)}
+      {!zeigen.length && !tun.laeuft && <p class="leise">{suche ? 'Unter den geladenen Einträgen passt nichts dazu.' : 'Hier war noch nichts los.'}</p>}{weitere && <Knopf aus={tun.laeuft} onClick={() => void laden(liste.at(-1)!.id)}>Ältere laden</Knopf>}</div>
+      {a ? <Karte><h2>{a.art === 'ausleihe' ? 'Ausleihe' : 'Rückgabe'} Nr. {a.id}</h2><div class="liste"><Steckbrief zeilen={[['Wer', wer(a)], ['Wann', zeitpunkt(a.datum)], ...(a.art === 'ausleihe' ? [['Zurück am', a.rueckgabe_geplant ? datum(a.rueckgabe_geplant) : 'nach Absprache'], ['Stand', { offen: 'noch ausgeliehen', teilweise: 'teilweise zurück' }[a.status] ?? 'alles zurück']] as [string, string][] : [])]} />{a.positionen.map((p) => <Zeile key={p.id} symbol="teil" titel={p.name} rechts={<b>{stueck(p.menge)}</b>} />)}</div>
+        {a.art === 'ausleihe' && <div class="reihe unten"><Knopf dehnen aus={!sitzung.schluessel || tun.laeuft} onClick={() => void tun.los(() => vertragDrucken(r, a, nameVon(namen, a.auftrag, sitzung)))}>Vertrag drucken</Knopf></div>}</Karte> : <Tippt was="einen Eintrag" />}</div>
+  </VSeite>;
+}
+
+export function Meldungen({ r }: { r: Rahmen }) {
+  const { v } = r; const [reiter, setReiter] = useState(r.ziel?.art === 'reiter' ? String(r.ziel.id) : v.meldungen.length || !v.lage.klaerungen.length ? 'Schäden' : 'Zu klären'); const oben = <Reiter namen={['Schäden', 'Wünsche', 'Zu klären']} aktiv={reiter} wahl={setReiter} />;
+  if (reiter === 'Zu klären') return <VSeite r={r} titel="Schäden und Wünsche" text="Beim Nachtragen nach einem Internet-Ausfall passte hier etwas nicht zusammen.">{oben}<KlaerListe /></VSeite>;
+  return reiter === 'Wünsche' ? <Wuensche r={r} oben={oben} /> : <Schaeden r={r} oben={oben} />;
+}
+interface Meldetext extends Name { meldung_details?: string; bemerkung?: string }
+function Schaeden({ r, oben }: Teil) {
+  const { v, sitzung } = r; const tun = useTun(sitzung); const [wahl, setWahl] = useState<number | null>(null); const [auch, setAuch] = useState(true); const texte = useOffen<Meldetext>(teile(v.meldungen), sitzung.schluessel); const m = v.meldungen.find((x) => x.id === wahl); const t = m && texte.get(m.auftrag);
+  const dinge = m?.positionen.map((p) => ding(v, p.gegenstand)).filter((g) => !!g) ?? [];
+  const status = (g: (typeof dinge)[number], s: 'defekt' | 'verfuegbar') => tun.los(async () => { await tun.senden(`PUT gegenstaende/${g.id}`, { status: s, fassung: g.fassung }); return s === 'defekt' ? `„${g.name}“ ist als defekt gemeldet und lässt sich nicht mehr ausleihen.` : `„${g.name}“ lässt sich wieder ausleihen.`; });
+  const erledigt = () => tun.los(async () => { if (auch) for (const g of dinge.filter((x) => x.status === 'defekt')) await tun.senden(`PUT gegenstaende/${g.id}`, { status: 'verfuegbar', fassung: g.fassung }); await tun.senden('POST erledigt', { art: 'meldung', id: m!.id, offen: false }); setWahl(null); return 'Erledigt. Danke fürs Kümmern!'; });
+  return <VSeite r={r} tun={tun} titel="Schäden und Wünsche" text="Was bei der Rückgabe gemeldet wurde.">{oben}
+    {v.meldungen.length ? <div class="spalten"><div class="liste">{v.meldungen.map((x) => <Zeile key={x.id} symbol="werkzeug" titel={texte.get(x.auftrag)?.meldung_details || (sitzung.schluessel ? 'Ohne Beschreibung' : 'Text nicht sichtbar')} text={`${datum(x.datum)} · ${x.positionen.map((p) => p.name).join(', ')}`} aktiv={x.id === wahl} onClick={() => setWahl(x.id)} rechts={/"defekt":\s*(true|1)/.test(x.mehr) ? <Kennzeichen art="gefahr">kaputt</Kennzeichen> : <Kennzeichen art="achtung">fehlt</Kennzeichen>} />)}</div>
+      {m ? <Karte><h2>Meldung vom {datum(m.datum)}</h2><div class="liste">{t?.meldung_details && <p class="absatz">{t.meldung_details}</p>}<Steckbrief zeilen={[['Gemeldet von', nameVon(texte, m.auftrag, sitzung)]]} /><b>Zurückgegeben wurde dabei</b>{dinge.map((g) => <Zeile key={g.id} symbol="teil" titel={g.name} text={g.status === 'defekt' ? 'defekt, nicht ausleihbar' : undefined} rechts={g.status === 'verfuegbar' ? <Knopf aus={tun.laeuft} onClick={() => status(g, 'defekt')}>Ist defekt</Knopf> : g.status === 'defekt' ? <Knopf aus={tun.laeuft} onClick={() => status(g, 'verfuegbar')}>Ist heil</Knopf> : undefined} />)}</div>
+        <div class="reihe unten">{dinge.some((g) => g.status === 'defekt') && <Chip an={auch} onClick={() => setAuch(!auch)}>Wieder ausleihbar machen</Chip>}<Knopf dehnen art="tat" aus={tun.laeuft} onClick={erledigt}>Erledigt</Knopf></div></Karte> : <Tippt was="eine Meldung" />}</div> : <Leer symbol="ok" titel="Keine offenen Schäden"><p>Meldet jemand bei der Rückgabe etwas Kaputtes, steht es hier.</p></Leer>}</VSeite>;
+}
+function Wuensche({ r, oben }: Teil) {
+  const { v, sitzung } = r; const tun = useTun(sitzung); const [alte, setAlte] = useState(false); const [frage, setFrage] = useState<Wunsch | null>(null); const texte = useOffen<{ text?: string; wunsch?: string; name?: string; titel?: string }>(v.wuensche, sitzung.schluessel); const liste = v.wuensche.filter((w) => (w.status === 'erledigt') === alte).sort((a, b) => b.id - a.id);
+  const text = (w: Wunsch) => { const t = texte.get(w.zu); return t?.text || t?.wunsch || t?.titel || t?.name || (sitzung.schluessel ? 'Ohne Text' : 'Text nicht sichtbar'); };
+  const los = (w: Wunsch, offen: boolean) => tun.los(async () => { await tun.senden('POST erledigt', { art: 'wunsch', id: w.id, offen }); return offen ? 'Der Wunsch ist wieder offen.' : 'Abgehakt.'; });
+  const loeschen = () => { const w = frage!; setFrage(null); void tun.los(async () => { await tun.senden('POST loeschen', { art: 'wunsch', id: w.id, fassung: w.fassung }); return 'Der Wunsch ist gelöscht.'; }); };
+  return <VSeite r={r} tun={tun} titel="Schäden und Wünsche" text="Was sich Jugendliche wünschen. Am Tablet sieht das niemand." fenster={frage && <Rueckfrage titel="Wunsch löschen?" text="Der Text ist dann weg." ok="Wunsch löschen" gefahr zu={() => setFrage(null)} ja={loeschen} />}>{oben}
+    <div class="reihe"><Chip an={!alte} onClick={() => setAlte(false)}>Offen {v.wuensche.filter((w) => w.status !== 'erledigt').length}</Chip><Chip an={alte} onClick={() => setAlte(true)}>Erledigt {v.wuensche.filter((w) => w.status === 'erledigt').length}</Chip></div>
+    {liste.length ? <div class="liste">{liste.map((w) => <Zeile key={w.id} symbol="info" titel={text(w)} text={w.zeit || w.erstellt_am ? datum(w.zeit ?? w.erstellt_am) : undefined} rechts={<><Knopf aus={tun.laeuft} onClick={() => void los(w, alte)}>{alte ? 'Wieder öffnen' : 'Erledigt'}</Knopf><Knopf aus={tun.laeuft} onClick={() => setFrage(w)}>Löschen</Knopf></>} />)}</div> : <Leer symbol="ok" titel={alte ? 'Noch nichts erledigt' : 'Keine offenen Wünsche'} />}</VSeite>;
+}

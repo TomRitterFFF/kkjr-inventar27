@@ -6,11 +6,11 @@ import type { Schluessel } from '../kern/schluessel.ts';
 
 export type Rolle = 'leitung' | 'team' | 'tablet';
 export interface Sitzung { zugang: string; geraet: number; konto: string; rolle: Rolle; geraetName: string; schluessel?: Schluessel }
-type Fach = 'merker' | 'warte';
+type Fach = 'merker' | 'warte' | 'kopie';
 
 const oeffnen = () => new Promise<IDBDatabase>((ok, nein) => {
-  const r = indexedDB.open('verleih', 2);
-  r.onupgradeneeded = () => { for (const f of ['merker', 'warte'] as const) if (!r.result.objectStoreNames.contains(f)) r.result.createObjectStore(f); };
+  const r = indexedDB.open('verleih', 3);
+  r.onupgradeneeded = () => { for (const f of ['merker', 'warte', 'kopie'] as const) if (!r.result.objectStoreNames.contains(f)) r.result.createObjectStore(f); };
   r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); ok(r.result); };
   r.onerror = () => nein(r.error);
 });
@@ -37,3 +37,9 @@ export const standVergessen = () => mit('merker', 'readwrite', (s) => s.delete(I
 export const warteLesen = <T>() => mit<T[]>('warte', 'readonly', (s) => s.getAll());
 export const warteMerken = (nr: number, x: unknown) => mit('warte', 'readwrite', (s) => s.put(x, nr));
 export const warteFertig = (nr: number) => mit('warte', 'readwrite', (s) => s.delete(nr));
+
+/** Tägliche Kopie der Daten, siehe kopie.ts. Bleibt beim Abmelden liegen */
+export const kopieLesen = <T>(was: string) => mit<T | undefined>('kopie', 'readonly', (s) => s.get(was));
+export const kopieMerken = (was: string, x: unknown) => mit('kopie', 'readwrite', (s) => s.put(x, was));
+export const kopieFotos = async () => (await mit('kopie', 'readonly', (s) => s.getAllKeys())).map(String).filter((k) => k.startsWith('foto:'));
+export async function kopieAufraeumen(behalten: Set<string>): Promise<void> { for (const k of await kopieFotos()) if (!behalten.has(k)) await mit('kopie', 'readwrite', (s) => s.delete(k)); }

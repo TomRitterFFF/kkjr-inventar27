@@ -12,6 +12,8 @@ export class ServerAbsage extends Error { constructor(public status: number, pub
 export class KeineVerbindung extends Error { constructor() { super('Der Server ist gerade nicht erreichbar.'); } }
 
 let sitzung: Sitzung | undefined;
+/** Nach der PIN am Tablet. Steht nur im Arbeitsspeicher: Neuladen sperrt wieder */
+let freigabe = ''; let gesperrt: () => void = () => {};
 let abgemeldet: (grund: string) => void = () => {};
 export const sitzungSetzen = (s: Sitzung | undefined, beiAbmeldung: (grund: string) => void) => { sitzung = s; abgemeldet = beiAbmeldung; };
 
@@ -19,7 +21,7 @@ async function rufen<T>(weg: string, inhalt?: string | Uint8Array<ArrayBuffer>, 
   const [methode, pfad] = weg.split(' ') as [string, string];
   let r: Response; let t: string;
   try {
-    r = await fetch(`${__SERVER__}/v1/${pfad}`, { method: methode, headers: { ...(sitzung ? { Authorization: `Bearer ${sitzung.zugang}` } : {}) }, ...(inhalt === undefined ? {} : { body: inhalt }), signal: AbortSignal.timeout(warten), cache: 'no-store', credentials: 'omit' });
+    r = await fetch(`${__SERVER__}/v1/${pfad}`, { method: methode, headers: { ...(sitzung ? { Authorization: `Bearer ${sitzung.zugang}` } : {}), ...(freigabe ? { 'X-Freigabe': freigabe } : {}) }, ...(inhalt === undefined ? {} : { body: inhalt }), signal: AbortSignal.timeout(warten), cache: 'no-store', credentials: 'omit' });
     t = await r.text();
   } catch { throw new KeineVerbindung(); }
   let d: any;
@@ -27,6 +29,7 @@ async function rufen<T>(weg: string, inhalt?: string | Uint8Array<ArrayBuffer>, 
   if (r.ok) return d as T;
   if (r.status === 503 && d.art === 'beschaeftigt') throw new KeineVerbindung();
   if (r.status === 401 && sitzung && ['anmelden', 'gesperrt'].includes(d.art)) { sitzung = undefined; await sitzungVergessen(); abgemeldet(d.fehler); }
+  if (d.art === 'pin_noetig' && freigabe) { freigabe = ''; gesperrt(); }
   const { art, fehler, ...mehr } = d;
   throw new ServerAbsage(r.status, art ?? 'server', fehler ?? 'Der Server hat gerade ein Problem.', mehr);
 }
@@ -52,6 +55,11 @@ async function mehrmals<T>(tun: () => Promise<T>, pausen = [500, 1500, 3000]): P
     }
   }
 }
+
+/** PIN eingeben. Danach darf dieses Tablet für kurze Zeit in die Verwaltung */
+export async function pinEingeben(pin: string, beiSperre: () => void): Promise<void> { freigabe = (await rufen<{ freigabe: string }>('POST freigabe', JSON.stringify({ pin }))).freigabe; gesperrt = beiSperre; }
+export function pinSperren(): void { if (!freigabe) return; void rufen('POST freigabe-ende', '{}').catch(() => undefined); freigabe = ''; }
+export const pinSetzen = (pin: string) => rufen('POST pin', JSON.stringify({ pin }));
 
 // ---------- Anmelden und Einrichten ----------
 interface Dienst { bereit: boolean; salz: string; fassung: string }
@@ -85,10 +93,10 @@ export async function zugangSpeichern(eigen: { name: string; passwort: string },
   }
   await rufen(neu.rolle ? 'POST konten' : 'POST passwort', JSON.stringify({ name: neu.name, ...(neu.rolle ? { rolle: neu.rolle } : {}), beweis: er.beweis, tresor, eigenerBeweis: ich.beweis }));
 }
-export async function geraetMelden(wartend: number, probe?: object): Promise<void> {
+export async function geraetMelden(wartend: number, probe?: object, kopie?: string): Promise<void> {
   const e = await navigator.storage?.estimate?.().catch(() => undefined);
   const frei = e?.quota ? Math.min(1000000, Math.floor((e.quota - (e.usage ?? 0)) / 1048576)) : null;
-  await rufen('POST melden', JSON.stringify({ version: __VERSION__, speicherFrei: frei, wartend, ...(probe ? { probe } : {}) }));
+  await rufen('POST melden', JSON.stringify({ version: __VERSION__, speicherFrei: frei, wartend, ...(probe ? { probe } : {}), ...(kopie ? { kopie } : {}) }));
 }
 export async function abmelden(): Promise<void> {
   await rufen('POST abmelden', '{}').catch(() => undefined);

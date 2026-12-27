@@ -1,22 +1,20 @@
 /* Ausleihen und Vormerken: vier Schritte, dieselbe Auswahl. Vormerken fragt nach dem Zeitraum und geht nur mit Verbindung */
 import qrcode from 'qrcode-generator';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { auffrischen, personen, vorschlaege, woLiegt, type Fund, type Gegenstand, type Person } from '../abgleich/bestand.ts';
+import { auffrischen, personen, vorschlaege, platzVon, woLiegt, type Fund, type Gegenstand, type Person } from '../abgleich/bestand.ts';
 import { auftragBauen, auftragSenden, KeineVerbindung, ServerAbsage, type Auftrag } from '../abgleich/server.ts';
 import { buchen, uhrzeit } from '../abgleich/warteschlange.ts';
 import { Chip, Feld, Fenster, Geschafft, Hinweis, Karte, Knopf, Rueckfrage, Schritte, Seite, Steckbrief, Unterschrift, Zaehler, Zeile, type Strich } from '../bausteine/index.tsx';
 import { THEMA } from '../bausteine/themen.ts';
 import { freiImZeitraum } from '../kern/regeln.ts';
-import { oeffnen, verschliessen } from '../kern/schluessel.ts';
+import { imPlan, Wegweiser } from '../bausteine/Raumbild.tsx';
+import { drucken } from '../bausteine/drucken.ts';
+import { Vertragsblatt, type Blattangaben } from '../bausteine/Vertragsblatt.tsx';
+import { VERTRAG, vertragLesen, type Vertrag } from '../abgleich/vertrag.ts';
+import { verschliessen } from '../kern/schluessel.ts';
 import { FertigKnopf, foto, kaputt, NOCH_NICHT, Notbetrieb, schoen, stueck, symbolVon, tag, unbekannt, useScan, ZEITEN, type KioskAngaben } from './gemeinsam.tsx';
 
 export interface Anfang { fund?: Fund; vormerkung?: number }
-interface Vertrag { aktiv: boolean; unterschriftArt: string; bedingungen: string }
-const VERTRAG: Vertrag = { aktiv: true, unterschriftArt: 'tablet', bedingungen: [
-  '1. Die aufgeführten Gegenstände werden unentgeltlich für Zwecke der Kinder- und Jugendarbeit ausgeliehen.',
-  '2. Die entleihende Person behandelt die Gegenstände sorgfältig und gibt sie vollständig und sauber bis zum vereinbarten Datum zurück.',
-  '3. Schäden oder fehlende Teile werden bei der Rückgabe gemeldet. Bei Verlust oder Beschädigung durch grobe Fahrlässigkeit oder Vorsatz kann Ersatz verlangt werden.',
-  `4. Eine Weitergabe an Dritte ist nur nach Absprache mit dem ${THEMA.kurz} erlaubt.`].join('\n') };
 
 type Art = 'einzeln' | 'boxen' | 'packlisten';
 export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: KioskAngaben & { vormerken?: boolean; anfang?: Anfang }) {
@@ -35,14 +33,15 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
   const [gepackt, setGepackt] = useState(new Set<number>());
   const [alt, setAlt] = useState(false);
   const [striche, setStriche] = useState<Strich[]>([]);
-  const [vertrag, setVertrag] = useState(VERTRAG);
+  const [vertrag, setVertrag] = useState<Vertrag>(VERTRAG);
   const [lesen, setLesen] = useState(false);
   const [fehler, setFehler] = useState('');
   const [meldung, setMeldung] = useState('');
   const [laeuft, setLaeuft] = useState(false);
   const [offen, setOffen] = useState<Auftrag | null>(null); // Vormerkung gesendet, aber ohne Antwort: nur noch dieselbe wiederholen
+  const [weg, setWeg] = useState(false);
   const [verwerfen, setVerwerfen] = useState(false);
-  const [fertig, setFertig] = useState<{ gebucht: boolean; termin: string } | null>(null);
+  const [fertig, setFertig] = useState<{ gebucht: boolean; termin: string; papier?: Blattangaben } | null>(null);
 
   const liste = gegenstaende.filter((g) => wahl[g.id]);
   const gesamt = liste.reduce((n, g) => n + wahl[g.id]!, 0);
@@ -79,7 +78,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
     const v = lage.vormerkungen.find((x) => x.id === anfang?.vormerkung);
     if (v) { dazu('Dein Vorgemerktes', v.positionen.map((p) => [p.artikel_id, p.menge])); if (v.bis >= heute) setBis(v.bis); }
     if (sitzung.schluessel) void personen(sitzung.schluessel).then(setLeute);
-    if (sitzung.schluessel && lage.vertrag) void oeffnen<Partial<Vertrag> | string>(lage.vertrag, sitzung.schluessel, 'einstellung:vertrag').then((x) => { const v = typeof x === 'string' ? JSON.parse(x) : x; setVertrag({ ...VERTRAG, ...('wert' in v ? (typeof v.wert === 'string' ? JSON.parse(v.wert) : v.wert) : v) }); }).catch(() => undefined);
+    void vertragLesen(lage.vertrag, sitzung.schluessel).then(setVertrag, () => undefined);
   }, []);
 
   const unterschreiben = !vormerken && vertrag.aktiv && vertrag.unterschriftArt === 'tablet';
@@ -93,19 +92,20 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
     const nackt = positionen.map(({ gegenstand, menge }) => ({ gegenstand, menge }));
     let a = offen;
     try {
-      let gebucht = true;
+      let gebucht = true; let papier: Blattangaben | undefined;
       if (vormerken) {
         a ??= await auftragBauen('POST vormerkungen', async (nr) => ({ von, bis, positionen: nackt, geheim: await geheim(nr) }));
         await auftragSenden(a, 8000, [500, 1500]);
       } else {
         const zeit = uhrzeit(); let g = '';
+        if (vertrag.aktiv && vertrag.unterschriftArt === 'papier') papier = { vertrag, name: name.trim(), datum: zeit, bis, zeilen: liste.map((x) => ({ menge: wahl[x.id]!, name: x.name, code: x.code, box: x.box ? boxen.get(x.box)?.name : '' })) };
         const auftrag = await auftragBauen('POST ausleihen', async (nr) => ({
           zeit, positionen: nackt, rueckgabeGeplant: bis, geheim: g = await geheim(nr), boxen: ganze.boxen, packlisten: ganze.packlisten, ...(anfang?.vormerkung ? { vormerkung: anfang.vormerkung } : {}), ...(fsk >= 12 ? { fsk } : {}),
           ...(striche.length ? { unterschrift: await verschliessen({ striche }, schloss, `bild:unterschrift:${nr}`) } : {}),
         }));
         gebucht = (await buchen(auftrag, zeit, { art: 'ausleihe', bis, geheim: g, positionen }, lage.verbindung !== 'da')).gebucht;
       }
-      setOffen(null); setName(''); setStriche([]); setFertig({ gebucht, termin: termin(bis, positionen) }); void auffrischen();
+      setOffen(null); setName(''); setStriche([]); setFertig({ gebucht, termin: termin(bis, positionen), papier }); if (papier) void drucken(<Vertragsblatt {...papier} />); void auffrischen();
     } catch (e) {
       if (vormerken && e instanceof KeineVerbindung) { setOffen(a); setFehler('Keine Antwort vom Server. Es ist noch nicht sicher, ob du vorgemerkt bist. Tippe bitte auf „Noch einmal versuchen“, es zählt nur einmal.'); }
       else {
@@ -133,6 +133,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
 
   if (fertig) return (
     <Seite bereich={vormerken ? 'stoebern' : undefined} mitte={<Schritte aktiv={4} />}><Geschafft titel={vormerken ? 'Ist vorgemerkt!' : 'Viel Spaß damit!'} text={vormerken ? `Hol es ${von === bis ? `am ${schoen(von)}` : `ab ${schoen(von)}`} hier ab.` : `${stueck(gesamt)} ausgeliehen. Bring ${gesamt === 1 ? 'es' : 'alles'} bitte bis ${schoen(bis)} zurück.`}>
+      {fertig.papier && <Hinweis rechts={<Knopf symbol="druck" onClick={() => void drucken(<Vertragsblatt {...fertig.papier!} />)}>Noch einmal drucken</Knopf>}>Unterschreib bitte noch den Leihvertrag aus dem Drucker und gib ihn dem Team.</Hinweis>}
       {!fertig.gebucht && <Hinweis art="achtung">{NOCH_NICHT}</Hinweis>}
       <FertigKnopf zurStartseite={zurStartseite} sekunden={vormerken ? ZEITEN.fertig : ZEITEN.fertigMitCode}>{!vormerken && <><QrCode text={fertig.termin} /><p>Mit dem Handy abfotografieren: Der Rückgabetag kommt in deinen Kalender.</p></>}</FertigKnopf></Geschafft></Seite>
   );
@@ -140,6 +141,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
   const ohneSchluessel = !sitzung.schluessel; const vorgeschlagen = vorschlaege(leute, name).filter((p) => p.name !== name).slice(0, 4);
   const chip = (text: string, an: boolean, tun: () => void) => <Chip key={text} an={an} onClick={() => { setFehler(''); tun(); }}>{text}</Chip>;
   const amPlatz = [...liste].sort((a, b) => woLiegt(a, lage).localeCompare(woLiegt(b, lage), 'de', { numeric: true }));
+  const ziele = imPlan(lage.plan, liste.map((g) => platzVon(g, lage)));
   return (
     <Seite bereich={vormerken ? 'stoebern' : undefined} links={<Knopf symbol="x" aus={laeuft || !!offen} onClick={() => (gesamt ? setVerwerfen(true) : zurStartseite())}>Abbrechen</Knopf>} mitte={<Schritte aktiv={schritt} />} fuss={<>
       {schritt > 1 ? <Knopf symbol="zurueck" aus={laeuft || !!offen} onClick={() => { setFehler(''); setSchritt(schritt - 1); }}>Zurück</Knopf> : <span />}
@@ -162,11 +164,12 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
           : <><h2>Wann bringst du es zurück?</h2><Feld name="Tag" art="date" ab={heute} wert={bis} setzen={(x) => { setFehler(''); setBis(x); }} />
             <div class="umbruch">{([['Heute noch', 0], ['Morgen', 1], ['In einer Woche', 7], ['In zwei Wochen', 14]] as const).map(([x, n]) => chip(x, bis === tag(n), () => setBis(tag(n))))}</div>
             {!!zuWenig.length && <Hinweis art="achtung">Bis dahin schon für andere vorgemerkt: {zuWenig.map((g) => g.name).join(', ')}. Bring es bitte früher zurück.</Hinweis>}</>}</Karte></div>}
-      {schritt === 3 && <><h1>Stimmt das so?</h1><div class="spalten"><Karte><h2>{vormerken ? 'Das merkst du vor' : 'Einpacken und abhaken'}</h2><div class="liste">{amPlatz.map((g) => vormerken ? <Zeile key={g.id} symbol={symbolVon(g)} foto={foto(g.foto)} titel={g.name} rechts={<b>{stueck(wahl[g.id]!)}</b>} />
+      {schritt === 3 && <><div class="reihe"><h1 class="dehnen">Stimmt das so?</h1>{!vormerken && !!ziele.length && <Knopf symbol="plan" onClick={() => setWeg(true)}>Wo ist das?</Knopf>}</div><div class="spalten"><Karte><h2>{vormerken ? 'Das merkst du vor' : 'Einpacken und abhaken'}</h2><div class="liste">{amPlatz.map((g) => vormerken ? <Zeile key={g.id} symbol={symbolVon(g)} foto={foto(g.foto)} titel={g.name} rechts={<b>{stueck(wahl[g.id]!)}</b>} />
         : <Zeile key={g.id} symbol={symbolVon(g)} foto={foto(g.foto)} farbe={g.hex} titel={g.name} text={[g.box && boxen.get(g.box)?.name, woLiegt(g, lage)].filter(Boolean).join(' · ')} rechts={<b>{stueck(wahl[g.id]!)}</b>} haken={gepackt.has(g.id)} onClick={() => setGepackt((x) => { const y = new Set(x); if (!y.delete(g.id)) y.add(g.id); return y; })} />)}</div></Karte>
         <Karte><h2>Angaben</h2><Steckbrief zeilen={vormerken ? [['Wer', name], ['Von', schoen(von)], ['Bis', schoen(bis)]] : [['Wer', name], ['Zurück am', schoen(bis)]]} />
           {unterschreiben ? <><Unterschrift striche={striche} setzen={(s) => { setFehler(''); setStriche(s); }} /><div class="reihe"><Knopf dehnen onClick={() => setLesen(true)}>Bedingungen</Knopf><Knopf dehnen aus={!striche.length} onClick={() => setStriche([])}>Neu schreiben</Knopf></div></> : <Hinweis>{vormerken ? 'Beim Abholen leihst du es ganz normal aus.' : 'Schau kurz nach, ob alles heil ist.'}</Hinweis>}</Karte></div></>}
       {lesen && <Fenster titel="Unsere Bedingungen" fuss={<Knopf art="tat" onClick={() => setLesen(false)}>Schließen</Knopf>}><p class="absatz">{vertrag.bedingungen}</p></Fenster>}
+      {weg && lage.plan && <Wegweiser plan={lage.plan} ziele={ziele} zu={() => setWeg(false)} />}
       {verwerfen && <Rueckfrage titel={vormerken ? 'Vormerkung verwerfen?' : 'Ausleihe verwerfen?'} text="Es wurde noch nichts gespeichert. Deine Auswahl geht verloren." ok="Verwerfen" nein={vormerken ? 'Weiter vormerken' : 'Weiter ausleihen'} gefahr zu={() => setVerwerfen(false)} ja={zurStartseite} />}
     </Seite>
   );

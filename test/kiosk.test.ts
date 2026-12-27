@@ -39,7 +39,7 @@ beforeAll(async () => {
   await laptop.getByLabel('Einrichtungscode').fill(readFileSync(path.join(u.php.daten, 'EINRICHTUNGSCODE.txt'), 'utf8').trim()); await knopf(laptop, 'Weiter').click();
   await laptop.getByLabel(/^Passwort(?! noch)/).first().fill(LEITUNG); await laptop.getByLabel('Passwort noch einmal').fill(LEITUNG); await knopf(laptop, 'Server einrichten').click();
   await laptop.getByLabel(/letzten vier Zeichen/).fill((await laptop.locator('.schluessel').textContent())!.slice(-4)); await knopf(laptop, 'Weiter').click(); await knopf(laptop, 'Zur Anmeldung').click();
-  await anmelden(laptop, 'leitung', LEITUNG, 'Laptop'); await knopf(laptop, 'Übungsdaten neu anlegen').click(); await knopf(laptop, 'Übungsdaten ersetzen').click(); await laptop.getByText('Beamer').waitFor();
+  await anmelden(laptop, 'leitung', LEITUNG, 'Laptop'); await knopf(laptop, 'Übungsdaten neu anlegen').click(); await knopf(laptop, 'Übungsdaten ersetzen').click(); await laptop.getByText('Knete geht zur Neige').waitFor();
   await knopf(laptop, 'Zugänge').click(); await knopf(laptop, 'Neuer Zugang').click(); await laptop.getByLabel('Neues Passwort').fill(TABLET); await laptop.getByLabel('Euer eigenes Passwort').fill(LEITUNG); await knopf(laptop, 'Zugang anlegen').click(); await laptop.getByRole('dialog').waitFor({ state: 'detached' });
   await laptop.getByRole('button', { name: 'Gegenstände' }).click();
   for (const [p, n] of [[t1, 'Tablet 1'], [t2, 'Tablet 2']] as const) { await p.goto(u.adresse); await anmelden(p, 'tablet', TABLET, n); await p.getByText('Was möchtest du tun?').waitFor(); }
@@ -100,7 +100,7 @@ test('Internet-Ausfall mitten in der Buchung: Nichts geht verloren, auch nicht b
   await netz(t1, true);
   await t1.getByText('noch nicht übertragen').waitFor({ state: 'detached', timeout: 20000 });
   await steckbrief('Slackline', 'Ausgeliehen0Frei1'); await steckbrief('Beamer', 'Ausgeliehen2Frei0');
-  await laptop.getByRole('button', { name: 'Zu klären' }).click(); await laptop.getByText('Beamer').waitFor(); // was nicht passt, erfährt das Team
+  await laptop.getByRole('button', { name: 'Schäden und Wünsche' }).click(); await laptop.getByRole('tab', { name: 'Zu klären' }).click(); await laptop.getByText('Beamer').waitFor(); // was nicht passt, erfährt das Team
   expect(await laptop.locator('main').textContent()).not.toMatch(/Klettergruppe|Pfadfinder/);
   if (bilder) await laptop.screenshot({ path: path.join(bilder, 'k-zu-klaeren.png') });
   await knopf(laptop, 'Erledigt').click(); await laptop.getByText('Alles geklärt').waitFor();
