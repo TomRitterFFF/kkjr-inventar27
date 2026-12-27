@@ -1,7 +1,8 @@
 /* Zurückgeben. Die Liste zeigt nur Gegenstände und Datum. Namen erscheinen erst nach dem Scannen oder ab zwei Buchstaben */
 import { useEffect, useState } from 'preact/hooks';
-import { auffrischen, woLiegt, type Ausleihe, type Fund, type Position } from '../abgleich/bestand.ts';
+import { auffrischen, platzVon, woLiegt, type Ausleihe, type Fund, type Position } from '../abgleich/bestand.ts';
 import { auftragBauen } from '../abgleich/server.ts';
+import { imPlan, Wegweiser } from '../bausteine/Raumbild.tsx';
 import { buchen, uhrzeit } from '../abgleich/warteschlange.ts';
 import { Chip, Feld, Geschafft, Hinweis, Karte, Kennzeichen, Knopf, Leer, Rueckfrage, Schritte, Seite, Zaehler, Zeile } from '../bausteine/index.tsx';
 import { verschliessen } from '../kern/schluessel.ts';
@@ -22,6 +23,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
   const [text, setText] = useState('');
   const [fehler, setFehler] = useState('');
   const [laeuft, setLaeuft] = useState(false);
+  const [weg, setWeg] = useState(false);
   const [verwerfen, setVerwerfen] = useState(false);
   const [fertig, setFertig] = useState<{ gebucht: boolean; stueck: number; rest: number; gemeldet: boolean } | null>(null);
   const ding = (id: number | null) => lage.gegenstaende.find((g) => g.id === id);
@@ -81,7 +83,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
   const liste = [...lage.ausleihen].sort((x, y) => (x.rueckgabe_geplant ?? '9999').localeCompare(y.rueckgabe_geplant ?? '9999')).filter((x) => (gescannte ? enthaelt(x, gescannte) : !t || nachName(x) || x.positionen.some((p) => offenVon(p) > 0 && p.name.toLowerCase().includes(t))));
   const dinge = (x: Ausleihe) => { const n = x.positionen.filter((p) => offenVon(p) > 0).map((p) => p.name); return n.length > 3 ? `${n.slice(0, 3).join(', ')} und ${n.length - 3} mehr` : n.join(', '); };
   const plaetze = offene.filter((p) => zurueck[p.id]).map((p) => ({ p, g: ding(p.gegenstand), wo: ding(p.gegenstand) ? woLiegt(ding(p.gegenstand)!, lage) : 'Leg es bitte zum Team' })).sort((x, y) => x.wo.localeCompare(y.wo, 'de', { numeric: true }));
-  const rest = offene.reduce((n, p) => n + offenVon(p) - (zurueck[p.id] ?? 0), 0);
+  const rest = offene.reduce((n, p) => n + offenVon(p) - (zurueck[p.id] ?? 0), 0); const ziele = imPlan(lage.plan, plaetze.map(({ g }) => g && platzVon(g, lage)).filter((x) => x !== undefined));
   return (
     <Seite bereich="zurueck" links={<Knopf symbol="x" aus={laeuft} onClick={() => (schritt > 1 ? setVerwerfen(true) : zurStartseite())}>Abbrechen</Knopf>} mitte={<Schritte aktiv={schritt} />} fuss={schritt === 1 ? <><span /><span class="leise">Tippe deine Ausleihe an oder scanne einen Code</span><span /></> : <>
       <Knopf symbol="zurueck" aus={laeuft} onClick={() => { setFehler(''); setSchritt(schritt - 1); }}>Zurück</Knopf><span class="leise">{laeuft ? 'Wird gespeichert …' : ''}</span>
@@ -96,8 +98,9 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
         <div class="liste">{offene.map((p) => { const g = ding(p.gegenstand); return <Zeile key={p.id} symbol={symbolVon(g ?? { art: null })} foto={foto(g?.foto)} farbe={g?.hex} titel={p.name} text={g?.verbrauch ? `${offenVon(p)} mitgenommen. Was leer ist, zählst du nicht mit` : `${stueck(offenVon(p))} ausgeliehen`} rechts={<Zaehler was={p.name} wert={zurueck[p.id] ?? 0} bis={offenVon(p)} setzen={(n) => setzen(p.id, n)} />} />; })}</div></Karte>
         <Karte><h2>Ist etwas kaputt oder fehlt etwas?</h2><div class="reihe"><Chip an={!problem} onClick={() => { setProblem(''); setText(''); setFehler(''); }}>Alles heil</Chip><Chip an={problem === 'kaputt'} onClick={() => setProblem('kaputt')}>Kaputt</Chip><Chip an={problem === 'fehlt'} onClick={() => setProblem('fehlt')}>Fehlt</Chip></div>
           {problem ? <Feld gross mehrzeilig name={problem === 'kaputt' ? 'Was ist kaputt?' : 'Was fehlt?'} platzhalter="z. B. Beim Beamer fehlt das Stromkabel" wert={text} setzen={(x) => { setFehler(''); setText(x); }} /> : <p class="leise">Sag ruhig Bescheid, niemand ist dir böse. So kann das Team es reparieren.</p>}</Karte></div>}
-      {schritt === 3 && <><h1>Bring alles an seinen Platz</h1><Karte><div class="liste">{plaetze.map(({ p, g, wo }) => <Zeile key={p.id} symbol={symbolVon(g ?? { art: null })} foto={foto(g?.foto)} farbe={g?.hex} titel={p.name} text={[g?.box && lage.boxen.get(g.box)?.name, wo].filter(Boolean).join(' · ')} rechts={<b>{stueck(zurueck[p.id]!)}</b>} haken={weggelegt.has(p.id)} onClick={() => setWeggelegt((x) => { const y = new Set(x); if (!y.delete(p.id)) y.add(p.id); return y; })} />)}</div></Karte>
+      {schritt === 3 && <><div class="reihe"><h1 class="dehnen">Bring alles an seinen Platz</h1>{!!ziele.length && <Knopf symbol="plan" onClick={() => setWeg(true)}>Wo ist das?</Knopf>}</div><Karte><div class="liste">{plaetze.map(({ p, g, wo }) => <Zeile key={p.id} symbol={symbolVon(g ?? { art: null })} foto={foto(g?.foto)} farbe={g?.hex} titel={p.name} text={[g?.box && lage.boxen.get(g.box)?.name, wo].filter(Boolean).join(' · ')} rechts={<b>{stueck(zurueck[p.id]!)}</b>} haken={weggelegt.has(p.id)} onClick={() => setWeggelegt((x) => { const y = new Set(x); if (!y.delete(p.id)) y.add(p.id); return y; })} />)}</div></Karte>
         {problem && <Hinweis art="achtung">{problem === 'kaputt' ? 'Kaputt' : 'Fehlt'}: {text}</Hinweis>}{!!rest && <Hinweis>{stueck(rest)} {rest === 1 ? 'fehlt' : 'fehlen'} noch. Was nicht aufgebraucht ist, bleibt auf deinen Namen ausgeliehen.</Hinweis>}</>}
+      {weg && lage.plan && <Wegweiser plan={lage.plan} ziele={ziele} zu={() => setWeg(false)} />}
       {verwerfen && <Rueckfrage titel="Rückgabe verwerfen?" text="Es wurde noch nichts gespeichert. Alles bleibt ausgeliehen." ok="Verwerfen" nein="Weiter zurückgeben" gefahr zu={() => setVerwerfen(false)} ja={zurStartseite} />}
     </Seite>
   );

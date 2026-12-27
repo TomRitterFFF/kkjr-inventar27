@@ -6,19 +6,20 @@ import { useEffect, useState } from 'preact/hooks';
 import { platzAusCode, platzText, scanFormen, codeForm, type Lager } from '../kern/regeln.ts';
 import { oeffnen, type Schluessel } from '../kern/schluessel.ts';
 import { standLesen, standMerken, standVergessen } from './ablage.ts';
-import type { Anleitung, Ausleihe, Bestandsantwort, Box, Eintrag, Gegenstand, Klaerung, Packliste, Vormerkung } from './arten.ts';
+import type { Anleitung, Ausleihe, Bestandsantwort, Box, Eintrag, Gegenstand, Klaerung, Packliste, Plan, Vormerkung } from './arten.ts';
 import { BEREICH, lesen } from './server.ts';
 import { ueberlagern } from './ueberlagern.ts';
 import { beiAenderung, nachtragen, wartende, type Eingereiht } from './warteschlange.ts';
 
-export type { Anleitung, Ausleihe, Box, Gegenstand, Klaerung, Packliste, Position, Vormerkung } from './arten.ts';
+export type { Lager } from '../kern/regeln.ts';
+export type { Anleitung, Ausleihe, Box, Ding, Gegenstand, Klaerung, Packliste, Plan, Position, Raum, Stil, Verweis, Vormerkung } from './arten.ts';
 export interface Lage {
   gegenstaende: Gegenstand[]; boxen: Map<number, Box>; lager: Lager; ausleihen: Ausleihe[]; packlisten: Packliste[]; anleitungen: Anleitung[]; vormerkungen: Vormerkung[]; klaerungen: Klaerung[];
-  bilder: Record<string, string>; vertrag: string | null; verbindung: 'laedt' | 'da' | 'weg'; zuletzt: Date | null;
+  bilder: Record<string, string>; vertrag: string | null; plan: Plan | null; verbindung: 'laedt' | 'da' | 'weg'; zuletzt: Date | null;
   /** Buchungen dieses Geräts, die der Server noch nicht hat */
   wartend: Eingereiht[]; speicherVoll: boolean;
 }
-interface Roh { bereich: string; stand: string; gegenstaende: Map<number, Gegenstand>; boxen: Map<number, Box>; eintraege: Map<string, Eintrag>; bilder: Record<string, string>; vertrag: string | null; lager: Lager; ausleihen: Ausleihe[] | null; zuletzt: number }
+interface Roh { bereich: string; stand: string; gegenstaende: Map<number, Gegenstand>; boxen: Map<number, Box>; eintraege: Map<string, Eintrag>; bilder: Record<string, string>; vertrag: string | null; raumplan?: string | null; lager: Lager; ausleihen: Ausleihe[] | null; zuletzt: number }
 
 const ABSTAND = 4000;
 const leererStand = (): Roh => ({ bereich: BEREICH, stand: '', gegenstaende: new Map(), boxen: new Map(), eintraege: new Map(), bilder: {}, vertrag: null, lager: { regale: [], orte: [] }, ausleihen: null, zuletzt: 0 });
@@ -31,14 +32,18 @@ let uhr: ReturnType<typeof setTimeout> | undefined;
 let laeuft: Promise<void> | null = null;
 
 function rechnen(verbindung: Lage['verbindung']): Lage {
-  const eintraege = <T,>(art: Eintrag['art']): T[] => [...roh.eintraege.values()].filter((e) => e.art === art && !e.geloescht).map((e) => ({ ...JSON.parse(e.inhalt), id: e.id }));
+  const eintraege = <T,>(art: Eintrag['art']): T[] => [...roh.eintraege.values()].filter((e) => e.art === art && !e.geloescht).map((e) => ({ ...JSON.parse(e.inhalt), id: e.id, geheim: e.geheim, zu: e.art === 'anleitung' ? JSON.parse(e.inhalt).zu : e.zu ?? `${e.art}:${e.id}` }));
   const wartend = wartende();
   const x = ueberlagern([...roh.gegenstaende.values()], roh.ausleihen ?? [], wartend);
   return {
-    gegenstaende: x.gegenstaende.sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true })), ausleihen: x.ausleihen, boxen: roh.boxen, lager: roh.lager, bilder: roh.bilder, vertrag: roh.vertrag,
+    gegenstaende: x.gegenstaende.sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true })), ausleihen: x.ausleihen, boxen: roh.boxen, lager: roh.lager, bilder: roh.bilder, vertrag: roh.vertrag, plan: planLesen(roh.raumplan, roh.lager),
     packlisten: eintraege<Packliste>('packliste'), anleitungen: eintraege<Anleitung>('anleitung'), vormerkungen: eintraege<Vormerkung>('vormerkung').filter((v) => v.status === 'aktiv'), klaerungen: eintraege<Klaerung>('klaerung').filter((k) => !k.erledigt_am),
     verbindung, zuletzt: roh.zuletzt ? new Date(roh.zuletzt) : null, wartend, speicherVoll,
   };
+}
+/** null, wenn noch nichts gezeichnet ist */
+export function planLesen(t: string | null | undefined, lager: Lager): Plan | null {
+  try { let p = JSON.parse(t ?? 'null') as Partial<Plan> | string | null; if (typeof p === 'string') p = JSON.parse(p) as Partial<Plan>; const x = { raeume: p?.raeume ?? [], dinge: (p?.dinge ?? []).map((d) => ({ ...d, name: d.name || (d.art === 'regal' ? lager.regale : d.art === 'ort' ? lager.orte : []).find((x) => x.id === d.bezug)?.name || '' })) }; return x.raeume.length || x.dinge.length ? x : null; } catch { return null; }
 }
 const melden = () => { for (const h of hoerer) h(lage); };
 beiAenderung(() => { lage = rechnen(lage.verbindung); melden(); });
@@ -58,7 +63,7 @@ async function holen(): Promise<void> {
     const ausleihen = alsTablet && (neu || !roh.ausleihen) ? (await lesen<{ ausleihen: Ausleihe[] }>('ausleihen')).ausleihen : roh.ausleihen; // erst wenn beides da ist, gilt der neue Stand
     if (neu) roh = {
       ...roh, stand: a.stand, gegenstaende: einordnen(roh.gegenstaende, a.gegenstaende, a.alles, (x) => x.id), boxen: einordnen(roh.boxen, a.boxen, a.alles, (x) => x.id), eintraege: einordnen(roh.eintraege, a.eintraege, a.alles, (x) => `${x.art}:${x.id}`),
-      bilder: a.alles ? a.bilder : { ...roh.bilder, ...a.bilder }, vertrag: a.vertrag === undefined ? roh.vertrag : a.vertrag, ...(a.lager ? { lager: a.lager } : {}),
+      bilder: a.alles ? a.bilder : { ...roh.bilder, ...a.bilder }, vertrag: a.vertrag === undefined ? roh.vertrag : a.vertrag, ...(a.lager ? { lager: a.lager } : {}), ...(a.raumplan !== undefined ? { raumplan: a.raumplan } : {}),
     };
     roh = { ...roh, ausleihen, zuletzt: Date.now() };
     if (neu || Date.now() - gemerkt > 60000) { gemerkt = Date.now(); merken(); }
@@ -72,6 +77,8 @@ export function auffrischen(): Promise<void> {
   laeuft ??= holen().finally(() => { laeuft = null; clearTimeout(uhr); if (hoerer.size) uhr = setTimeout(() => { if (document.hidden && !wartende().length) uhr = setTimeout(auffrischen, ABSTAND); else void auffrischen(); }, ABSTAND); });
   return laeuft;
 }
+/** Nach einer eigenen Änderung: Eine Abfrage, die schon unterwegs war, kennt sie noch nicht */
+export const nachladen = async (): Promise<void> => { if (laeuft) await laeuft; await auffrischen(); };
 /** Vor dem ersten Bild am Tablet: mit dem letzten Stand anfangen, falls gerade kein Internet da ist */
 export async function standLaden(tablet: boolean): Promise<void> {
   alsTablet = tablet;

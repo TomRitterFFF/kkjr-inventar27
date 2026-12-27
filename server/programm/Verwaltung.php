@@ -17,8 +17,8 @@ final class Verwaltung {
       if ($seit === $stand) return $immer + ['unveraendert' => true];
       $alle = fn (string $sql): array => $this->db->query($sql)->fetchAll();
       return $immer + [
-        'gegenstaende' => $alle("SELECT id, mehr, geheim, COALESCE(zu, 'gegenstand:' || id) AS zu FROM gegenstaende WHERE geloescht = 0"),
-        'boxen' => $alle("SELECT id, mehr, geheim, COALESCE(zu, 'box:' || id) AS zu FROM boxen WHERE geloescht = 0"),
+        'gegenstaende' => $alle("SELECT id, mehr, geheim, COALESCE(zu, 'gegenstand:' || id) AS zu, fassung FROM gegenstaende WHERE geloescht = 0"),
+        'boxen' => $alle("SELECT id, mehr, geheim, COALESCE(zu, 'box:' || id) AS zu, fassung FROM boxen WHERE geloescht = 0"),
         'eintraege' => $alle("SELECT art, id, inhalt, geheim, zu, fassung FROM eintraege WHERE geloescht = 0 AND art NOT IN ('klaerung', 'rest', 'vormerkung') ORDER BY art, id"),
         'einstellungen' => $alle("SELECT name, inhalt, geheim, fassung FROM einstellungen WHERE name IN ('lager', 'raumplan', 'etiketten', 'vertrag')"),
         'meldungen' => $this->vorgaenge("v.status = 'meldung_offen'", [], 500),
@@ -37,7 +37,17 @@ final class Verwaltung {
     $vor = ctype_digit((string) ($_GET['vor'] ?? '')) ? (int) $_GET['vor'] : PHP_INT_MAX;
     $g = ctype_digit((string) ($_GET['gegenstand'] ?? '')) ? (int) $_GET['gegenstand'] : 0;
     $v = $this->vorgaenge('v.id < ?' . ($g ? " AND v.id IN (SELECT vorgang FROM positionen WHERE gegenstand = $g)" : ''), [$vor], 101);
+    // Eine Rückgabe ohne Meldung trägt keinen Namen. Wer es war, steht bei der Ausleihe, auf die sie sich bezieht
+    $von = [];
+    $ids = implode(',', array_column(array_filter($v, fn ($x) => $x['art'] === 'rueckgabe'), 'id'));
+    if ($ids) foreach ($this->db->query("SELECT DISTINCT r.vorgang, a.auftrag, a.geheim FROM positionen r JOIN positionen p ON p.id = r.bezug JOIN vorgaenge a ON a.id = p.vorgang WHERE r.vorgang IN ($ids) ORDER BY a.id") as $z) $von[$z['vorgang']][] = ['auftrag' => $z['auftrag'], 'geheim' => $z['geheim']];
+    $v = array_map(fn ($x) => $x + ['von' => $von[$x['id']] ?? []], $v);
     return ['vorgaenge' => array_slice($v, 0, 100), 'weitere' => count($v) > 100];
+  }
+  /** Verschlüsselt. Das Gerät öffnet sie nur, um den Leihvertrag zu drucken */
+  public function unterschrift(): array {
+    $z = frage($this->db, "SELECT b.name, b.geheim FROM vorgaenge v JOIN bilder b ON b.name IN ('unterschrift:' || v.auftrag, 'unterschrift:' || v.id) WHERE v.id = ? AND b.geheim IS NOT NULL LIMIT 1", [(int) ($_GET['vorgang'] ?? 0)])->fetch();
+    return ['unterschrift' => $z ?: null];
   }
   /** Was wurde hier geändert? Ohne Namen von Menschen */
   public function historie(): array {

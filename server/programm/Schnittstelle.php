@@ -86,6 +86,7 @@ final class Schnittstelle {
       case 'PUT v1/gegenstaende/*': $ich = $z->ich('team'); json(200, $v()->gegenstandSpeichern((int) $ziel, angaben($gegenstand), $ich));
       case 'GET v1/verwaltung': $z->ich('team'); json(200, $v()->lesen($seit, ['tagesstand' => $b()->sicherungZuletzt(), 'kopie' => $z->kopieZuletzt(), 'pin' => $z->pinGesetzt()]));
       case 'GET v1/verlauf': $z->ich('team'); json(200, $v()->verlauf());
+      case 'GET v1/unterschrift': $z->ich('team'); json(200, $v()->unterschrift());
       case 'GET v1/historie': $z->ich('team'); json(200, $v()->historie());
       case 'GET v1/statistik': $z->ich('team'); json(200, $v()->statistik());
       case 'POST v1/boxen': $ich = $z->ich('team'); json(201, $v()->boxSpeichern(null, angaben($box), $ich));

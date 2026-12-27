@@ -107,9 +107,11 @@ final class Bestand {
         'boxen' => array_map(fn ($b) => ['geloescht' => (bool) $b['geloescht']] + $b, frage($this->db, 'SELECT id, code, name, platz, foto, fassung, geloescht FROM boxen WHERE stand > ?' . ($ab ? '' : ' AND geloescht = 0') . ' ORDER BY id', [$ab])->fetchAll()),
         'eintraege' => array_map(fn ($e) => ['geloescht' => (bool) $e['geloescht']] + $e, frage($this->db, "SELECT art, id, inhalt, CASE art WHEN 'vormerkung' THEN geheim END AS geheim, zu, fassung, geloescht FROM eintraege WHERE art IN ('packliste', 'anleitung', 'vormerkung', 'klaerung') AND stand > ?"
           . ($ab ? '' : " AND geloescht = 0 AND (art != 'vormerkung' OR json_extract(inhalt, '$.status') = 'aktiv') AND (art != 'klaerung' OR json_extract(inhalt, '$.erledigt_am') IS NULL)") . ' ORDER BY art, id', [$ab])->fetchAll()),
-        'bilder' => frage($this->db, "SELECT name, foto FROM bilder WHERE foto IS NOT NULL AND name LIKE 'anleitung:%' AND stand > ? ORDER BY name", [$ab])->fetchAll(PDO::FETCH_KEY_PAIR) ?: new stdClass]
+        'bilder' => frage($this->db, "SELECT name, foto FROM bilder WHERE foto IS NOT NULL AND (name LIKE 'anleitung:%' OR name LIKE 'anbild:%') AND stand > ? ORDER BY name", [$ab])->fetchAll(PDO::FETCH_KEY_PAIR) ?: new stdClass]
         + ($ab ? [] : ['vertrag' => frage($this->db, "SELECT geheim FROM einstellungen WHERE name = 'vertrag'")->fetchColumn() ?: null])
-        + (!$ab || frage($this->db, "SELECT 1 FROM einstellungen WHERE name = 'lager' AND stand > ?", [$ab])->fetchColumn() ? ['lager' => $this->lager()] : []);
+        + (!$ab || frage($this->db, "SELECT 1 FROM einstellungen WHERE name = 'lager' AND stand > ?", [$ab])->fetchColumn() ? ['lager' => $this->lager()] : [])
+        + (!$ab || frage($this->db, "SELECT 1 FROM einstellungen WHERE name = 'raumplan' AND stand > ?", [$ab])->fetchColumn() ? ['raumplan' => frage($this->db, "SELECT inhalt FROM einstellungen WHERE name = 'raumplan'")->fetchColumn() ?: null] : [])
+        + ($ab && ($v = frage($this->db, "SELECT geheim FROM einstellungen WHERE name = 'vertrag' AND stand > ?", [$ab])->fetchColumn()) ? ['vertrag' => $v] : []);
     });
   }
   /** Für alle mit dem Link: ohne Plätze, Codes, Preise, Zustand und Namen */

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { beantworten, beginnen, schlag, tage, urteil, vonSelbst, wiederDa } from './dauerlauf.ts';
 import { entzerren, Sammler } from './scanner.ts';
-import { code128, laenge } from './strichcode.ts';
+import { auslesen, code128, laenge } from './strichcode.ts';
 
 const tippen = (s: Sammler, t: string, ab: number, takt = 5, ende = 'Enter') => { let z = ab; for (const k of t) { s.taste(k, z); z += takt; } return s.taste(ende, z); };
 describe('Scanner', () => {
@@ -22,7 +22,10 @@ describe('Strichcode', () => {
   test('Aufbau: Start, Zeichen, Prüfzeichen, Ende', () => {
     // „A“: Start B (104), A (33), Prüfzeichen (104 + 33) mod 103 = 34, Ende
     expect(code128('A').join('')).toBe('211214' + '111323' + '131123' + '2331112');
-    expect(laenge(code128('BOX-0001'))).toBe(11 * 10 + 13);
+    expect(laenge(code128('BOX-0001'))).toBe(11 * 9 + 13); // Start, B, O, X, -, Wechsel, 00, 01, Prüfzeichen
+  });
+  test('Jeder Code lässt sich wieder auslesen', () => {
+    for (const t of ['A', '1', '12', '123', '1234', '12345', '9783161484100', '4006381333931', 'BOX-0001', 'ART-12345', 'PLATZ-A12', 'PLATZ-O-o1', '0012ab3456', 'x123456y', 'PAKET-0001 z']) expect(auslesen(code128(t)), t).toBe(t);
   });
   test('Umlaute gehen nicht', () => expect(() => code128('Kübel')).toThrow());
 });

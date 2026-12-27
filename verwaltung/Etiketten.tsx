@@ -1,0 +1,70 @@
+/* Etiketten für Boxen, Gegenstände, Packlisten und Plätze. Alte Etiketten gelten weiter, gedruckt wird immer der Code, der schon vergeben ist */
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { drucken as papier } from '../bausteine/drucken.ts';
+import { Auswahl, Chip, Feld, Fenster, FensterFertig, Hinweis, Karte, Kennzeichen, Knopf, Rueckfrage, Zeile, type SymbolName } from '../bausteine/index.tsx';
+import { THEMA } from '../bausteine/themen.ts';
+import { drucken, kannBluetooth, laden, stand, verbinden } from '../geraet/etikettendrucker.ts';
+import { bogen, FORMATE, zeichnen, type Etikett, type Gestaltung } from '../geraet/etiketten.ts';
+import { plaetze, platzText } from '../kern/regeln.ts';
+import { symbolVon, useScan } from '../kiosk/gemeinsam.tsx';
+import { mehrzahl, passt, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
+
+type Art = 'boxen' | 'gegenstaende' | 'packlisten' | 'plaetze';
+interface Stueck { key: string; art: Art; id: number; symbol: SymbolName; name: string; code: string | null; am?: string; druck: Etikett }
+const ARTEN: [Art, string][] = [['boxen', 'Boxen'], ['gegenstaende', 'Gegenstände'], ['packlisten', 'Packlisten'], ['plaetze', 'Plätze']];
+const STANDARD = { format: 'niimbot-50x30', kopfzeile: THEMA.eigentum, praefix: 'Gefördert durch:', name: true };
+
+export function Etiketten({ r }: { r: Rahmen }) {
+  const { v } = r; const tun = useTun(r.sitzung);
+  const alle = useMemo((): Stueck[] => {
+    const mg = (id?: number) => { const m = v.mittelgeber.find((x) => x.id === id); return m && [m.name, m.jahr].filter(Boolean).join(' '); };
+    return [
+      ...v.boxen.map((b): Stueck => ({ key: `b${b.id}`, art: 'boxen', id: b.id, symbol: 'box', name: b.name, code: b.code, am: b.mehr.etikett_am, druck: { titel: b.name, code: b.code, foerderung: mg(b.mehr.foerderer_id), inhalt: v.gegenstaende.filter((g) => g.box === b.id && g.status !== 'ausgemustert').map((g) => `${g.gesamtzahl} × ${g.name}`) } })),
+      ...v.gegenstaende.filter((g) => g.status !== 'ausgemustert').map((g): Stueck => ({ key: `g${g.id}`, art: 'gegenstaende', id: g.id, symbol: symbolVon(g), name: g.name, code: g.code, am: g.mehr.etikett_am, druck: { titel: g.name, code: g.code ?? '', foerderung: mg(g.mehr.foerderer_id) } })),
+      ...v.packlisten.map((p): Stueck => ({ key: `p${p.id}`, art: 'packlisten', id: p.id, symbol: 'liste', name: p.name, code: p.barcode ?? null, am: p.etikett_am, druck: { titel: `Packliste ${p.name}`, code: p.barcode ?? '' } })),
+      ...plaetze(v.lage.lager).map((p): Stueck => ({ key: p.platz, art: 'plaetze', id: 0, symbol: 'plan', name: platzText(p.platz, v.lage.lager)!, code: p.code, druck: { titel: platzText(p.platz, v.lage.lager)!, code: p.code } })),
+    ];
+  }, [v]);
+  const ziel = r.ziel?.art === 'etikett' ? String(r.ziel.id) : ''; const vorher = ziel ? alle.filter((x) => x.key === ziel || x.key.startsWith(`${ziel}:`)) : [];
+  const [wahl, setWahl] = useState(() => new Set(vorher.map((x) => x.key))); const [art, setArt] = useState<Art>(vorher[0]?.art ?? 'boxen'); const [nurOhne, setNurOhne] = useState(false); const [suche, setSuche] = useState(''); const [jeStueck, setJeStueck] = useState('1'); const [ab, setAb] = useState('1');
+  const gespeichert = v.einstellungen.etiketten?.inhalt as Partial<typeof STANDARD> | undefined; const [eigen, setEigen] = useState<Partial<typeof STANDARD>>({});
+  const e = { ...STANDARD, ...gespeichert, ...eigen }; const kopfzeile = typeof e.kopfzeile === 'string' ? e.kopfzeile : STANDARD.kopfzeile; const format = FORMATE[e.format] ?? FORMATE[STANDARD.format]!; const formatName = FORMATE[e.format] ? e.format : STANDARD.format; const gestaltung: Gestaltung = { kopfzeile, praefix: e.praefix, name: e.name !== false };
+  const [aussehen, setAussehen] = useState(false); const [druckt, setDruckt] = useState(''); const [gut, setGut] = useState<Stueck[] | null>(null); const [fertig, setFertig] = useState(0); const halt = useRef(false); const bild = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (kannBluetooth()) void laden().catch(() => undefined); }, []); // Chrome zeigt die Auswahl des Druckers nur direkt nach dem Antippen
+  const um = (k: string) => setWahl((x) => { const y = new Set(x); if (!y.delete(k)) y.add(k); return y; });
+  useScan((f) => { const k = f?.art === 'box' ? `b${f.box.id}` : f?.art === 'gegenstand' ? `g${f.gegenstand.id}` : f?.art === 'packliste' ? `p${f.packliste.id}` : f?.art === 'platz' ? f.platz : ''; const x = alle.find((y) => y.key === k); if (x) { setArt(x.art); setWahl((w) => new Set([...w, k])); tun.setFehler(''); } else tun.setFehler('Diesen Barcode kennt die App nicht.'); });
+  const liste = alle.filter((x) => x.art === art && (!nurOhne || !x.am) && passt(suche, x.name, x.code)); const gewaehlt = alle.filter((x) => wahl.has(x.key) && x.code); const muster = gewaehlt[0] ?? liste.find((x) => x.code) ?? null;
+  const zahl = (t: string, max: number) => Math.min(max, Math.max(1, Number.parseInt(t, 10) || 1)); const je = zahl(jeStueck, 50); const n = gewaehlt.length * je;
+  const [passtNicht, setPasstNicht] = useState('');
+  useEffect(() => { const d = bild.current; if (!d) return; d.replaceChildren(); setPasstNicht(''); if (muster) try { d.append(zeichnen(muster.druck, format, gestaltung)); } catch (x) { setPasstNicht((x as Error).message); } }, [muster?.key, muster?.druck, format, kopfzeile, e.praefix, e.name]);
+  const merken = async (l: Stueck[]) => { const ids = (a: Art) => l.filter((x) => x.art === a).map((x) => x.id); const d = { boxen: ids('boxen'), gegenstaende: ids('gegenstaende'), packlisten: ids('packlisten') }; if (d.boxen.length + d.gegenstaende.length + d.packlisten.length) await tun.senden('POST etikettiert', d); };
+  const niimbot = () => tun.los(async () => {
+    const bilder = gewaehlt.map((x) => ({ x, b: zeichnen(x.druck, format, gestaltung) })); halt.current = false; const geschafft: Stueck[] = []; let fehler: Error | null = null;
+    try {
+      if (!stand().verbunden) { setDruckt('Der Drucker wird verbunden …'); await verbinden(); }
+      for (const { x, b } of bilder) { for (let i = 0; i < je && !halt.current; i++) { setDruckt(`Etikett ${geschafft.length * je + i + 1} von ${n} wird gedruckt …`); await drucken(b); } if (halt.current) break; geschafft.push(x); }
+    } catch (x) { fehler = x as Error; }
+    setDruckt(''); if (geschafft.length) { await merken(geschafft); setWahl((w) => new Set([...w].filter((k) => !geschafft.some((x) => x.key === k)))); }
+    if (fehler) throw new Error(`${geschafft.length ? `${mehrzahl(geschafft.length, 'Etikett ist', 'Etiketten sind')} fertig, der Rest ist noch ausgewählt. ` : ''}${fehler.message}`);
+    if (halt.current) return `Angehalten. ${mehrzahl(geschafft.length, 'Etikett ist', 'Etiketten sind')} fertig, der Rest ist noch ausgewählt.`; setFertig(n);
+  });
+  const boegen = () => tun.los(async () => {
+    const f = format.bogen!; const bilder = gewaehlt.flatMap((x) => { const b = zeichnen(x.druck, format, gestaltung).toDataURL('image/png'); return Array.from({ length: je }, () => b); }); const seiten = bogen(bilder, format, zahl(ab, f.spalten * f.zeilen));
+    await papier(<>{seiten.map((s, i) => <div key={i} class="bogen" style={{ width: '210mm', height: '296.5mm' }}>{s.map((x, j) => <img key={j} src={x.bild} alt="" style={{ left: `${x.x}mm`, top: `${x.y}mm`, width: `${format.b}mm`, height: `${format.h}mm` }} />)}</div>)}</>, 'A4 portrait; margin: 0'); setGut(gewaehlt);
+  });
+  const speichern = () => tun.los(async () => { await tun.senden('PUT einstellungen', { name: 'etiketten', fassung: v.einstellungen.etiketten?.fassung ?? 0, inhalt: { format: formatName, kopfzeile, praefix: e.praefix, name: e.name !== false } }); setEigen({}); setAussehen(false); return 'So sehen Etiketten jetzt immer aus.'; });
+  return <VSeite r={r} tun={tun} titel="Etiketten" text="Die alten Etiketten gelten weiter. Neue braucht ihr nur für Neues oder Unleserliches." fenster={<>
+    {druckt && <Fenster titel="Etiketten drucken" fuss={<Knopf onClick={() => { halt.current = true; }}>Anhalten</Knopf>}><p class="gross">{druckt}</p></Fenster>}
+    {gut && <Rueckfrage titel="Hat das Drucken geklappt?" text="Dann merkt sich die App, dass es dafür Etiketten gibt. Prüft bitte eins mit dem Scanner." ok="Ja, alles gut" nein="Nein, noch einmal" zu={() => setGut(null)} ja={() => { const l = gut; setGut(null); void tun.los(async () => { await merken(l); setWahl(new Set()); setFertig(l.length * je); }); }} />}
+    {!!fertig && <FensterFertig titel="Etiketten sind fertig" text={`${mehrzahl(fertig, 'Etikett', 'Etiketten')}. Klebt sie glatt auf und scannt sie einmal zur Probe.`} zu={() => setFertig(0)} />}
+    {aussehen && <Fenster titel="Aussehen der Etiketten" fuss={<><Knopf aus={tun.laeuft} onClick={() => { setEigen({}); setAussehen(false); }}>Abbrechen</Knopf><Knopf art="tat" aus={tun.laeuft} onClick={speichern}>Speichern</Knopf></>}><div class="felder">{tun.anzeige}<Feld name="Zeile ganz oben" wert={kopfzeile} setzen={(t) => setEigen({ ...eigen, kopfzeile: t })} hilfe="Leer lassen, wenn dort nichts stehen soll." /><Feld name="Vor dem Mittelgeber" wert={e.praefix} setzen={(t) => setEigen({ ...eigen, praefix: t })} /><div class="reihe"><span class="dehnen">Name mit drucken?</span><Chip an={e.name !== false} onClick={() => setEigen({ ...eigen, name: true })}>Ja</Chip><Chip an={e.name === false} onClick={() => setEigen({ ...eigen, name: false })}>Nein</Chip></div></div></Fenster>}</>}>
+    <div class="spalten"><Karte><div class="umbruch">{ARTEN.map(([a, t]) => <Chip key={a} an={art === a} onClick={() => setArt(a)}>{t}</Chip>)}{art !== 'plaetze' && <Chip an={nurOhne} onClick={() => setNurOhne(!nurOhne)}>Noch ohne Etikett</Chip>}</div>
+      <div class="reihe"><Feld name="Suchen" ohneTitel art="search" platzhalter="Name oder Barcode, oder scannen" wert={suche} setzen={setSuche} />{(() => { const da = liste.filter((x) => x.code); const an = da.length > 0 && da.every((x) => wahl.has(x.key)); return <Knopf aus={!da.length} onClick={() => setWahl((w) => { const y = new Set(w); for (const x of da) if (an) y.delete(x.key); else y.add(x.key); return y; })}>{an ? 'Keine davon' : `Alle ${da.length}`}</Knopf>; })()}</div>
+      <div class="liste">{liste.slice(0, 200).map((x) => <Zeile key={x.key} symbol={x.symbol} titel={x.name} text={x.code ?? 'hat noch keinen Barcode, unter „Bearbeiten“ vergeben'} rechts={x.am ? <Kennzeichen art="gut">gedruckt</Kennzeichen> : undefined} haken={wahl.has(x.key)} onClick={() => x.code && um(x.key)} />)}{liste.length > 200 && <p class="leise">{liste.length - 200} weitere. Sucht nach dem Namen.</p>}{!liste.length && <p class="leise">{nurOhne ? 'Hier hat schon alles ein Etikett.' : 'Hier gibt es nichts.'}</p>}</div></Karte>
+      <Karte><div class="liste"><Auswahl name="Womit druckt ihr?" wert={formatName} setzen={(t) => setEigen({ ...eigen, format: t })} wahl={Object.entries(FORMATE).map(([wert, f]) => ({ wert, name: f.name, gruppe: f.bogen ? 'Normaler Drucker, Etikettenbogen' : 'Etikettendrucker über Bluetooth' }))} />
+        <div class="vorschau" ref={bild} role="img" aria-label="Vorschau des Etiketts" />{passtNicht ? <Hinweis art="achtung">{passtNicht}</Hinweis> : muster && <p class="leise">Vorschau: {muster.name}</p>}
+        <div class="reihe"><Feld name="Wie oft jedes?" art="number" wert={jeStueck} setzen={setJeStueck} />{format.bogen && <Feld name="Ab welchem Feld?" art="number" wert={ab} setzen={setAb} hilfe="Bei angefangenen Bögen" />}</div>
+        {format.bogen ? <p class="leise">Im Druckfenster „Tatsächliche Größe“ oder 100 % einstellen, ohne Ränder.</p> : !kannBluetooth() && <Hinweis art="achtung">Dieser Browser kann kein Bluetooth. Nehmt Chrome, zum Beispiel am Tablet, oder druckt auf einen Bogen.</Hinweis>}</div>
+        <div class="reihe unten"><Knopf onClick={() => setAussehen(true)}>Aussehen</Knopf><Knopf dehnen art="tat" symbol="druck" aus={!n || tun.laeuft || !!passtNicht || (!format.bogen && !kannBluetooth())} onClick={format.bogen ? boegen : niimbot}>{n ? `${mehrzahl(n, 'Etikett', 'Etiketten')} drucken` : 'Etiketten drucken'}</Knopf></div></Karte></div>
+  </VSeite>;
+}

@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Welche offenen Angaben es je Art gibt. Alles, was hier nicht steht, lehnt der Server ab: Ein Name oder eine Notiz kann so nie
  * versehentlich lesbar ankommen. Diese gehören verschlüsselt nach „geheim“.
- * Arten: t<n> Text, zahl, geld, maß (auch negativ), datum, ja, [a, b] eine davon, { … } Felder, ['*' => …] Liste davon
+ * Arten: t<n> Text, zahl, geld, mass (auch negativ), datum, ja, worte (kurze Wörter), [a, b] eine davon, { … } Felder, ['*' => …] Liste davon
  */
 final class Angaben {
   const PRUEFUNGEN = ['*' => ['id' => 't40', 'bezeichnung' => 't120', 'art' => 't40', 'faellig' => 'datum', 'intervall_monate' => 'zahl', 'sperren' => 'ja']];
@@ -16,7 +16,7 @@ final class Angaben {
       'buch' => ['isbn' => 't20', 'autoren' => 't300', 'verlag' => 't120', 'jahr' => 't4', 'seiten' => 'zahl', 'sprache' => 't40', 'beschreibung' => 't2000'],
       'film' => ['jahr' => 't4', 'fsk' => 'zahl', 'medium' => 't20', 'dauer' => 'zahl', 'regie' => 't200', 'genres' => 't200', 'beschreibung' => 't2000', 'serie' => 'ja', 'wikidata' => 't20']],
     'packliste' => ['name' => 't120', 'beschreibung' => 't2000', 'eintraege' => self::VERWEISE],
-    'anleitung' => ['titel' => 't120', 'text' => 't20000', 'zu' => self::VERWEISE, 'stil' => ['farbe' => 't20', 'gross' => 'ja', 'strichcode' => 'ja', 'foto' => 'ja', 'personen' => 't40', 'dauer' => 't40', 'alter' => 't40', 'zeichen' => 't20', 'layout' => 't20', 'thema' => 't20']],
+    'anleitung' => ['titel' => 't120', 'text' => 't20000', 'zu' => self::VERWEISE, 'stil' => ['farbe' => 't20', 'gross' => 'ja', 'strichcode' => 'ja', 'foto' => 'ja', 'personen' => 't40', 'dauer' => 't40', 'alter' => 't40', 'zeichen' => 'worte', 'layout' => 't20', 'thema' => 't20']],
     'mittelgeber' => ['name' => 't120', 'jahr' => 't20', 'zweckbindung_bis' => 'datum'],
     'inventur' => ['bereich' => 't80', 'status' => ['laeuft', 'abgeschlossen'], 'start' => 't20', 'ende' => 't20', 'gezaehlt' => ['*' => ['id' => 'zahl', 'menge' => 'zahl', 'platz' => 't80']],
       'ergebnis' => ['gezaehlt' => 'zahl', 'richtig' => 'zahl', 'woanders' => 'zahl', 'verliehen' => 'zahl', 'fehlt' => 'zahl']],
@@ -61,6 +61,7 @@ final class Angaben {
       'geld' => (is_int($v) || is_float($v)) && $v >= 0 && $v <= 1000000 ? round((float) $v, 2) : $falsch(),
       'mass' => is_int($v) && abs($v) <= 100000 ? $v : $falsch(),
       'datum' => datum($v),
+      'worte' => is_array($v) && array_is_list($v) && count($v) <= 20 && !array_filter($v, fn ($x) => !is_string($x) || mb_strlen($x) > 20) ? $v : $falsch(),
       'ja' => is_bool($v) ? $v : $falsch(),
       'farbe' => $v === '' ? null : (is_string($v) && preg_match('/^#[0-9a-f]{6}$/D', $v) ? $v : $falsch()),
     };

@@ -156,7 +156,7 @@ describe('Sicherung', () => {
     const r = await leitung.ruf('POST v1/zurueckholen', { auftrag: nr, stand: s[0].zeit }); expect(r.s, JSON.stringify(r.o)).toBe(200);
     expect((await leitung.ruf('POST v1/zurueckholen', { auftrag: nr, stand: s[0].zeit })).o.wiederholt).toBe(true);
     const b = (await team.ruf(`GET v1/bestand?seit=${stand}`)).o; expect(b).toMatchObject({ alles: true, gegenstaende: [] }); // vor der ersten Änderung war noch nichts da
-    expect(readdirSync(path.join(php.daten, 'staende')).filter((f) => f.includes('vor-zurueckholen')).length).toBeGreaterThan(0);
+    expect(readdirSync(path.join(php.daten, 'staende')).filter((f) => f.includes('vor-zurueckholen'))).toHaveLength(1); // die Wiederholung legt keine zweite an
     const kopie = path.join(ordner, 'x.sqlite'); writeFileSync(kopie, readFileSync(path.join(php.daten, 'staende', readdirSync(path.join(php.daten, 'staende')).find((f) => f.includes('vor-zurueckholen'))!)));
     expect((new DatabaseSync(kopie).prepare('SELECT COUNT(*) AS n FROM gegenstaende').get() as { n: number }).n).toBeGreaterThan(3); // der Stand davor ist gesichert
   });

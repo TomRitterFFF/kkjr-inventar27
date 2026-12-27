@@ -36,7 +36,8 @@ final class Sicherung {
   /** Einen Tagesstand zurückholen. Vorher entsteht eine Kopie vom jetzigen Stand, ersetzt wird alles oder nichts */
   public function zurueckholen(array $d, array $ich): array {
     $datei = $this->staende()[text($d, 'stand')] ?? nein(404, 'gibt_es_nicht', 'Diesen Tagesstand gibt es nicht mehr.');
-    Datenbank::kopie($this->db, $this->b->ordner, "bestand-{$this->b->bereich}-vor-zurueckholen", Datenbank::VOR_UMBAU);
+    // Kommt derselbe Auftrag noch einmal, ist schon ersetzt: Eine weitere Kopie würde nur die wichtige verdrängen
+    if (!frage($this->db, 'SELECT 1 FROM auftraege WHERE nummer = ?', [text($d, 'auftrag', 40)])->fetchColumn()) Datenbank::kopie($this->db, $this->b->ordner, "bestand-{$this->b->bereich}-vor-zurueckholen", Datenbank::VOR_UMBAU);
     $this->db->exec('ATTACH ' . $this->db->quote($datei) . ' AS alt');
     try {
       return $this->b->auftrag($d, $ich, function (string $nr, int $stand) {

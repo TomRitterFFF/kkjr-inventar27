@@ -53,6 +53,9 @@ test('Server einrichten und Zugang für Tablets anlegen', async () => {
   await seite(laptop, 'verwaltung-leer');
   await knopf(laptop, 'Übungsdaten neu anlegen').click();
   await knopf(laptop, 'Übungsdaten ersetzen').click();
+  await laptop.getByText('Knete geht zur Neige').waitFor();
+  await seite(laptop, 'verwaltung-uebersicht');
+  await knopf(laptop, 'Gegenstände').click();
   await laptop.getByText('Beamer').waitFor();
   await seite(laptop, 'verwaltung-gegenstaende');
   await knopf(laptop, 'Zugänge').click();
@@ -139,6 +142,7 @@ test('Zwei Laptops ändern dasselbe: der zweite sieht den neuen Stand, nichts wi
   const zwei = await u.geraet(390, 844); // Smartphone
   await zwei.goto(u.adresse);
   await anmelden(zwei, 'leitung', LEITUNG, 'Handy');
+  await knopf(zwei, 'Gegenstände').click();
   for (const p of [laptop, zwei]) { await p.getByRole('button', { name: /^Frisbee/ }).click(); await knopf(p, 'Bearbeiten').click(); }
   await seite(zwei, 'handy-bearbeiten');
   await laptop.getByLabel('Name').fill('Frisbee rot');
