@@ -57,7 +57,7 @@ final class Schnittstelle {
     $b = fn (): Bestand => new Bestand($ordner, $bereich, $z->schlossKennung());
     $seit = is_string($_GET['seit'] ?? null) ? $_GET['seit'] : '';
     $gegenstand = ['auftrag', 'fassung', 'name', 'code', 'gesamtzahl', 'box', 'platz', 'status', 'beschreibung', 'foto', 'unterwegs'];
-    $buchung = ['auftrag', 'positionen', 'rueckgabeGeplant', 'geheim'];
+    $buchung = ['auftrag', 'zeit', 'positionen', 'rueckgabeGeplant', 'geheim', 'unterschrift', 'boxen', 'packlisten', 'vormerkung', 'fsk'];
 
     switch ($weg) {
       // Für alle mit dem Link
@@ -65,15 +65,19 @@ final class Schnittstelle {
       case 'GET v1/fotos/*': $b()->fotoZeigen($ziel);
       // Angemeldete Geräte
       case 'GET v1/bestand': $z->ich('tablet'); json(200, $b()->lesen($seit));
-      case 'GET v1/ausleihen': $z->ich('tablet'); json(200, $b()->offeneAusleihen());
+      case 'GET v1/ausleihen': $z->ich('tablet'); json(200, $b()->offeneAusleihen($seit));
+      case 'GET v1/namen': $z->ich('tablet'); json(200, $b()->namen());
       case 'POST v1/ausleihen': $ich = $z->ich('tablet'); json(201, $b()->ausleihen(angaben($buchung), $ich));
-      case 'POST v1/rueckgaben': $ich = $z->ich('tablet'); json(201, $b()->zurueckgeben(angaben(['auftrag', 'positionen']), $ich));
+      case 'POST v1/rueckgaben': $ich = $z->ich('tablet'); json(201, $b()->zurueckgeben(angaben(['auftrag', 'zeit', 'positionen', 'geheim', 'kaputt']), $ich));
+      case 'POST v1/vormerkungen': $ich = $z->ich('tablet'); json(201, $b()->vormerken(angaben(['auftrag', 'von', 'bis', 'box', 'positionen', 'geheim']), $ich));
+      case 'POST v1/wuensche': $ich = $z->ich('tablet'); json(201, $b()->wuenschen(angaben(['auftrag', 'geheim']), $ich));
       case 'POST v1/nachschlagen': $z->ich('tablet'); json(200, ['treffer' => $b()->nachschlagen(angaben(['codes'])['codes'] ?? null)]);
       case 'POST v1/melden': $z->melden($z->ich('tablet'), angaben(['version', 'speicherFrei', 'wartend', 'probe'])); json(200, ['ok' => true]);
       case 'POST v1/abmelden': $z->abmelden($z->ich('tablet')); json(200, ['ok' => true]);
       // Team
       case 'POST v1/gegenstaende': $ich = $z->ich('team'); json(201, $b()->gegenstandSpeichern(null, angaben($gegenstand), $ich));
       case 'PUT v1/gegenstaende/*': $ich = $z->ich('team'); json(200, $b()->gegenstandSpeichern((int) $ziel, angaben($gegenstand), $ich));
+      case 'POST v1/geklaert/*': $ich = $z->ich('team'); json(200, $b()->geklaert((int) $ziel, angaben(['auftrag']), $ich));
       case 'POST v1/fotos': $z->ich('team'); json(201, $b()->fotoAblegen());
       case 'POST v1/probe':
         $z->ich('team');

@@ -41,7 +41,7 @@ export async function auftragBauen(weg: string, bauen: (nummer: string) => Promi
   const nummer = crypto.randomUUID();
   return { weg: `${m} ${bereich(p)}`, nummer, inhalt: JSON.stringify({ auftrag: nummer, ...(await bauen(nummer)) }) };
 }
-export const auftragSenden = <T>(a: Auftrag, warten = WARTEN): Promise<T> => mehrmals(() => rufen<T>(a.weg, a.inhalt, warten));
+export const auftragSenden = <T>(a: Auftrag, warten = WARTEN, pausen?: number[]): Promise<T> => mehrmals(() => rufen<T>(a.weg, a.inhalt, warten), pausen);
 /** Für Fotos und Teile einer Übernahme. Darf ankommen, so oft es will: Die Nummer ist der Prüfwert des Inhalts */
 export const hochladen = <T>(pfad: string, inhalt: Uint8Array): Promise<T> => mehrmals(() => rufen<T>(`POST ${bereich(pfad)}`, inhalt as Uint8Array<ArrayBuffer>, 60000));
 async function mehrmals<T>(tun: () => Promise<T>, pausen = [500, 1500, 3000]): Promise<T> {
@@ -85,10 +85,10 @@ export async function zugangSpeichern(eigen: { name: string; passwort: string },
   }
   await rufen(neu.rolle ? 'POST konten' : 'POST passwort', JSON.stringify({ name: neu.name, ...(neu.rolle ? { rolle: neu.rolle } : {}), beweis: er.beweis, tresor, eigenerBeweis: ich.beweis }));
 }
-export async function geraetMelden(probe?: object): Promise<void> {
+export async function geraetMelden(wartend: number, probe?: object): Promise<void> {
   const e = await navigator.storage?.estimate?.().catch(() => undefined);
   const frei = e?.quota ? Math.min(1000000, Math.floor((e.quota - (e.usage ?? 0)) / 1048576)) : null;
-  await rufen('POST melden', JSON.stringify({ version: __VERSION__, speicherFrei: frei, wartend: 0, ...(probe ? { probe } : {}) }));
+  await rufen('POST melden', JSON.stringify({ version: __VERSION__, speicherFrei: frei, wartend, ...(probe ? { probe } : {}) }));
 }
 export async function abmelden(): Promise<void> {
   await rufen('POST abmelden', '{}').catch(() => undefined);

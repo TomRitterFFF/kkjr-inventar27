@@ -77,7 +77,16 @@ const bisPruefen = async (p: Page, ding: string, name: string) => {
   await p.getByLabel(/Dein Name/).fill(name);
   await knopf(p, 'In einer Woche').click();
   await knopf(p, 'Weiter').click();
+  await knopf(p, 'Ausleihe abschließen').click();
+  await p.getByText('Unterschreibe bitte noch').waitFor();
+  await unterschreiben(p);
   await seite(p, 'ausleihen-3', true);
+};
+const unterschreiben = async (p: Page) => {
+  const b = (await p.locator('.unterschrift').boundingBox())!;
+  await p.mouse.move(b.x + 60, b.y + b.height / 2); await p.mouse.down();
+  for (let i = 1; i < 12; i++) await p.mouse.move(b.x + 60 + i * 20, b.y + b.height / 2 + (i % 2 ? -25 : 25));
+  await p.mouse.up();
 };
 
 test('Zwei Tablets wollen gleichzeitig den einzigen Beamer: genau eines bekommt ihn', async () => {
@@ -104,7 +113,7 @@ test('Zwei Tablets wollen gleichzeitig den einzigen Beamer: genau eines bekommt 
   await laptop.getByText('1 ausgeliehen', { exact: true }).waitFor(); // erscheint am Laptop von selbst
 });
 
-test('Internet weg mitten in der Buchung: noch einmal versuchen zählt nur einmal', async () => {
+test('Internet weg mitten in der Buchung: sie wird nachgetragen und zählt nur einmal', async () => {
   const p = await u.geraet();
   await p.goto(u.adresse);
   await anmelden(p, 'tablet', TABLET, 'Tablet 3');
@@ -113,12 +122,14 @@ test('Internet weg mitten in der Buchung: noch einmal versuchen zählt nur einma
   let gesendet = 0;
   await p.route('**/v1/ausleihen?*', async (r) => { if (r.request().method() === 'POST') { gesendet++; await r.fetch().catch(() => undefined); await r.abort(); } else await r.continue(); });
   await knopf(p, 'Ausleihe abschließen').click();
-  await p.getByText('noch nicht bestätigt').waitFor();
-  expect(gesendet).toBe(4);
-  await seite(p, 'ohne-antwort', true);
-  await p.unroute('**/v1/ausleihen?*');
-  await knopf(p, 'Noch einmal versuchen').click();
   await p.getByText('Viel Spaß damit!').waitFor();
+  await p.getByText('wird von selbst nachgetragen').waitFor(); // nicht so tun, als wäre es schon beim Server
+  expect(gesendet).toBeGreaterThanOrEqual(2);
+  await seite(p, 'ohne-antwort', true);
+  await knopf(p, /Fertig/).click();
+  await p.getByText('1 Buchung ist noch nicht übertragen').waitFor();
+  await p.unroute('**/v1/ausleihen?*');
+  await p.getByText('1 Buchung ist noch nicht übertragen').waitFor({ state: 'detached' });
   await laptop.getByRole('button', { name: /^Slackline/ }).click();
   await laptop.locator('.steckbrief').getByText('0', { exact: true }).waitFor();
   expect(await laptop.locator('.steckbrief').textContent()).toContain('Gesamt1Ausgeliehen1Frei0');

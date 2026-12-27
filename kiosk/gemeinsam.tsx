@@ -1,0 +1,57 @@
+/* Was alle Kiosk-Seiten brauchen */
+import type { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { Sitzung } from '../abgleich/ablage.ts';
+import { finden, type Ausleihe, type Fund, type Gegenstand, type Lage } from '../abgleich/bestand.ts';
+import { BEREICH } from '../abgleich/server.ts';
+import { Hinweis, Knopf, type SymbolName } from '../bausteine/index.tsx';
+import { oeffnen } from '../kern/schluessel.ts';
+
+export const ZEITEN = { fertig: 10, fertigMitCode: 30, nochDa: 5 * 60, nochDaFrage: 25 };
+const z2 = (n: number) => String(n).padStart(2, '0');
+export const alsTag = (d: Date) => `${d.getFullYear()}-${z2(d.getMonth() + 1)}-${z2(d.getDate())}`;
+export const tag = (n: number, ab = new Date()) => { const d = new Date(ab); d.setDate(d.getDate() + n); return alsTag(d); };
+export const schoen = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+export const kurz = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
+export const uhr = (d: Date) => `${alsTag(d) === tag(0) ? '' : `${kurz(alsTag(d))}, `}${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr`;
+export const stueck = (n: number) => `${n} Stück`;
+export const foto = (id: string | null | undefined) => (id ? `${__SERVER__}/v1/fotos/${id}?bereich=${BEREICH}` : null);
+export const symbolVon = (g: Pick<Gegenstand, 'art'>): SymbolName => (g.art === 'buch' ? 'buch' : g.art === 'film' ? 'film' : 'teil');
+export const kaputt = (g: Gegenstand) => (g.gesperrt ? 'muss erst geprüft werden' : g.status !== 'verfuegbar' ? 'gerade kaputt' : null);
+
+export interface KioskAngaben { sitzung: Sitzung; lage: Lage; zurStartseite: () => void }
+
+// ---------- Scannen: Es gilt immer die Seite, die gerade zu sehen ist ----------
+const hoerer: { tun: (f: Fund, code: string) => void }[] = [];
+export const gescannt = (code: string, lage: Lage) => hoerer.at(-1)?.tun(finden(code, lage), code);
+export function useScan(tun: (f: Fund, code: string) => void): void {
+  const r = useRef({ tun }); r.current.tun = tun;
+  useEffect(() => { const h = r.current; hoerer.push(h); return () => { hoerer.splice(hoerer.indexOf(h), 1); }; }, []);
+}
+export const unbekannt = (code: string) => `Den Code „${code.slice(0, 30)}“ kenne ich nicht. Such den Gegenstand bitte über seinen Namen.`;
+
+/** Zu welcher Ausleihe gehört welcher Name? Nur auf diesem Gerät geöffnet */
+export function useNamen(ausleihen: Ausleihe[], sitzung: Sitzung): Map<string, string> {
+  const [namen, setNamen] = useState(new Map<string, string>());
+  useEffect(() => {
+    const neu = ausleihen.filter((a) => a.geheim && !namen.has(a.auftrag));
+    if (!neu.length || !sitzung.schluessel) return;
+    let da = true;
+    void Promise.all(neu.map(async (a) => [a.auftrag, (await oeffnen<{ name?: string }>(a.geheim!, sitzung.schluessel!, a.auftrag).catch(() => null))?.name ?? ''] as const)).then((x) => { if (da) setNamen((n) => new Map([...n, ...x])); });
+    return () => { da = false; };
+  }, [ausleihen]);
+  return namen;
+}
+export const Notbetrieb = ({ lage }: { lage: Lage }) => {
+  const n = lage.wartend.length; const warten = n ? `${n === 1 ? '1 Buchung ist' : `${n} Buchungen sind`} noch nicht übertragen` : '';
+  if (lage.speicherVoll) return <Hinweis art="gefahr">Der Speicher dieses Tablets ist voll. Sag bitte dem Team Bescheid.</Hinweis>;
+  if (lage.verbindung === 'weg') return <Hinweis art="achtung"><b>Gerade kein Internet.</b> Ausleihen und Zurückgeben geht trotzdem.{lage.zuletzt && ` Stand von ${uhr(lage.zuletzt)}.`}{warten && ` ${warten}.`}</Hinweis>;
+  return n ? <Hinweis>{warten}. Das passiert von selbst.</Hinweis> : null;
+};
+/** Letzter Schritt: geht nach einer Weile von selbst zur Startseite */
+export function FertigKnopf({ zurStartseite, sekunden = ZEITEN.fertig, children }: { zurStartseite: () => void; sekunden?: number; children?: ComponentChildren }) {
+  const [rest, setRest] = useState(sekunden);
+  useEffect(() => { if (rest <= 0) return zurStartseite(); const u = setTimeout(() => setRest(rest - 1), 1000); return () => clearTimeout(u); }, [rest]);
+  return <>{children}<Knopf art="haupt" symbol="ok" onClick={zurStartseite}>Fertig – zur Startseite</Knopf><p class="leise">Geht in {rest} Sekunden von selbst zur Startseite.</p></>;
+}
+export const NOCH_NICHT = 'Gerade ist kein Internet da. Deine Buchung ist auf diesem Tablet gespeichert und wird von selbst nachgetragen.';

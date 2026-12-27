@@ -7,7 +7,11 @@ final class Probe {
     ['Beamer', 1, 'Für Filmabende, mit HDMI-Kabel.'], ['Fußball', 4, 'Größe 5.'], ['Frisbee', 6, null], ['Wikinger-Schach', 2, 'Für 2 bis 12 Leute.'], ['Kabeltrommel 25 m', 3, null],
     ['Pavillon 3×3 m', 2, 'Aufbau zu zweit in 10 Minuten.'], ['Bierzeltgarnitur', 8, '1 Tisch, 2 Bänke.'], ['Funkmikrofon', 2, null], ['Bluetooth-Lautsprecher', 1, 'Akku hält etwa 8 Stunden.'], ['Bastelscheren', 24, null],
     ['Buttonmaschine', 1, 'Rohlinge bitte selbst mitbringen.'], ['Lichterkette 20 m', 5, null], ['Slackline', 1, 'Nur an dicken Bäumen, mit Baumschutz.'], ['Springseil', 10, null],
+    ['Knete', 12, 'Dose je 150 g.'], ['Sprühdose Rot', 6, null], ['100 Spiele ohne Material', 1, 'Zum Nachlesen für Gruppenstunden.'], ['Der lange Weg nach Hause', 1, 'Abenteuerfilm, 98 Minuten.'],
   ];
+  /** Nummer in DINGE => Box oder Platz und weitere Angaben */
+  const LIEGT = [0 => 'R:B:2', 1 => 1, 2 => 1, 3 => 'R:A:2', 4 => 2, 5 => 'R:B:1', 6 => 'R:B:1', 7 => 2, 8 => 'R:B:2', 9 => 'R:A:3', 10 => 'R:A:3', 11 => 'R:B:4', 12 => 'R:A:2', 13 => 'R:A:2', 14 => 3, 15 => 3, 16 => 'R:A:5', 17 => 'R:A:5'];
+  const MEHR = [14 => ['verbrauch' => true], 15 => ['verbrauch' => true, 'art' => 'spray', 'farbe' => ['name' => 'Rot', 'hex' => '#c62828']], 16 => ['art' => 'buch', 'buch' => ['autoren' => 'Ein Beispiel-Team', 'seiten' => 120]], 17 => ['art' => 'film', 'film' => ['fsk' => 12, 'jahr' => 2019]]];
   public static function neu(Bestand $b, string $umfang): array {
     $db = $b->db;
     return schreibend($db, function () use ($db, $umfang) {
@@ -16,7 +20,7 @@ final class Probe {
       merken($db, 'reihe', bin2hex(random_bytes(6)));
       merken($db, 'katalog', 'offen');
       frage($db, "INSERT INTO einstellungen (name, inhalt, stand) VALUES ('lager', ?, 1)", [json_encode(['regale' => [['id' => 'A', 'name' => 'Regal A', 'ebenen' => 5], ['id' => 'B', 'name' => 'Regal B', 'ebenen' => 5]], 'orte' => []])]);
-      foreach ([['BOX-0001', 'Spielekiste Outdoor', 'R:A:1'], ['BOX-0002', 'Technik & Musik', 'R:B:3']] as $i => [$code, $name, $platz]) {
+      foreach ([['BOX-0001', 'Spielekiste Outdoor', 'R:A:1'], ['BOX-0002', 'Technik & Musik', 'R:B:3'], ['BOX-0003', 'Bastelkiste', 'R:A:4']] as $i => [$code, $name, $platz]) {
         frage($db, 'INSERT INTO boxen (id, code, name, platz, stand) VALUES (?, ?, ?, ?, 1)', [$i + 1, $code, $name, $platz]);
         frage($db, 'INSERT INTO codes VALUES (?, ?, ?)', [$code, 'box', $i + 1]);
       }
@@ -25,9 +29,17 @@ final class Probe {
         [$name, $menge, $text] = self::DINGE[$i % count(self::DINGE)];
         if ($i >= count(self::DINGE)) $name .= ' ' . (intdiv($i, count(self::DINGE)) + 1);
         $code = sprintf('ART-%04d', $i + 1);
-        frage($db, 'INSERT INTO gegenstaende (id, code, name, gesamtzahl, beschreibung, box, stand) VALUES (?, ?, ?, ?, ?, ?, 1)', [$i + 1, $code, $name, $menge, $text, [1 => 1, 2 => 1, 4 => 2, 7 => 2][$i] ?? null]);
+        $ort = self::LIEGT[$i] ?? null;
+        frage($db, 'INSERT INTO gegenstaende (id, code, name, gesamtzahl, beschreibung, box, platz, mehr, stand) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)', [$i + 1, $code, $name, $menge, $text, is_int($ort) ? $ort : null, is_string($ort) ? $ort : null, json_encode(self::MEHR[$i] ?? new stdClass, JSON_UNESCAPED_UNICODE)]);
         frage($db, 'INSERT INTO codes VALUES (?, ?, ?)', [$code, 'gegenstand', $i + 1]);
       }
+      $tag = fn (int $n): string => date('Y-m-d', strtotime("+$n days"));
+      foreach ([
+        ['packliste', 1, ['name' => 'Sommerfest', 'barcode' => 'PAKET-0001', 'beschreibung' => 'Alles für ein Fest im Freien', 'eintraege' => [['typ' => 'box', 'id' => 1], ['typ' => 'artikel', 'id' => 6, 'menge' => 1], ['typ' => 'artikel', 'id' => 7, 'menge' => 4]]]],
+        ['anleitung', 1, ['titel' => 'Pavillon aufbauen', 'text' => "1. Gestänge auslegen\n2. Dach auflegen\n3. Zu zweit hochheben\n4. Heringe einschlagen", 'zu' => [['typ' => 'artikel', 'id' => 6]]]],
+        ['vormerkung', 1, ['von' => $tag(5), 'bis' => $tag(7), 'status' => 'aktiv', 'positionen' => [['artikel_id' => 6, 'artikel_name' => 'Pavillon 3×3 m', 'menge' => 1], ['artikel_id' => 7, 'artikel_name' => 'Bierzeltgarnitur', 'menge' => 6]]]],
+      ] as [$art, $id, $inhalt]) frage($db, 'INSERT INTO eintraege (art, id, inhalt, stand) VALUES (?, ?, ?, 1)', [$art, $id, json_encode($inhalt, JSON_UNESCAPED_UNICODE)]);
+      frage($db, "INSERT INTO codes VALUES ('PAKET-0001', 'packliste', 1)");
       return ['gegenstaende' => $zahl];
     });
   }

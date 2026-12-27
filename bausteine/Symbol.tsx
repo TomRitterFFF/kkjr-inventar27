@@ -1,6 +1,7 @@
 const WEGE = {
   hoch: 'M12 20V5M5 12l7-7 7 7', runter: 'M12 4v15M5 12l7 7 7-7', x: 'M6 6l12 12M18 6L6 18', ok: 'M5 13l5 5L20 7', zurueck: 'M20 12H5M11 5l-7 7 7 7', weiter: 'M4 12h15M13 5l7 7-7 7',
   box: 'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9', teil: 'M4 4h8l8 8-8 8-8-8zM8 8h.01', kalender: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', buch: 'M5 4h14v16H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12',
+  film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4',
   team: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z', lupe: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L21 21', info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01',
   regal: 'M4 3v18M20 3v18M4 8h16M4 14h16M4 20h16', haus: 'M4 11l8-7 8 7v9H4z', druck: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z', geraet: 'M4 5h16v12H4zM9 21h6M12 17v4',
   person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6', tuer: 'M5 21V3h10v18M3 21h18M15 12h6M18 9l3 3-3 3', farbe: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',

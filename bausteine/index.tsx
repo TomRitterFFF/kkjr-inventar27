@@ -1,6 +1,6 @@
 /* Bausteine für alle Seiten. Aussehen: gestaltung.css. Fehlt etwas, kommt es hierher und in die Muster, nicht nur auf die eine Seite. */
 import type { ComponentChildren } from 'preact';
-import { useId } from 'preact/hooks';
+import { useId, useState } from 'preact/hooks';
 import { Symbol, type SymbolName } from './Symbol.tsx';
 import { THEMA } from './themen.ts';
 
@@ -34,9 +34,15 @@ export const Schritte = ({ aktiv, namen = SCHRITTE }: { aktiv: number; namen?: s
 );
 export const Karte = ({ schmal, children }: Kinder & { schmal?: boolean }) => <section class={schmal ? 'karte schmal' : 'karte'}>{children}</section>;
 
-export const Zeile = ({ symbol, titel, text, rechts, aktiv, onClick }: { symbol: SymbolName; titel: string; text?: string; rechts?: ComponentChildren; aktiv?: boolean; onClick?: () => void }) => {
-  const innen = <><span class="bild"><Symbol name={symbol} /></span><span class="dehnen"><b>{titel}</b>{text && <small>{text}</small>}</span>{rechts}</>;
-  return onClick ? <button type="button" class={aktiv ? 'zeile aktiv' : 'zeile'} onClick={onClick}>{innen}</button> : <div class={aktiv ? 'zeile aktiv' : 'zeile'}>{innen}</div>;
+/** Foto oder, falls es keins gibt oder es nicht lädt, das Symbol */
+export const Bild = ({ symbol, foto, farbe }: { symbol: SymbolName; foto?: string | null; farbe?: string | null }) => {
+  const [weg, setWeg] = useState(false);
+  return <span class="bild" style={farbe ? { background: farbe } : undefined}>{foto && !weg ? <img src={foto} alt="" loading="lazy" crossOrigin="anonymous" onError={() => setWeg(true)} /> : !farbe && <Symbol name={symbol} />}</span>;
+};
+/** haken: Zeile zum Abhaken */
+export const Zeile = ({ symbol, foto, farbe, titel, text, rechts, aktiv, haken, onClick }: { symbol: SymbolName; foto?: string | null; farbe?: string | null; titel: string; text?: string; rechts?: ComponentChildren; aktiv?: boolean; haken?: boolean; onClick?: () => void }) => {
+  const innen = <><Bild symbol={symbol} foto={foto} farbe={farbe} /><span class="dehnen"><b>{titel}</b>{text && <small>{text}</small>}</span>{rechts}{haken !== undefined && <span class="kaestchen">{haken && <Symbol name="ok" />}</span>}</>;
+  return onClick ? <button type="button" aria-pressed={haken} class={aktiv ? 'zeile aktiv' : 'zeile'} onClick={onClick}>{innen}</button> : <div class={aktiv ? 'zeile aktiv' : 'zeile'}>{innen}</div>;
 };
 export const Kennzeichen = ({ art, children }: Kinder & { art?: 'gut' | 'achtung' | 'gefahr' }) => <span class={`marke-klein ${art ?? ''}`}>{children}</span>;
 export const Chip = ({ an, onClick, children }: Kinder & { an: boolean; onClick?: () => void }) => <button type="button" class="chip" aria-pressed={an} onClick={onClick}>{children}</button>;
@@ -49,13 +55,28 @@ export const Zaehler = ({ wert, bis, was, setzen }: { wert: number; bis: number;
 );
 export const Steckbrief = ({ zeilen }: { zeilen: [string, ComponentChildren][] }) => <dl class="steckbrief">{zeilen.map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>;
 
-interface FeldAngaben { name: string; wert: string; setzen?: (t: string) => void; art?: 'text' | 'password' | 'date' | 'number' | 'search'; hilfe?: string; falsch?: string; platzhalter?: string; ab?: string; ausfuellen?: string; aus?: boolean; ohneTitel?: boolean }
+/** Kachel im Katalog */
+export const Stueck = ({ symbol, foto, farbe, titel, text, onClick }: { symbol: SymbolName; foto?: string | null; farbe?: string | null; titel: string; text: string; onClick?: () => void }) => (
+  <button type="button" class="stueck" onClick={onClick}><Bild symbol={symbol} foto={foto} farbe={farbe} /><b>{titel}</b><small>{text}</small></button>
+);
+export type Strich = [number, number][];
+/** Unterschreiben mit dem Finger. Liefert Striche statt eines Bildes: klein, und in jeder Größe scharf */
+export const Unterschrift = ({ striche, setzen }: { striche: Strich[]; setzen?: (s: Strich[]) => void }) => {
+  const punkt = (e: PointerEvent): [number, number] => { const r = (e.currentTarget as Element).getBoundingClientRect(); return [Math.round(((e.clientX - r.left) / r.width) * 600), Math.round(((e.clientY - r.top) / r.height) * 200)]; };
+  return <div class="unterschrift"><svg viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="Hier mit dem Finger unterschreiben"
+    onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setzen?.([...striche, [punkt(e)]]); }}
+    onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId) && striche.length) setzen?.([...striche.slice(0, -1), [...striche.at(-1)!, punkt(e)]]); }}>
+    {striche.map((s, i) => <polyline key={i} points={(s.length > 1 ? s : [s[0]!, [s[0]![0] + 2, s[0]![1]]]).join(' ')} />)}</svg>
+    {!striche.length && <span class="leise">Hier mit dem Finger unterschreiben</span>}</div>;
+};
+
+interface FeldAngaben { gross?: boolean; mehrzeilig?: boolean; name: string; wert: string; setzen?: (t: string) => void; art?: 'text' | 'password' | 'date' | 'number' | 'search'; hilfe?: string; falsch?: string; platzhalter?: string; ab?: string; ausfuellen?: string; aus?: boolean; ohneTitel?: boolean }
 /** Bekommt nie von selbst den Fokus: Am Tablet ginge sonst ungefragt die Tastatur auf */
-export const Feld = ({ name, wert, setzen, art = 'text', hilfe, falsch, platzhalter, ab, ausfuellen = 'off', aus, ohneTitel }: FeldAngaben) => {
+export const Feld = ({ name, wert, setzen, art = 'text', hilfe, falsch, platzhalter, ab, ausfuellen = 'off', aus, ohneTitel, gross, mehrzeilig }: FeldAngaben) => {
   const id = useId();
   return (
     <label class={falsch ? 'feld falsch' : 'feld'}>{!ohneTitel && name}
-      <input type={art as "text"} value={wert} placeholder={platzhalter} min={ab} autocomplete={ausfuellen as 'off'} disabled={aus} aria-label={ohneTitel ? name : undefined} aria-invalid={falsch ? true : undefined} aria-describedby={falsch || hilfe ? id : undefined} onInput={(e) => setzen?.(e.currentTarget.value)} />
+      {mehrzeilig ? <textarea rows={3} value={wert} placeholder={platzhalter} maxLength={1000} data-gross={gross} aria-label={ohneTitel ? name : undefined} onInput={(e) => setzen?.(e.currentTarget.value)} /> : <input data-gross={gross} type={art as "text"} value={wert} placeholder={platzhalter} min={ab} autocomplete={ausfuellen as 'off'} disabled={aus} aria-label={ohneTitel ? name : undefined} aria-invalid={falsch ? true : undefined} aria-describedby={falsch || hilfe ? id : undefined} onInput={(e) => setzen?.(e.currentTarget.value)} />}
       {(falsch || hilfe) && <span class="hilfe" id={id}>{falsch || hilfe}</span>}
     </label>
   );
@@ -71,6 +92,8 @@ export const Leer = ({ symbol, titel, children }: Kinder & { symbol: SymbolName;
 /** Abschluss eines Ablaufs: Haken, ein klarer Satz, Weg weiter. Nie ein Name, der dort stehen bleibt */
 export const Geschafft = ({ titel, text, children }: Kinder & { titel: string; text: string }) => <div class="mitte"><span class="haken"><Symbol name="ok" /></span><h1>{titel}</h1><p class="gross">{text}</p>{children}</div>;
 
+/** Abschluss einer kurzen Aufgabe im selben Fenster */
+export const FensterFertig = ({ titel, text, zu }: { titel: string; text: string; zu?: () => void }) => <Fenster titel={titel} fuss={<Knopf art="tat" onClick={zu}>Schließen</Knopf>}><div class="mitte"><span class="haken klein"><Symbol name="ok" /></span><p class="gross">{text}</p></div></Fenster>;
 export const Fenster = ({ titel, fuss, children }: Kinder & { titel: string; fuss: ComponentChildren }) => {
   const id = useId();
   return <div class="schleier"><section class="fenster" role="dialog" aria-modal="true" aria-labelledby={id}><h2 id={id}>{titel}</h2><div>{children}</div><footer>{fuss}</footer></section></div>;

@@ -50,7 +50,8 @@ h2 { font-size: var(--s-h2); line-height: 1.25; }
 .gross { font-size: var(--s-gross); }
 .schmal { max-width: 760px; width: 100%; margin: 0 auto; }
 
-html, body, #app { height: 100%; }
+html, body { height: 100%; }
+#app { position: relative; height: calc(100% - var(--tastatur, 0px)); }
 
 /* Gerüst einer Seite: Leiste, Inhalt, Fuß. Die Seite scrollt nie, nur .liste */
 .seite { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
@@ -67,6 +68,8 @@ html, body, #app { height: 100%; }
 .spalten { flex: 1; min-height: 0; display: grid; grid-template-columns: 3fr 2fr; gap: var(--a4); }
 .karte { background: var(--flaeche); border-radius: var(--r-karte); box-shadow: var(--schatten); padding: var(--a5); display: flex; flex-direction: column; gap: var(--a4); min-height: 0; }
 .reihe { display: flex; align-items: center; gap: var(--a3); }
+.reihe > .feld:only-child { flex: 1; }
+.umbruch { display: flex; flex-wrap: wrap; gap: var(--a3); }
 
 /* Knöpfe: .haupt genau einmal je Seite */
 .knopf { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: var(--t-knopf); padding: 0 22px; border: 2px solid var(--linie); border-radius: var(--r-klein); background: var(--flaeche); color: var(--text); font: inherit; font-weight: 650; cursor: pointer; transition: transform var(--druck) var(--kurve); }
@@ -96,11 +99,52 @@ button.zeile { cursor: pointer; }
 .zeile.aktiv { border-color: var(--akzent); background: var(--akzent-zart); }
 .zeile small { display: block; color: var(--leise); font-size: var(--s-klein); }
 .bild { width: 48px; height: 48px; display: grid; place-items: center; flex: none; border-radius: 12px; background: var(--akzent-zart); color: var(--akzent); }
+button.zeile { flex: none; }
+.bild img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.kaestchen { width: 40px; height: 40px; display: grid; place-items: center; flex: none; border: 3px solid var(--linie); border-radius: 12px; color: #fff; }
+[aria-pressed="true"] > .kaestchen { background: var(--gut); border-color: var(--gut); }
+/* Katalog */
+.raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); align-content: start; gap: var(--a3); }
+.stueck { display: flex; flex-direction: column; gap: var(--a1); padding: var(--a3); border: 0; border-radius: var(--r-karte); background: var(--flaeche); box-shadow: var(--schatten); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.stueck .bild { width: 100%; height: 130px; }
+.stueck .bild .ic { width: 56px; height: 56px; }
+.stueck small { color: var(--leise); font-size: var(--s-klein); }
+.grossbild .bild { width: 100%; height: 200px; }
+.grossbild .bild img { object-fit: contain; }
+.grossbild .bild .ic { width: 88px; height: 88px; }
+.absatz { white-space: pre-line; }
+/* Kalender: Gegenstand links, 14 Tage rechts */
+.tage { width: 100%; border-spacing: 4px; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.tage th { position: sticky; top: 0; z-index: 1; background: var(--flaeche); font-size: var(--s-klein); font-weight: 650; }
+.tage th:first-child { width: 24%; text-align: left; }
+.tage td { height: 48px; padding: 0; text-align: center; border-radius: 10px; background: var(--gut-zart); color: var(--gut); font-weight: 700; }
+.tage td.wenig { background: var(--achtung-zart); color: var(--achtung); }
+.tage td.weg { background: var(--gefahr-zart); color: var(--gefahr); }
+.tage tbody th { position: static; }
+.unterschrift { position: relative; flex: 1 1 130px; min-height: 110px; max-height: 220px; display: grid; place-items: center; border: 2px dashed #b9c5d6; border-radius: var(--r-klein); background: #fff; }
+.unterschrift svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.unterschrift polyline { fill: none; stroke: var(--text); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.unterschrift .leise { pointer-events: none; }
+.qr { width: 190px; height: 190px; padding: var(--a2); border-radius: var(--r-klein); background: #fff; }
+.qr path { fill: #000; }
+/* Eigene Bildschirmtastatur. Solange sie offen ist, wird die Seite darüber kleiner */
+.tastatur { position: fixed; inset: auto 0 0; height: var(--tastatur); display: flex; flex-direction: column; gap: 6px; padding: var(--a2); background: #c9d3e0; z-index: 5; user-select: none; touch-action: none; }
+.tastatur > div { flex: 1; display: flex; gap: 6px; }
+.tastatur button { flex: 2; min-width: 0; border: 0; border-radius: 10px; background: var(--flaeche); color: var(--text); font: inherit; font-size: var(--s-h2); cursor: pointer; }
+.tastatur button:active { background: var(--akzent-zart); }
+.tastatur .breit { flex: 3; background: #e8ecf2; font-size: var(--s-text); font-weight: 700; }
+.tastatur .leertaste { flex: 10; }
+.tastatur .fertig { flex: 4; background: var(--ausleihen); color: #fff; }
+.tastatur [aria-pressed="true"] { background: var(--leiste); color: #fff; }
+[data-tastatur] .fuss { display: none; }
+[data-tastatur] .inhalt { overflow-y: auto; padding-block: var(--a3); }
+[data-tastatur] .inhalt > * { flex-shrink: 0; }
+[data-tastatur] .spalten { flex: none; height: 100%; }
 .marke-klein { padding: 3px 10px; border-radius: var(--r-rund); font-size: var(--s-klein); font-weight: 700; white-space: nowrap; background: #e8ecf2; color: #4b5a70; }
 .marke-klein.gut { background: var(--gut-zart); color: var(--gut); }
 .marke-klein.achtung { background: var(--achtung-zart); color: var(--achtung); }
 .marke-klein.gefahr { background: var(--gefahr-zart); color: var(--gefahr); }
-.chip { min-height: var(--t-min); padding: 0 var(--a4); border: 2px solid var(--linie); border-radius: var(--r-rund); background: var(--flaeche); color: var(--text); font: inherit; font-weight: 650; cursor: pointer; }
+.chip { flex: none; white-space: nowrap; min-height: var(--t-min); padding: 0 var(--a4); border: 2px solid var(--linie); border-radius: var(--r-rund); background: var(--flaeche); color: var(--text); font: inherit; font-weight: 650; cursor: pointer; }
 .chip[aria-pressed="true"] { background: var(--leiste); border-color: var(--leiste); color: #fff; }
 .reiter { display: flex; gap: var(--a1); padding: var(--a1); border-radius: var(--r-klein); background: #e3e9f2; }
 .reiter button { min-height: var(--t-min); padding: 0 var(--a4); border: 0; border-radius: 10px; background: none; color: #4b5a70; font: inherit; font-weight: 700; cursor: pointer; }
@@ -125,6 +169,8 @@ button.zeile { cursor: pointer; }
 .hinweis.gefahr { background: var(--gefahr-zart); }
 .leer { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--a3); padding: var(--a6); text-align: center; color: var(--leise); border: 2px dashed #b9c5d6; border-radius: var(--r-karte); }
 .haken { width: 130px; height: 130px; display: grid; place-items: center; border-radius: 50%; background: var(--gut); color: #fff; }
+.haken.klein { width: 84px; height: 84px; }
+.haken.klein .ic { width: 48px; height: 48px; }
 .haken .ic { width: 76px; height: 76px; }
 .mitte { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--a4); text-align: center; }
 
@@ -186,6 +232,7 @@ button.zeile { cursor: pointer; }
 .nur-druck { display: none; }
 @media print {
   html, body, #app { height: auto; }
+  .tastatur { display: none; }
   body { background: #fff; }
   body:has(.nur-druck) #app { height: 0; overflow: hidden; } /* sonst käme eine leere zweite Seite */
   body:has(.nur-druck) * { visibility: hidden; }

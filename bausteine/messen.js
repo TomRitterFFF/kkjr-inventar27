@@ -16,6 +16,9 @@ export function messen(wurzel, { kiosk = true, breit = true } = {}) {
     const rollt = e.closest('.liste, .menue, .inhalt') && !e.matches('.liste, .menue, .inhalt');
     if (breit && !rollt && r.bottom > rahmen.bottom + 1) fehler.push(`ragt unten heraus: ${name(e)}`);
     if (r.right > rahmen.right + 1 && !e.closest('.menue')) fehler.push(`ragt rechts heraus: ${name(e)}`);
+    // Was links aus einem Fenster oder einer Karte ragt, zählt nicht als Überlauf und fiele sonst nicht auf
+    const kasten = e.parentElement && e.parentElement.closest('.fenster, .karte, .fuss');
+    if (kasten && r.left < kasten.getBoundingClientRect().left - 1) fehler.push(`ragt links heraus: ${name(e)}`);
     if (breit && e.matches('.inhalt, .karte, .fenster, .seite') && (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)) fehler.push(`Inhalt passt nicht: ${e.className}`);
     if (e.matches('button, input, textarea, select, a')) {
       const min = kiosk ? 48 : 44;

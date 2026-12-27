@@ -98,6 +98,98 @@ describe('Buchen', () => {
   });
 });
 
+const nachtragen = (g: Geraet, weg: string, d: object) => g.ruf(`POST v1/${weg}?nachtrag=1`, d);
+const bestand = async () => (await t1.ruf('GET v1/bestand')).o;
+const eintraege = async (art: string) => (await bestand()).eintraege.filter((e: any) => e.art === art).map((e: any) => ({ ...e, inhalt: JSON.parse(e.inhalt) }));
+
+describe('Nachtragen nach einem Ausfall', () => {
+  // In der App heißt der Weg …?bereich=probe&nachtrag=1. Hier ohne Bereich, deshalb steht er hinter einem anderen
+  const weg = (w: string) => `POST v1/${w}?bereich=echt`;
+  test('Kam der erste Versuch doch an, zählt das Nachtragen nicht noch einmal, auch von einem neu angemeldeten Tablet', async () => {
+    const g = await neu({ name: 'Trommel', gesamtzahl: 3 }); const nr = auftrag();
+    const d = { auftrag: nr, zeit: '2020-01-01 10:00:00', positionen: [{ gegenstand: g.id, menge: 1 }], geheim: await geheim(nr) };
+    const eins = await t1.ruf(weg('ausleihen'), d);
+    expect((await t1.ruf(`${weg('ausleihen')}&nachtrag=1`, d)).o).toEqual({ ...eins.o, wiederholt: true });
+    expect((await t2.ruf(`${weg('ausleihen')}&nachtrag=1`, d)).o.vorgang).toBe(eins.o.vorgang);
+    expect((await t2.ruf(weg('ausleihen'), d)).s).toBe(409);
+    expect((await holen(g.id)).ausgeliehen).toBe(1);
+  });
+  test('Was jemand mitgenommen hat, geht vor: Es wird gebucht und steht unter „Zu klären“', async () => {
+    const g = await neu({ name: 'Zeltlampe', gesamtzahl: 1 });
+    await leihen(t2, [{ gegenstand: g.id, menge: 1 }]);
+    const nr = auftrag(); const wann = new Date(Date.now() - 3600000).toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' });
+    const d = { auftrag: nr, zeit: wann, positionen: [{ gegenstand: g.id, menge: 1 }], geheim: await geheim(nr), rueckgabeGeplant: '2020-01-01' };
+    const r = await nachtragen(t1, 'ausleihen', d);
+    expect(r).toMatchObject({ s: 201, o: { stueck: 1 } }); expect(r.o.klaerung).toBeGreaterThan(0);
+    expect(await holen(g.id)).toMatchObject({ ausgeliehen: 2, frei: 0 });
+    const k = (await eintraege('klaerung')).find((e: any) => e.id === r.o.klaerung);
+    expect(k.inhalt).toEqual({ was: 'ausleihe', vorgang: r.o.vorgang, zeit: wann, punkte: [{ art: 'nicht_frei', gegenstand: g.id, name: 'Zeltlampe', menge: 1 }] });
+    expect((await t1.ruf('GET v1/ausleihen')).o.ausleihen.find((a: any) => a.auftrag === nr).datum).toBe(wann);
+    expect((await t1.ruf(`POST v1/geklaert/${k.id}`, { auftrag: auftrag() })).s).toBe(403);
+    expect((await team.ruf(`POST v1/geklaert/${k.id}`, { auftrag: auftrag() })).s).toBe(200);
+    expect((await eintraege('klaerung')).some((e: any) => e.id === k.id)).toBe(false);
+  });
+  test('Während des Ausfalls ausgeliehen und zurückgebracht: Das Tablet nennt die Auftragsnummer', async () => {
+    const g = await neu({ name: 'Megafon', gesamtzahl: 1 }); const nr = auftrag();
+    await nachtragen(t1, 'ausleihen', { auftrag: nr, positionen: [{ gegenstand: g.id, menge: 1 }], geheim: await geheim(nr) });
+    const zurueck = { positionen: [{ ausleihe: nr, gegenstand: g.id, menge: 1 }] };
+    expect((await nachtragen(t1, 'rueckgaben', { auftrag: auftrag(), ...zurueck })).o).toMatchObject({ stueck: 1 });
+    expect(await holen(g.id)).toMatchObject({ frei: 1 });
+    // Ein anderes Tablet hat dieselbe Rückgabe auch notiert: zählt nicht doppelt
+    const r = await nachtragen(t2, 'rueckgaben', { auftrag: auftrag(), ...zurueck });
+    expect(r.o).toMatchObject({ stueck: 0, vorgang: null }); expect(r.o.klaerung).toBeGreaterThan(0);
+    expect(await holen(g.id)).toMatchObject({ frei: 1, gesamtzahl: 1 });
+  });
+});
+
+describe('Rückgabe mit Verbrauch und Meldung, Vormerken, Wünschen', () => {
+  const P = 'bereich=probe';
+  beforeAll(async () => { expect((await team.ruf(`POST v1/probe?${P}`, { umfang: 'klein' })).s).toBe(200); });
+  const g = async (id: number) => (await t1.ruf(`GET v1/bestand?${P}`)).o.gegenstaende.find((x: any) => x.id === id);
+  test('Aufgebrauchtes senkt den Bestand, die Meldung kommt nur verschlüsselt an', async () => {
+    expect(await g(15)).toMatchObject({ name: 'Knete', verbrauch: true, gesamtzahl: 12 });
+    expect(await g(18)).toMatchObject({ art: 'film', fsk: 12 });
+    const nr = auftrag(); const b = 'unterschrift';
+    const r = await t1.ruf(`POST v1/ausleihen?${P}`, { auftrag: nr, positionen: [{ gegenstand: 15, menge: 5 }], boxen: [3], packlisten: [1, 77], fsk: 12, geheim: await geheim(nr), [b]: await S.verschliessen({ striche: [[1, 2]] }, schloss, `bild:${b}:${nr}`) });
+    expect(r.s).toBe(201);
+    const [a] = (await t1.ruf(`GET v1/ausleihen?${P}`)).o.ausleihen; const zu = auftrag();
+    const z = await t2.ruf(`POST v1/rueckgaben?${P}`, { auftrag: zu, positionen: [{ position: a.positionen[0].id, menge: 2, verbraucht: 3 }], kaputt: true, geheim: await S.verschliessen({ kaputt: 'Deckel fehlt' }, schloss, zu) });
+    expect(z.o).toMatchObject({ stueck: 2, verbraucht: 3 });
+    expect(await g(15)).toMatchObject({ gesamtzahl: 9, frei: 9, fassung: 2 });
+    expect((await t2.ruf(`POST v1/rueckgaben?${P}`, { auftrag: auftrag(), positionen: [], kaputt: true, geheim: 'Deckel fehlt' })).o.art).toBe('geheim');
+  });
+  test('Vormerken zählt mit, was in der Zeit schon weg ist', async () => {
+    const tag = (n: number) => new Date(Date.now() + n * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+    const vor = async (d: object) => { const nr = auftrag(); return t1.ruf(`POST v1/vormerkungen?${P}`, { auftrag: nr, geheim: await geheim(nr, 'Kim'), ...d }); };
+    // Übungsdaten: 1 von 2 Pavillons ist von Tag 5 bis 7 vorgemerkt
+    expect((await vor({ von: tag(6), bis: tag(9), positionen: [{ gegenstand: 6, menge: 2 }] })).o).toMatchObject({ art: 'nicht_frei', frei: 1 });
+    const r = await vor({ von: tag(6), bis: tag(9), positionen: [{ gegenstand: 6, menge: 1 }] });
+    expect(r.s).toBe(201);
+    expect((await vor({ von: tag(9), bis: tag(9), positionen: [{ gegenstand: 6, menge: 2 }] })).s).toBe(409);
+    expect((await vor({ von: tag(10), positionen: [{ gegenstand: 6, menge: 2 }] })).s).toBe(201);
+    expect((await vor({ von: tag(3), bis: tag(2), positionen: [{ gegenstand: 6, menge: 1 }] })).o.art).toBe('datum');
+    expect((await vor({ von: tag(-1), positionen: [{ gegenstand: 6, menge: 1 }] })).o.art).toBe('datum_vorbei');
+    const alle = async () => (await t1.ruf(`GET v1/bestand?${P}`)).o.eintraege.filter((e: any) => e.art === 'vormerkung');
+    const e = (await alle()).find((x: any) => x.id === r.o.vormerkung);
+    expect(e.inhalt).not.toContain('Kim'); expect(await S.oeffnen(e.geheim, t1.schluessel!, e.zu)).toEqual({ name: 'Kim' });
+    const nr = auftrag(); // abholen
+    expect((await t1.ruf(`POST v1/ausleihen?${P}`, { auftrag: nr, vormerkung: e.id, positionen: [{ gegenstand: 6, menge: 1 }], geheim: await geheim(nr) })).s).toBe(201);
+    expect((await alle()).some((x: any) => x.id === e.id)).toBe(false);
+  });
+  test('Zwei Tablets merken gleichzeitig das Letzte vor: genau eines bekommt es', async () => {
+    const r = await Promise.all([t1, t2].map(async (t) => { const nr = auftrag(); return t.ruf(`POST v1/vormerkungen?${P}`, { auftrag: nr, von: '2027-06-01', positionen: [{ gegenstand: 13, menge: 1 }], geheim: await geheim(nr) }); }));
+    expect(r.map((x) => x.s).sort()).toEqual([201, 409]);
+  });
+  test('Wunsch und frühere Namen: nur verschlüsselt', async () => {
+    const nr = auftrag();
+    expect((await t1.ruf(`POST v1/wuensche?${P}`, { auftrag: nr, geheim: await S.verschliessen({ text: 'Mehr Bälle' }, schloss, nr) })).s).toBe(201);
+    const { namen } = (await t1.ruf(`GET v1/namen?${P}`)).o;
+    expect(await S.oeffnen(namen[0].geheim, t1.schluessel!, namen[0].zu)).toMatchObject({ name: 'Jugendclub Muster' });
+    const { stand } = (await t1.ruf(`GET v1/ausleihen?${P}`)).o;
+    expect((await t1.ruf(`GET v1/ausleihen?${P}&seit=${stand}`)).o).toEqual({ stand, unveraendert: true });
+  });
+});
+
 describe('Verwalten', () => {
   test('Eine veraltete Änderung überschreibt nichts', async () => {
     const g = await neu({ name: 'Zelt', gesamtzahl: 2 });
@@ -146,7 +238,7 @@ describe('Üben', () => {
     expect((await t1.ruf('POST v1/probe?bereich=probe', { umfang: 'klein' })).s).toBe(403);
     expect((await team.ruf('POST v1/probe', { umfang: 'klein' })).s).toBe(403); // echte Daten lassen sich so nie leeren
     const vorher = (await t1.ruf('GET v1/bestand')).o;
-    expect((await team.ruf('POST v1/probe?bereich=probe', { umfang: 'klein' })).o).toEqual({ gegenstaende: 14 });
+    expect((await team.ruf('POST v1/probe?bereich=probe', { umfang: 'klein' })).o).toEqual({ gegenstaende: 18 });
     const nr = auftrag();
     expect((await t1.ruf('POST v1/ausleihen?bereich=probe', { auftrag: nr, positionen: [{ gegenstand: 1, menge: 1 }], geheim: await geheim(nr) })).s).toBe(201);
     expect((await t1.ruf('GET v1/bestand')).o).toEqual(vorher);

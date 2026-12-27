@@ -4,7 +4,10 @@
  */
 export type Status = 'verfuegbar' | 'defekt' | 'ausgemustert';
 export interface Bestandszahl { name: string; gesamtzahl: number; ausgeliehen: number; status: Status; gesperrt?: boolean }
-export interface OffenePosition { vorgang: number; name: string; menge: number; menge_zurueck: number }
+/** verbrauch: Verbrauchsmaterial, box: in welcher Box es wohnt */
+export interface OffenePosition { vorgang: number; name: string; menge: number; menge_zurueck: number; verbrauch?: boolean; box?: number | null }
+/** Was nach einem Ausfall nicht zusammenpasst. Das Team sieht es unter „Zu klären“ */
+export interface Klaeren { art: string; gegenstand?: number; position?: number; name: string | null; menge: number }
 
 export class Absage extends Error {
   constructor(public art: string, text: string, public mehr: Record<string, unknown> = {}) { super(text); }
@@ -21,15 +24,17 @@ export const gesperrt = (pruefungen: Pruefung[], heute: string): boolean => prue
 
 const noch = (n: number) => (n === 1 ? 'ist nur noch 1' : `sind nur noch ${n}`);
 
-function mengen(positionen: unknown, schluessel: 'gegenstand' | 'position'): Map<number, number> {
+function mengen(positionen: unknown, schluessel: 'gegenstand' | 'position', verbraucht?: Map<number, number>): Map<number, number> {
   if (!Array.isArray(positionen) || !positionen.length) throw new Absage('leer', schluessel === 'gegenstand' ? 'Du hast noch nichts ausgewählt.' : 'Stell ein, wie viele Stück du zurückgibst.');
   if (positionen.length > 500) throw new Absage('zu_viele', 'Das sind zu viele auf einmal.');
   const m = new Map<number, number>();
   for (const p of positionen) {
     const id = zahl(p?.[schluessel]);
     const n = zahl(p?.menge);
-    if (!id || !n || n > HOECHSTMENGE) throw new Absage('menge', 'Eine Menge stimmt nicht.');
+    const v = verbraucht ? zahl(p?.verbraucht ?? 0) : 0;
+    if (!id || n === null || v === null || n + v < 1 || n + v > HOECHSTMENGE) throw new Absage('menge', 'Eine Menge stimmt nicht.');
     m.set(id, (m.get(id) ?? 0) + n);
+    if (v) verbraucht!.set(id, (verbraucht!.get(id) ?? 0) + v);
   }
   return m;
 }
@@ -47,18 +52,71 @@ export function ausleihe(positionen: unknown, bestand: Map<number, Bestandszahl>
   return m;
 }
 
-export function rueckgabe(positionen: unknown, offen: Map<number, OffenePosition>): { mengen: Map<number, number>; status: Map<number, 'teilweise' | 'abgeschlossen'> } {
-  const m = mengen(positionen, 'position');
-  const rest = new Map<number, number>();
+/** Nachtragen nach einem Ausfall: Was jemand mitgenommen hat, geht vor. Es wird gebucht, und was nicht passt, steht unter „Zu klären“ */
+export function ausleiheNachtrag(positionen: unknown, bestand: Map<number, Bestandszahl>): { mengen: Map<number, number>; klaeren: Klaeren[] } {
+  const m = mengen(positionen, 'gegenstand'); const klaeren: Klaeren[] = [];
+  for (const [id, n] of [...m]) {
+    const g = bestand.get(id);
+    if (!g) { m.delete(id); klaeren.push({ art: 'gibt_es_nicht', gegenstand: id, name: null, menge: n }); continue; }
+    const frei = verfuegbar(g);
+    if (n > frei) klaeren.push({ art: g.status !== 'verfuegbar' || g.gesperrt ? 'nicht_ausleihbar' : 'nicht_frei', gegenstand: id, name: g.name, menge: n - frei });
+  }
+  return { mengen: m, klaeren };
+}
+
+export interface Zurueck { mengen: Map<number, number>; verbraucht: Map<number, number>; status: Map<number, 'teilweise' | 'abgeschlossen'> }
+/** offen: alle Positionen der betroffenen Ausleihen */
+export function rueckgabe(positionen: unknown, offen: Map<number, OffenePosition>): Zurueck {
+  const verbraucht = new Map<number, number>();
+  const m = mengen(positionen, 'position', verbraucht);
   for (const [id, n] of m) {
     const p = offen.get(id);
     if (!p) throw new Absage('gibt_es_nicht', 'Diese Ausleihe gibt es nicht.', { position: id });
+    if (verbraucht.has(id) && !p.verbrauch) throw new Absage('kein_verbrauch', `„${p.name}“ ist kein Verbrauchsmaterial.`, { position: id });
     const da = p.menge - p.menge_zurueck;
-    if (n > da) throw new Absage('schon_zurueck', da ? `Von „${p.name}“ ${noch(da)} Stück ausgeliehen.` : `„${p.name}“ ist schon zurückgegeben.`, { position: id, offen: da });
-    rest.set(p.vorgang, 0);
+    if (n + (verbraucht.get(id) ?? 0) > da) throw new Absage('schon_zurueck', da ? `Von „${p.name}“ ${noch(da)} Stück ausgeliehen.` : `„${p.name}“ ist schon zurückgegeben.`, { position: id, offen: da });
   }
-  for (const [id, p] of offen) if (rest.has(p.vorgang)) rest.set(p.vorgang, rest.get(p.vorgang)! + p.menge - p.menge_zurueck - (m.get(id) ?? 0));
-  return { mengen: m, status: new Map([...rest].map(([v, r]) => [v, r > 0 ? 'teilweise' : 'abgeschlossen'])) };
+  return abrechnen(m, verbraucht, offen);
+}
+/** Nachtragen nach einem Ausfall: Es zählt, was noch offen ist */
+export function rueckgabeNachtrag(positionen: unknown, offen: Map<number, OffenePosition>): Zurueck & { klaeren: Klaeren[] } {
+  const verbraucht = new Map<number, number>();
+  const m = mengen(positionen, 'position', verbraucht); const klaeren: Klaeren[] = [];
+  for (const [id, n] of [...m]) {
+    const p = offen.get(id); const v = p?.verbrauch ? verbraucht.get(id) ?? 0 : 0;
+    const da = p ? p.menge - p.menge_zurueck : 0; const zurueck = Math.min(n, da); const weg = Math.min(v, da - zurueck);
+    if (n + v > zurueck + weg) klaeren.push({ art: p ? 'schon_zurueck' : 'gibt_es_nicht', position: id, name: p?.name ?? null, menge: n + v - zurueck - weg });
+    if (zurueck + weg) m.set(id, zurueck); else m.delete(id);
+    if (weg) verbraucht.set(id, weg); else verbraucht.delete(id);
+  }
+  return { ...abrechnen(m, verbraucht, offen), klaeren };
+}
+/**
+ * Verbrauchsmaterial, das nicht zurückkommt, gilt als aufgebraucht, wenn es Teil dieser Rückgabe ist, seine Box gerade zurückkommt
+ * oder sonst nichts mehr offen ist. Sonst blieben Ausleihen für immer offen
+ */
+function abrechnen(m: Map<number, number>, verbraucht: Map<number, number>, offen: Map<number, OffenePosition>): Zurueck {
+  const rest = (id: number, p: OffenePosition) => p.menge - p.menge_zurueck - (m.get(id) ?? 0) - (verbraucht.get(id) ?? 0);
+  const vorgaenge = [...new Set([...m.keys()].map((id) => offen.get(id)!.vorgang))];
+  const boxen = new Set([...m.keys()].map((id) => offen.get(id)!.box).filter(Boolean));
+  const status: Zurueck['status'] = new Map();
+  for (const v of vorgaenge) {
+    const alle = [...offen].filter(([, p]) => p.vorgang === v);
+    const nurVerbrauch = alle.every(([id, p]) => !rest(id, p) || p.verbrauch);
+    for (const [id, p] of alle) if (p.verbrauch && rest(id, p) && (nurVerbrauch || m.has(id) || boxen.has(p.box))) { verbraucht.set(id, (verbraucht.get(id) ?? 0) + rest(id, p)); if (!m.has(id)) m.set(id, 0); }
+    status.set(v, alle.some(([id, p]) => rest(id, p)) ? 'teilweise' : 'abgeschlossen');
+  }
+  return { mengen: m, verbraucht, status };
+}
+
+export interface Belegt { menge: number; bis: string | null }
+export interface Vorgemerkt { menge: number; von: string; bis: string }
+/** Wie viele Stück sind an jedem Tag von … bis frei? Wer überfällig ist oder keinen Rückgabetag hat, kommt vielleicht gar nicht: gilt als weg */
+export function freiImZeitraum(g: Pick<Bestandszahl, 'gesamtzahl' | 'status' | 'gesperrt'>, ausleihen: Belegt[], vormerkungen: Vorgemerkt[], von: string, bis: string, heute: string): number {
+  if (g.status !== 'verfuegbar' || g.gesperrt) return 0;
+  const weg = ausleihen.reduce((n, a) => n + (!a.bis || a.bis < heute || a.bis >= von ? a.menge : 0), 0);
+  const vorgemerkt = vormerkungen.reduce((n, v) => n + (v.von <= bis && v.bis >= von ? v.menge : 0), 0);
+  return Math.max(0, g.gesamtzahl - weg - vorgemerkt);
 }
 
 /** Die Gesamtzahl darf nicht unter die ausgeliehene Menge fallen */

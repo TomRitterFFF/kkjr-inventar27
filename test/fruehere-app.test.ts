@@ -14,7 +14,7 @@ test('die neue App erscheint, die alten Daten bleiben', async () => {
   const s = http.createServer((q, r) => {
     const sw = q.url === '/sw.js';
     r.writeHead(200, { 'Content-Type': sw ? 'text/javascript' : 'text/html; charset=utf-8', 'Cache-Control': 'max-age=600' }); // wie GitHub Pages
-    r.end(sw ? (neu ? readFileSync(path.resolve(import.meta.dirname, '../oeffentlich/sw.js')) : ALT) : `<!doctype html><h1>${neu ? 'neu' : 'alt'}</h1>`);
+    r.end(sw ? (neu ? readFileSync(path.resolve(import.meta.dirname, '../start/sw.js'), 'utf8').replace("'__DATEIEN__'", "'./'") : ALT) : `<!doctype html><h1>${neu ? 'neu' : 'alt'}</h1>`);
   });
   await new Promise<void>((ok) => { s.listen(0, 'localhost', ok); });
   const b = await chromium.launch();
@@ -29,7 +29,7 @@ test('die neue App erscheint, die alten Daten bleiben', async () => {
     neu = true;
     await p.goto(adresse);
     await p.getByText('neu').waitFor({ timeout: 10000 });
-    expect(await p.evaluate(async () => ({ sw: (await navigator.serviceWorker.getRegistrations()).length, speicher: await caches.keys() }))).toEqual({ sw: 0, speicher: [] });
+    expect(await p.evaluate(async () => ({ sw: (await navigator.serviceWorker.getRegistrations()).length, speicher: await caches.keys() }))).toEqual({ sw: 1, speicher: ['verleih-app-__FASSUNG__'] }); // der Dienst der neuen App hat den alten abgelöst
     expect(await p.evaluate(() => new Promise((ok) => { const a = indexedDB.open('bestand'); a.onsuccess = () => { const g = a.result.transaction('x').objectStore('x').get(1); g.onsuccess = () => ok(g.result); }; }))).toBe('bleibt');
   } finally { await b.close(); s.close(); }
 });

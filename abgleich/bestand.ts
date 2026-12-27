@@ -1,52 +1,125 @@
-/* Hält den Bestand frisch: fragt alle paar Sekunden „was ist neu seit …?“. Kein Zwischenspeicher auf dem Gerät, der kommt mit dem Notbetrieb (Stufe 4). */
+/*
+ * Hält den Bestand frisch: fragt alle paar Sekunden „was ist neu seit …?“ und trägt vorher nach, was noch wartet. Den letzten Stand merkt
+ * sich das Tablet, damit es auch ohne Internet weitergeht (Notbetrieb).
+ */
 import { useEffect, useState } from 'preact/hooks';
-import { platzText, type Lager, type Status } from '../kern/regeln.ts';
-import { lesen } from './server.ts';
+import { platzAusCode, platzText, scanFormen, codeForm, type Lager } from '../kern/regeln.ts';
+import { oeffnen, type Schluessel } from '../kern/schluessel.ts';
+import { standLesen, standMerken, standVergessen } from './ablage.ts';
+import type { Anleitung, Ausleihe, Bestandsantwort, Box, Eintrag, Gegenstand, Klaerung, Packliste, Vormerkung } from './arten.ts';
+import { BEREICH, lesen } from './server.ts';
+import { ueberlagern } from './ueberlagern.ts';
+import { beiAenderung, nachtragen, wartende, type Eingereiht } from './warteschlange.ts';
 
-export interface Gegenstand { id: number; code: string | null; name: string; gesamtzahl: number; ausgeliehen: number; frei: number; box: number | null; platz: string | null; status: Status; beschreibung: string | null; foto: string | null; unterwegs: boolean; gesperrt: boolean; fassung: number; geloescht: boolean }
-export interface Box { id: number; code: string; name: string; platz: string | null; fassung: number; geloescht: boolean }
-interface Antwort { stand: string; unveraendert?: true; alles?: boolean; gegenstaende?: Gegenstand[]; boxen?: Box[]; lager?: Lager }
-export interface Lage { gegenstaende: Gegenstand[]; boxen: Map<number, Box>; lager: Lager; verbindung: 'laedt' | 'da' | 'weg'; zuletzt: Date | null }
+export type { Anleitung, Ausleihe, Box, Gegenstand, Klaerung, Packliste, Position, Vormerkung } from './arten.ts';
+export interface Lage {
+  gegenstaende: Gegenstand[]; boxen: Map<number, Box>; lager: Lager; ausleihen: Ausleihe[]; packlisten: Packliste[]; anleitungen: Anleitung[]; vormerkungen: Vormerkung[]; klaerungen: Klaerung[];
+  bilder: Record<string, string>; vertrag: string | null; verbindung: 'laedt' | 'da' | 'weg'; zuletzt: Date | null;
+  /** Buchungen dieses Geräts, die der Server noch nicht hat */
+  wartend: Eingereiht[]; speicherVoll: boolean;
+}
+interface Roh { bereich: string; stand: string; gegenstaende: Map<number, Gegenstand>; boxen: Map<number, Box>; eintraege: Map<string, Eintrag>; bilder: Record<string, string>; vertrag: string | null; lager: Lager; ausleihen: Ausleihe[] | null; zuletzt: number }
 
 const ABSTAND = 4000;
-let stand = '';
-let gegenstaende = new Map<number, Gegenstand>();
-let boxen = new Map<number, Box>();
-const OHNE_LAGER: Lager = { regale: [], orte: [] };
-let lage: Lage = { gegenstaende: [], boxen, lager: OHNE_LAGER, verbindung: 'laedt', zuletzt: null };
+const leererStand = (): Roh => ({ bereich: BEREICH, stand: '', gegenstaende: new Map(), boxen: new Map(), eintraege: new Map(), bilder: {}, vertrag: null, lager: { regale: [], orte: [] }, ausleihen: null, zuletzt: 0 });
+let roh = leererStand();
+let alsTablet = false; // nur Tablets holen Ausleihen und merken sich den Stand
+let speicherVoll = false;
+let lage: Lage = rechnen('laedt');
 const hoerer = new Set<(l: Lage) => void>();
 let uhr: ReturnType<typeof setTimeout> | undefined;
 let laeuft: Promise<void> | null = null;
 
-function einordnen<T extends { id: number; geloescht: boolean }>(alt: Map<number, T>, neu: T[], alles: boolean): Map<number, T> {
-  const m = alles ? new Map<number, T>() : new Map(alt);
-  for (const x of neu) if (x.geloescht) m.delete(x.id); else m.set(x.id, x);
+function rechnen(verbindung: Lage['verbindung']): Lage {
+  const eintraege = <T,>(art: Eintrag['art']): T[] => [...roh.eintraege.values()].filter((e) => e.art === art && !e.geloescht).map((e) => ({ ...JSON.parse(e.inhalt), id: e.id }));
+  const wartend = wartende();
+  const x = ueberlagern([...roh.gegenstaende.values()], roh.ausleihen ?? [], wartend);
+  return {
+    gegenstaende: x.gegenstaende.sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true })), ausleihen: x.ausleihen, boxen: roh.boxen, lager: roh.lager, bilder: roh.bilder, vertrag: roh.vertrag,
+    packlisten: eintraege<Packliste>('packliste'), anleitungen: eintraege<Anleitung>('anleitung'), vormerkungen: eintraege<Vormerkung>('vormerkung').filter((v) => v.status === 'aktiv'), klaerungen: eintraege<Klaerung>('klaerung').filter((k) => !k.erledigt_am),
+    verbindung, zuletzt: roh.zuletzt ? new Date(roh.zuletzt) : null, wartend, speicherVoll,
+  };
+}
+const melden = () => { for (const h of hoerer) h(lage); };
+beiAenderung(() => { lage = rechnen(lage.verbindung); melden(); });
+
+function einordnen<S, T extends { geloescht: boolean }>(alt: Map<S, T>, neu: T[], alles: boolean, schluessel: (x: T) => S): Map<S, T> {
+  const m = alles ? new Map<S, T>() : new Map(alt);
+  for (const x of neu) if (x.geloescht) m.delete(schluessel(x)); else m.set(schluessel(x), x);
   return m;
 }
+const merken = () => { if (alsTablet) void standMerken('bestand', roh).then(() => { speicherVoll = false; }, () => { speicherVoll = true; }); };
+let gemerkt = 0;
 async function holen(): Promise<void> {
   try {
-    const a = await lesen<Antwort>(`bestand?seit=${encodeURIComponent(stand)}`);
-    if (!a.unveraendert) {
-      gegenstaende = einordnen(gegenstaende, a.gegenstaende!, a.alles!);
-      boxen = einordnen(boxen, a.boxen!, a.alles!);
-      stand = a.stand;
-      lage = { ...lage, gegenstaende: [...gegenstaende.values()].sort((x, y) => x.name.localeCompare(y.name, 'de', { numeric: true })), boxen, ...(a.lager ? { lager: a.lager } : {}) };
-    }
-    lage = { ...lage, verbindung: 'da', zuletzt: new Date() };
+    await nachtragen();
+    const a = await lesen<Bestandsantwort>(`bestand?seit=${encodeURIComponent(roh.stand)}`);
+    const neu = !a.unveraendert;
+    const ausleihen = alsTablet && (neu || !roh.ausleihen) ? (await lesen<{ ausleihen: Ausleihe[] }>('ausleihen')).ausleihen : roh.ausleihen; // erst wenn beides da ist, gilt der neue Stand
+    if (neu) roh = {
+      ...roh, stand: a.stand, gegenstaende: einordnen(roh.gegenstaende, a.gegenstaende, a.alles, (x) => x.id), boxen: einordnen(roh.boxen, a.boxen, a.alles, (x) => x.id), eintraege: einordnen(roh.eintraege, a.eintraege, a.alles, (x) => `${x.art}:${x.id}`),
+      bilder: a.alles ? a.bilder : { ...roh.bilder, ...a.bilder }, vertrag: a.vertrag === undefined ? roh.vertrag : a.vertrag, ...(a.lager ? { lager: a.lager } : {}),
+    };
+    roh = { ...roh, ausleihen, zuletzt: Date.now() };
+    if (neu || Date.now() - gemerkt > 60000) { gemerkt = Date.now(); merken(); }
+    lage = neu || lage.verbindung !== 'da' || lage.wartend.length ? rechnen('da') : { ...lage, zuletzt: new Date(roh.zuletzt) };
   } catch { lage = { ...lage, verbindung: 'weg' }; }
-  for (const h of hoerer) h(lage);
+  melden();
 }
 /** Sofort nachsehen, z. B. nach einer Buchung */
 export function auffrischen(): Promise<void> {
   clearTimeout(uhr);
-  laeuft ??= holen().finally(() => { laeuft = null; clearTimeout(uhr); if (hoerer.size) uhr = setTimeout(() => { if (document.hidden) uhr = setTimeout(auffrischen, ABSTAND); else void auffrischen(); }, ABSTAND); });
+  laeuft ??= holen().finally(() => { laeuft = null; clearTimeout(uhr); if (hoerer.size) uhr = setTimeout(() => { if (document.hidden && !wartende().length) uhr = setTimeout(auffrischen, ABSTAND); else void auffrischen(); }, ABSTAND); });
   return laeuft;
 }
-export function bestandVergessen(): void { stand = ''; gegenstaende = new Map(); boxen = new Map(); lage = { gegenstaende: [], boxen, lager: OHNE_LAGER, verbindung: 'laedt', zuletzt: null }; }
+/** Vor dem ersten Bild am Tablet: mit dem letzten Stand anfangen, falls gerade kein Internet da ist */
+export async function standLaden(tablet: boolean): Promise<void> {
+  alsTablet = tablet;
+  if (!tablet) return;
+  const da = await standLesen<Roh>('bestand').catch(() => undefined);
+  if (da && da.bereich === BEREICH && da.eintraege && !roh.stand) { roh = da; lage = rechnen('laedt'); }
+}
+export function bestandVergessen(): void { roh = leererStand(); offeneNamen.clear(); lage = rechnen('laedt'); void standVergessen().catch(() => undefined); }
 export function useBestand(): Lage {
   const [l, setzen] = useState(lage);
-  useEffect(() => { hoerer.add(setzen); void auffrischen(); return () => { hoerer.delete(setzen); if (!hoerer.size) clearTimeout(uhr); }; }, []);
+  useEffect(() => { hoerer.add(setzen); setzen(lage); void auffrischen(); return () => { hoerer.delete(setzen); if (!hoerer.size) clearTimeout(uhr); }; }, []);
   return l;
 }
-/** Wo etwas liegt. In einer Box gilt der Platz der Box */
-export const woLiegt = (g: Gegenstand, l: Lage): string => { const p = g.box ? l.boxen.get(g.box)?.platz : g.platz; return (p && platzText(p, l.lager)) || 'kein Platz eingetragen'; };
+
+// ---------- Nachsehen, auch ohne Internet ----------
+/** Der Platz eines Gegenstands. In einer Box gilt der Platz der Box */
+export const platzVon = (g: Pick<Gegenstand, 'box' | 'platz'>, l: Lage): string | null => (g.box ? l.boxen.get(g.box)?.platz : g.platz) ?? null;
+export const woLiegt = (g: Pick<Gegenstand, 'box' | 'platz'>, l: Lage): string => { const p = platzVon(g, l); return (p && platzText(p, l.lager)) || 'kein Platz eingetragen'; };
+export type Fund = { art: 'platz'; platz: string } | { art: 'box'; box: Box } | { art: 'gegenstand'; gegenstand: Gegenstand } | { art: 'packliste'; packliste: Packliste } | null;
+/** Was steckt hinter dem gescannten Code? Dieselbe Reihenfolge wie auf dem Server: Ein Platz geht vor */
+export function finden(code: string, l: Lage): Fund {
+  for (const form of scanFormen(code)) {
+    const platz = platzAusCode(form, l.lager); if (platz) return { art: 'platz', platz };
+    const box = [...l.boxen.values()].find((b) => codeForm(b.code) === form); if (box) return { art: 'box', box };
+    const gegenstand = l.gegenstaende.find((g) => g.code && codeForm(g.code) === form); if (gegenstand) return { art: 'gegenstand', gegenstand };
+    const packliste = l.packlisten.find((p) => p.barcode && codeForm(p.barcode) === form); if (packliste) return { art: 'packliste', packliste };
+  }
+  return null;
+}
+
+// ---------- Frühere Namen ----------
+export interface Person { name: string; letzte: string; anzahl: number }
+const offeneNamen = new Map<string, { name: string; datum: string }>();
+/** Öffnet die Namen früherer Ausleihen auf diesem Gerät. Ohne Internet gelten die zuletzt geholten */
+export async function personen(schluessel: Schluessel): Promise<Person[]> {
+  type Zeile = { zu: string; geheim: string; datum: string };
+  let liste: Zeile[];
+  try { liste = (await lesen<{ namen: Zeile[] }>('namen')).namen; void standMerken('namen', liste).catch(() => undefined); } catch { liste = await standLesen<Zeile[]>('namen').catch(() => undefined) ?? []; }
+  await Promise.all(liste.filter((z) => !offeneNamen.has(z.zu)).map(async (z) => { const x = await oeffnen<{ name?: string }>(z.geheim, schluessel, z.zu).catch(() => null); offeneNamen.set(z.zu, { name: x?.name?.trim().replace(/\s+/g, ' ') ?? '', datum: z.datum }); }));
+  const m = new Map<string, Person>();
+  for (const { name, datum } of [...offeneNamen.values()].filter((x) => x.name).sort((a, b) => a.datum.localeCompare(b.datum))) {
+    const k = name.toLowerCase(); const da = m.get(k);
+    m.set(k, { name: da && name === k ? da.name : name, letzte: datum, anzahl: (da?.anzahl ?? 0) + 1 }); // neueste Schreibweise, außer sie ist ganz klein geschrieben
+  }
+  return [...m.values()].sort((a, b) => b.letzte.localeCompare(a.letzte));
+}
+/** Erst ab zwei Buchstaben und nur am Wortanfang: So lässt sich nicht einfach nachlesen, wer schon alles da war */
+export const vorschlaege = (alle: Person[], getippt: string): Person[] => {
+  const t = getippt.trim().toLowerCase();
+  return t.length < 2 ? [] : alle.filter((p) => p.name.toLowerCase().split(/[\s–—-]+/).some((w) => w.startsWith(t)) || p.name.toLowerCase().startsWith(t)).slice(0, 8);
+};

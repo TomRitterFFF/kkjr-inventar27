@@ -20,15 +20,17 @@ final class Regeln {
   }
 
   /** Gleiche Gegenstände zusammenzählen. Schlüssel: 'gegenstand' oder 'position' */
-  private static function mengen(mixed $positionen, string $schluessel): array {
+  private static function mengen(mixed $positionen, string $schluessel, ?array &$verbraucht = null): array {
     if (!is_array($positionen) || !$positionen) nein(400, 'leer', $schluessel === 'gegenstand' ? 'Du hast noch nichts ausgewählt.' : 'Stell ein, wie viele Stück du zurückgibst.');
     if (count($positionen) > 500) nein(400, 'zu_viele', 'Das sind zu viele auf einmal.');
     $m = [];
     foreach ($positionen as $p) {
       $id = is_array($p) ? zahl($p[$schluessel] ?? null) : null;
       $n = is_array($p) ? zahl($p['menge'] ?? null) : null;
-      if (!$id || !$n || $n > self::HOECHSTMENGE) nein(400, 'menge', 'Eine Menge stimmt nicht.');
+      $v = $verbraucht === null ? 0 : zahl($p['verbraucht'] ?? 0);
+      if (!$id || $n === null || $v === null || $n + $v < 1 || $n + $v > self::HOECHSTMENGE) nein(400, 'menge', 'Eine Menge stimmt nicht.');
       $m[$id] = ($m[$id] ?? 0) + $n;
+      if ($v) $verbraucht[$id] = ($verbraucht[$id] ?? 0) + $v;
     }
     return $m;
   }
@@ -47,22 +49,79 @@ final class Regeln {
     return $m;
   }
 
+  /** Nachtragen nach einem Ausfall: Was jemand mitgenommen hat, geht vor. Es wird gebucht, und was nicht passt, steht unter „Zu klären“ */
+  public static function ausleiheNachtrag(mixed $positionen, array $bestand): array {
+    $m = self::mengen($positionen, 'gegenstand');
+    $klaeren = [];
+    foreach ($m as $id => $n) {
+      $g = $bestand[$id] ?? null;
+      if (!$g) { unset($m[$id]); $klaeren[] = ['art' => 'gibt_es_nicht', 'gegenstand' => $id, 'name' => null, 'menge' => $n]; continue; }
+      $frei = self::verfuegbar($g);
+      if ($n > $frei) $klaeren[] = ['art' => $g['status'] !== 'verfuegbar' || !empty($g['gesperrt']) ? 'nicht_ausleihbar' : 'nicht_frei', 'gegenstand' => $id, 'name' => $g['name'], 'menge' => $n - $frei];
+    }
+    return ['mengen' => $m, 'klaeren' => $klaeren];
+  }
+
   /**
-   * @param array $offen id => [vorgang, name, menge, menge_zurueck]: alle Positionen der betroffenen Ausleihen
-   * @return array{mengen: array, status: array} zurückgegebene Menge je Position, neuer Zustand je Ausleihe
+   * @param array $offen id => [vorgang, name, menge, menge_zurueck, verbrauch, box]: alle Positionen der betroffenen Ausleihen
+   * @return array{mengen: array, verbraucht: array, status: array} zurückgegeben und aufgebraucht je Position, neuer Zustand je Ausleihe
    */
   public static function rueckgabe(mixed $positionen, array $offen): array {
-    $m = self::mengen($positionen, 'position');
-    $rest = [];
+    $verbraucht = [];
+    $m = self::mengen($positionen, 'position', $verbraucht);
     foreach ($m as $id => $n) {
       $p = $offen[$id] ?? null;
       if (!$p) nein(404, 'gibt_es_nicht', 'Diese Ausleihe gibt es nicht.', ['position' => $id]);
+      if (isset($verbraucht[$id]) && empty($p['verbrauch'])) nein(400, 'kein_verbrauch', "„{$p['name']}“ ist kein Verbrauchsmaterial.", ['position' => $id]);
       $da = $p['menge'] - $p['menge_zurueck'];
-      if ($n > $da) nein(409, 'schon_zurueck', $da ? "Von „{$p['name']}“ " . self::noch($da) . " Stück ausgeliehen." : "„{$p['name']}“ ist schon zurückgegeben.", ['position' => $id, 'offen' => $da]);
-      $rest[$p['vorgang']] = 0;
+      if ($n + ($verbraucht[$id] ?? 0) > $da) nein(409, 'schon_zurueck', $da ? "Von „{$p['name']}“ " . self::noch($da) . " Stück ausgeliehen." : "„{$p['name']}“ ist schon zurückgegeben.", ['position' => $id, 'offen' => $da]);
     }
-    foreach ($offen as $id => $p) if (isset($rest[$p['vorgang']])) $rest[$p['vorgang']] += $p['menge'] - $p['menge_zurueck'] - ($m[$id] ?? 0);
-    return ['mengen' => $m, 'status' => array_map(fn ($r) => $r > 0 ? 'teilweise' : 'abgeschlossen', $rest)];
+    return self::abrechnen($m, $verbraucht, $offen);
+  }
+  /** Nachtragen nach einem Ausfall: Es zählt, was noch offen ist */
+  public static function rueckgabeNachtrag(mixed $positionen, array $offen): array {
+    $verbraucht = [];
+    $m = self::mengen($positionen, 'position', $verbraucht);
+    $klaeren = [];
+    foreach ($m as $id => $n) {
+      $p = $offen[$id] ?? null;
+      $v = empty($p['verbrauch']) ? 0 : $verbraucht[$id] ?? 0;
+      $da = $p ? $p['menge'] - $p['menge_zurueck'] : 0;
+      $zurueck = min($n, $da);
+      $weg = min($v, $da - $zurueck);
+      if ($n + $v > $zurueck + $weg) $klaeren[] = ['art' => $p ? 'schon_zurueck' : 'gibt_es_nicht', 'position' => $id, 'name' => $p['name'] ?? null, 'menge' => $n + $v - $zurueck - $weg];
+      if ($zurueck + $weg) $m[$id] = $zurueck; else unset($m[$id]);
+      if ($weg) $verbraucht[$id] = $weg; else unset($verbraucht[$id]);
+    }
+    return self::abrechnen($m, $verbraucht, $offen) + ['klaeren' => $klaeren];
+  }
+  /**
+   * Verbrauchsmaterial, das nicht zurückkommt, gilt als aufgebraucht, wenn es Teil dieser Rückgabe ist, seine Box gerade zurückkommt
+   * oder sonst nichts mehr offen ist. Sonst blieben Ausleihen für immer offen
+   */
+  private static function abrechnen(array $m, array $verbraucht, array $offen): array {
+    $rest = function (int $id) use (&$m, &$verbraucht, $offen): int { return $offen[$id]['menge'] - $offen[$id]['menge_zurueck'] - ($m[$id] ?? 0) - ($verbraucht[$id] ?? 0); };
+    $vorgaenge = $boxen = $status = [];
+    foreach ($m as $id => $_) { $vorgaenge[$offen[$id]['vorgang']] = true; if (!empty($offen[$id]['box'])) $boxen[$offen[$id]['box']] = true; }
+    foreach ($vorgaenge as $v => $_) {
+      $alle = array_keys(array_filter($offen, fn ($p) => $p['vorgang'] === $v));
+      $nurVerbrauch = !array_filter($alle, fn ($id) => $rest($id) && empty($offen[$id]['verbrauch']));
+      foreach ($alle as $id) if (!empty($offen[$id]['verbrauch']) && $rest($id) && ($nurVerbrauch || isset($m[$id]) || isset($boxen[$offen[$id]['box'] ?? 0]))) { $verbraucht[$id] = ($verbraucht[$id] ?? 0) + $rest($id); $m[$id] ??= 0; }
+      $status[$v] = array_filter($alle, $rest) ? 'teilweise' : 'abgeschlossen';
+    }
+    return ['mengen' => $m, 'verbraucht' => $verbraucht, 'status' => $status];
+  }
+
+  /**
+   * Wie viele Stück sind an jedem Tag von … bis frei? Wer überfällig ist oder keinen Rückgabetag hat, kommt vielleicht gar nicht: gilt als weg
+   * @param array $ausleihen [{ menge, bis }]   @param array $vormerkungen [{ menge, von, bis }]
+   */
+  public static function freiImZeitraum(array $g, array $ausleihen, array $vormerkungen, string $von, string $bis, string $heute): int {
+    if ($g['status'] !== 'verfuegbar' || !empty($g['gesperrt'])) return 0;
+    $weg = 0;
+    foreach ($ausleihen as $a) if (!$a['bis'] || $a['bis'] < $heute || $a['bis'] >= $von) $weg += $a['menge'];
+    foreach ($vormerkungen as $v) if ($v['von'] <= $bis && $v['bis'] >= $von) $weg += $v['menge'];
+    return max(0, $g['gesamtzahl'] - $weg);
   }
 
   /** Die Gesamtzahl darf nicht unter die ausgeliehene Menge fallen */
