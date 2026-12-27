@@ -29,7 +29,13 @@ name = lambda n: (n.get('text') or n.get('content-desc') or '').strip()
 def finden(muster, warten=20, pflicht=True):
     ende = time.time() + warten
     while True:
-        for n in baum():
+        alle = baum()
+        if any('Vollbildmodus' in name(n) or 'full screen' in name(n) for n in alle): # fragt Android einmal je App
+            ok = next((n for n in alle if re.search('^(Ok|Got it)$', name(n), re.I)), None)
+            if ok:
+                x1, y1, x2, y2 = map(int, re.findall(r'-?\d+', ok['bounds'])); print('  Android-Hinweis zum Vollbild mit „Ok“ bestätigt', flush=True)
+                sh(f'input tap {(x1 + x2) // 2} {(y1 + y2) // 2}'); time.sleep(2); continue
+        for n in alle:
             if re.search(muster, name(n)): return n
         if time.time() > ende:
             if pflicht: raise AssertionError(f'nicht gefunden: {muster}. Zu sehen: ' + ' | '.join(filter(None, map(name, baum())))[:700])
