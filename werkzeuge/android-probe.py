@@ -82,7 +82,7 @@ vorn = lambda: re.search(r'(?:topResumedActivity|mResumedActivity)=?:? ?Activity
 
 def start():
     hochfahren(); adb('root'); time.sleep(3); adb('wait-for-device')
-    sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run --force-renderer-accessibility' > /data/local/tmp/chrome-command-line")
+    sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line")
     sh(f'am set-debug-app --persistent {CHROME}')
     sh(f'pm grant {CHROME} android.permission.POST_NOTIFICATIONS')
     sh('settings put system screen_off_timeout 1800000; svc power stayon true')
