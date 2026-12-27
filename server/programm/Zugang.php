@@ -130,7 +130,15 @@ final class Zugang {
   // ---------- Statusseite ----------
   public function melden(array $ich, array $d): void {
     $lage = ['speicherFrei' => zahl($d['speicherFrei'] ?? null), 'wartend' => zahl($d['wartend'] ?? null) ?? 0];
+    if (is_array($d['probe'] ?? null)) $lage['probe'] = self::probe($d['probe']);
     frage($this->db, 'UPDATE geraete SET version = ?, lage = ?, gesehen = ? WHERE id = ?', [schlicht($d['version'] ?? '', 20), json_encode($lage), time(), $ich['id']]);
+  }
+  /** Ergebnis der Geräteprobe. Übernommen wird nur, was hier steht */
+  private static function probe(array $p): array {
+    $teile = []; $lauf = null;
+    foreach (['geraet', 'scanner', 'tastatur', 'etiketten', 'papier', 'kamera', 'neustart'] as $t) if (in_array($p['teile'][$t] ?? null, ['gut', 'schlecht'], true)) $teile[$t] = $p['teile'][$t];
+    if (is_array($p['lauf'] ?? null)) foreach (['tage', 'geraet', 'app', 'wir', 'offen', 'pausen', 'proben', 'fehler', 'programmfehler'] as $k) $lauf[$k] = zahl($p['lauf'][$k] ?? null) ?? 0;
+    return ['teile' => (object) $teile, 'neustart' => in_array($p['neustart'] ?? null, ['selbst', 'getippt'], true) ? $p['neustart'] : null, 'modell' => schlicht($p['modell'] ?? '', 60), 'lauf' => $lauf];
   }
   public function geraete(int $ich): array {
     $alle = frage($this->db, "SELECT g.id, g.name, g.konto, k.rolle, g.zustand, g.seit, g.gesehen, g.version, g.lage FROM geraete g JOIN konten k ON k.name = g.konto

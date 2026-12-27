@@ -5,6 +5,8 @@ kern/         Regeln und Prüffälle, die Server und Clients gemeinsam erfüllen
 server/       PHP und SQLite: Schnittstelle, Datenbank, Regeln, Anmeldung, Sicherung
 abgleich/     Gespräch mit dem Server, Speicher auf dem Gerät
 bausteine/    Knopf, Zeile, Fenster … und die Gestaltung. Zum Ansehen: #/baukasten
+geraet/       Scanner, Etikettendrucker, Strichcode, Dauerlauf
+probe/        Geräteprobe: Taugt das Tablet? Zum Ansehen: #/geraeteprobe
 start/        Einstieg, Anmelden, Einrichten
 kiosk/        Tablet          verwaltung/   Laptop und Smartphone
 werkzeuge/    Starten, Packen, Hochladen, Lasttest, Geheimnis-Suche

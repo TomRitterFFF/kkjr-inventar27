@@ -14,7 +14,7 @@ das Team verwaltet am Laptop oder Smartphone, alle sehen den Katalog.
 | Stufe | | Stand |
 |---|---|---|
 | 1 | Fundament: Server, Anmeldung, Prüfungen, Veröffentlichen, Baukasten | fertig, Lasttest am echten Webspace bestanden |
-| 2 | Geräteprobe: Drucken, Scanner, Etikettendrucker, Kamera | |
+| 2 | [Geräteprobe](docs/geraeteprobe.md): Drucken, Scanner, Etikettendrucker, Kamera | Testseite gebaut, Probe am echten Tablet steht aus |
 | 3 | Import der alten Daten | |
 | 4 | Tablet | |
 | 5 | Verwaltung | |

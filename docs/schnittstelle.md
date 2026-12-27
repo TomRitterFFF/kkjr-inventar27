@@ -20,7 +20,7 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `GET ausleihen` | tablet | Was gerade unterwegs ist |
 | `POST ausleihen` | tablet | `auftrag, positionen: [{ gegenstand, menge }], rueckgabeGeplant, geheim` |
 | `POST rueckgaben` | tablet | `auftrag, positionen` |
-| `POST melden` | tablet | Für die Statusseite: `version, speicherFrei, wartend` |
+| `POST melden` | tablet | Für die Statusseite: `version, speicherFrei, wartend`, dazu `probe` mit den Ergebnissen der Geräteprobe |
 | `POST abmelden` | tablet | |
 | `POST gegenstaende` | team | Neu. Den Barcode vergibt der Server |
 | `PUT gegenstaende/<id>` | team | Ändern, mit `fassung` |

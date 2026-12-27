@@ -198,9 +198,10 @@ describe('Sicherheit', () => {
   });
   test('Statusseite und gestohlenes Gerät', async () => {
     const weg = await anmelden(php.adresse, TABLET, 'Tablet gestohlen');
-    await weg.ruf('POST v1/melden', { version: '0.1.0', speicherFrei: 2048, wartend: 3 });
+    await weg.ruf('POST v1/melden', { version: '0.1.0', speicherFrei: 2048, wartend: 3, probe: { teile: { scanner: 'gut', kamera: 'vielleicht', fremd: 'gut' }, neustart: 'getippt', modell: 'WILDE <b>', lauf: { tage: 3, geraet: 1, app: -1, notiz: 'Name' } } });
     const s = (await leitung.ruf('GET v1/status')).o;
     expect(s.geraete.find((g: any) => g.id === weg.geraet)).toMatchObject({ name: 'Tablet gestohlen', rolle: 'tablet', version: '0.1.0', lage: { speicherFrei: 2048, wartend: 3 } });
+    expect(s.geraete.find((g: any) => g.id === weg.geraet).lage.probe).toEqual({ teile: { scanner: 'gut' }, neustart: 'getippt', modell: 'WILDE b', lauf: { tage: 3, geraet: 1, app: 0, wir: 0, offen: 0, pausen: 0, proben: 0, fehler: 0, programmfehler: 0 } });
     expect(JSON.stringify(s)).not.toContain('kennung');
     expect(s.sicherung).toMatch(/^\d{4}-/);
     expect((await leitung.ruf('POST v1/sperren', { geraet: weg.geraet })).s).toBe(200);

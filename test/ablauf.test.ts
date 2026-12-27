@@ -145,10 +145,19 @@ test('Zwei Laptops ändern dasselbe: der zweite sieht den neuen Stand, nichts wi
 });
 
 test('Statusseite zeigt die Tablets, ein gesperrtes fliegt sofort raus', async () => {
+  await t2.evaluate(() => { const t = Date.now(); localStorage.geraeteprobe = JSON.stringify({ teile: { scanner: 'gut', papier: 'schlecht' }, lauf: { seit: t - 2 * 86400000, letzter: t - 60000, ausfaelle: [], pausen: 0, laengstePause: 0, proben: 5, fehler: 0, programmfehler: 0, akku: null, laedt: null } }); });
+  const gemeldet = t2.waitForResponse((r) => r.url().includes('/v1/melden') && r.request().method() === 'POST');
+  await t2.goto('about:blank'); await t2.goto(u.adresse);
+  expect((await gemeldet).status()).toBe(200);
   await knopf(laptop, 'Geräte').click();
   await laptop.getByRole('button', { name: /Tablet im Lager/ }).click();
+  await laptop.getByText('2 von 7 geprüft, klappt nicht: Papierdrucker').waitFor();
+  await laptop.getByText('2 von 7 Tagen').waitFor();
   await laptop.getByText('Letzter Tagesstand auf dem Server').waitFor();
   await seite(laptop, 'verwaltung-geraete');
+  await t2.evaluate(() => localStorage.removeItem('geraeteprobe'));
+  await t2.goto('about:blank'); await t2.goto(u.adresse);
+  await t2.getByText('Was möchtest du tun?').waitFor();
   await knopf(laptop, 'Gerät sperren').click();
   await seite(laptop, 'verwaltung-sperren');
   await laptop.getByRole('dialog').getByRole('button', { name: 'Gerät sperren' }).click();

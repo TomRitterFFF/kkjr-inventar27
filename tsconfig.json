@@ -4,5 +4,5 @@
     "jsx": "react-jsx", "jsxImportSource": "preact", "strict": true, "noUnusedLocals": true, "noUnusedParameters": true, "noFallthroughCasesInSwitch": true,
     "noEmit": true, "allowJs": true, "checkJs": false, "skipLibCheck": true, "resolveJsonModule": true, "allowImportingTsExtensions": true, "types": ["vite/client", "node"]
   },
-  "include": ["kern", "abgleich", "bausteine", "start", "verwaltung", "test", "server/test"]
+  "include": ["kern", "abgleich", "bausteine", "geraet", "probe", "start", "kiosk", "verwaltung", "test", "server/test"]
 }

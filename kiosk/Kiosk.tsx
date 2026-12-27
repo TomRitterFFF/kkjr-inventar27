@@ -20,7 +20,7 @@ export function Kiosk({ sitzung, abmelden }: { sitzung: Sitzung; abmelden: () =>
   if (ort === 'ausleihen') return <Ausleihen sitzung={sitzung} zurStartseite={() => setOrt('start')} />;
   return (
     <Seite start rechts={<Knopf symbol="team" onClick={() => setFrage(true)}>Team</Knopf>}>
-      <div class="reihe"><h1 class="dehnen">Was möchtest du tun?</h1><span class="leise">Zum Üben, mit erfundenen Daten</span></div>
+      <div class="reihe"><h1 class="dehnen">Was möchtest du tun?</h1><span class="leise">Zum Üben, mit erfundenen Daten</span><Knopf symbol="geraet" onClick={() => { location.hash = '#/geraeteprobe'; }}>Geräteprobe</Knopf></div>
       <div class="kacheln"><Kachel symbol="hoch" titel="Etwas ausleihen" text="Gegenstand mitnehmen" onClick={() => setOrt('ausleihen')} />
         <Leer symbol="runter" titel="Etwas zurückgeben"><p>Kommt mit Stufe 4.</p></Leer></div>
       {frage && <Rueckfrage titel="Dieses Tablet abmelden?" text="Danach braucht ihr Benutzername und Passwort, um es wieder anzumelden." ok="Tablet abmelden" zu={() => setFrage(false)} ja={abmelden} />}

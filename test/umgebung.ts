@@ -7,7 +7,7 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { build } from 'vite';
 import { phpStarten } from '../werkzeuge/php-starten.js';
 
-const ARTEN: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const ARTEN: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 export async function umgebung(portApp: number, portServer: number, thema = 'kkjr') {
   const aus = mkdtempSync(path.join(os.tmpdir(), 'verleih-app-'));
   process.env.SERVER_ADRESSE = `http://localhost:${portServer}`;
@@ -22,12 +22,12 @@ export async function umgebung(portApp: number, portServer: number, thema = 'kkj
   await new Promise<void>((ok) => { app.listen(portApp, 'localhost', ok); });
   const adresse = `http://localhost:${portApp}`;
   const php = await phpStarten({ port: portServer, app: adresse, version: 'test' });
-  const browser: Browser = await chromium.launch();
+  const browser: Browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }); // nachgebildete Kamera
   const probleme: string[] = [];
   const geraet = async (breite = 1280, hoehe = 800): Promise<Page> => {
     const k = await browser.newContext({ viewport: { width: breite, height: hoehe }, deviceScaleFactor: process.env.BILDER ? 2 : 1, reducedMotion: 'reduce', locale: 'de-DE', timezoneId: 'Europe/Berlin' });
     const p = await k.newPage();
-    p.setDefaultTimeout(15000);
+    p.setDefaultTimeout(8000);
     p.on('pageerror', (e) => probleme.push(`Programmfehler: ${e.message}`));
     p.on('console', (m) => { if (m.type() === 'error' && !/status of (4\d\d|503)|ERR_(INTERNET_DISCONNECTED|FAILED)/.test(m.text())) probleme.push(`Konsole: ${m.text()}`); });
     return p;
