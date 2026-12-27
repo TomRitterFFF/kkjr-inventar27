@@ -1,0 +1,17 @@
+/* Spielt die gemeinsamen Prüffälle gegen die Regeln der Geräte durch. Das Gegenstück für den Server: server/test/faelle.php */
+import * as R from './regeln.ts';
+import faelle from './prueffaelle/regeln.json' with { type: 'json' };
+
+export type Antwort = { ergebnis: unknown } | { absage: string; text: string; mehr: unknown };
+const alsMap = <T>(o: object) => new Map(Object.entries(o).map(([k, v]) => [Number(k), v as T]));
+const alsObjekt = <T>(m: Map<number, T>) => Object.fromEntries(m);
+const antwort = (tun: () => unknown): Antwort => {
+  try { return { ergebnis: tun() }; } catch (e) { if (e instanceof R.Absage) return { absage: e.art, text: e.message, mehr: e.mehr }; throw e; }
+};
+export { faelle };
+export const antworten = (): Record<string, Antwort[]> => ({
+  ausleihe: faelle.ausleihe.map((f) => antwort(() => alsObjekt(R.ausleihe(f.positionen, alsMap(f.bestand))))),
+  rueckgabe: faelle.rueckgabe.map((f) => antwort(() => { const r = R.rueckgabe(f.positionen, alsMap(f.offen)); return { mengen: alsObjekt(r.mengen), status: alsObjekt(r.status) }; })),
+  gesamtzahl: faelle.gesamtzahl.map((f) => antwort(() => R.gesamtzahl(f.neu, f.ausgeliehen))),
+  code: faelle.code.map((f) => antwort(() => ({ code: R.code(f.code), form: R.codeForm(f.code) }))),
+});

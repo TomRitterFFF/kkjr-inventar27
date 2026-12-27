@@ -1,50 +1,25 @@
-# NIE ins Repository: Signaturschlüssel der Android-App und alles mit Zugangsdaten
+# NIE ins Repository: Schlüssel, Zugangsdaten, echte Daten
 *.keystore
 *.jks
 *.p12
 *.pem
 *.key
-SCHLUESSEL-GUT-AUFHEBEN.txt
 .env
 .env.*
-signing.properties
-local.properties
+*.sqlite
+*.sqlite-*
+EINRICHTUNGSCODE.txt
+/daten/
+/sicherungen/
 
-# erzeugt beim Veröffentlichen bzw. Bauen – lässt sich jederzeit neu herstellen
-/upload/
-/netlify-upload/
-/werkzeuge/netlify-upload/
-/.wrangler/
-/.veroeffentlicht.json
-*.apk
-*.aab
-*.idsig
-*.zip
+# lässt sich jederzeit neu erzeugen
+node_modules/
+/ausgabe/
+/server-ausgabe/
+/bilder-test/
+*.tsbuildinfo
 
-# mitgebrachte Programme (groß, kommen nicht aus diesem Projekt)
-/werkzeuge/wrangler/*
-!/werkzeuge/wrangler/package.json
-!/werkzeuge/wrangler/package-lock.json
-!/werkzeuge/wrangler/wrangler.jsonc
-/werkzeuge/platform-tools/
-
-# Android-App: nur der eigene Teil, nicht SDK, JDK, Node und Bau-Ergebnisse
-/werkzeuge/twa/*
-!/werkzeuge/twa/App-bauen.ps1
-!/werkzeuge/twa/eigener-code/
-!/werkzeuge/twa/app/
-/werkzeuge/twa/app/.gradle/
-/werkzeuge/twa/app/build/
-/werkzeuge/twa/app/app/build/
-/werkzeuge/twa/app/app-release-aligned.apk
-
-# persönliche Einstellungen von Claude Code
 .claude/settings.local.json
 CLAUDE.local.md
-
-node_modules/
-__pycache__/
 Thumbs.db
 desktop.ini
-/.wrangler-spiegel-test/
-/werkzeuge/spiegel/.wrangler/

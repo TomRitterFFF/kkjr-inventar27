@@ -1,32 +1,73 @@
-# Testet die App und stellt sie auf GitHub Pages online. Nur von Hand (Actions → Veröffentlichen → Run workflow), nur von main.
 name: Veröffentlichen
-on: workflow_dispatch
+run-name: Veröffentlichen ${{ inputs.fassung || github.ref_name }}
+on:
+  workflow_dispatch:
+    inputs:
+      fassung:
+        description: 'Leer lassen für die neueste. Zurück zur vorigen: deren Kennung eintragen (steht im Bericht des letzten Laufs).'
+        default: ''
 permissions:
   contents: read
 concurrency:
   group: veroeffentlichen
+  cancel-in-progress: false
 jobs:
   pruefen:
+    name: Prüfen
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm install --no-save --no-package-lock playwright && npx playwright install --with-deps chromium
-      - run: node werkzeuge/selbsttest-linux.js
-      - run: node werkzeuge/seite-bauen.js seite
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: seite }
-  online:
+    uses: ./.github/workflows/pruefen.yml
+    with: { fassung: '${{ inputs.fassung }}' }
+  server:
+    name: Server
     needs: pruefen
-    runs-on: ubuntu-latest
-    permissions: { pages: write, id-token: write }
-    environment:
-      name: github-pages
-      url: ${{ steps.seite.outputs.page_url }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: server
+    env:
+      SERVER_ADRESSE: ${{ vars.SERVER_ADRESSE }}
+      APP_ADRESSE: ${{ vars.APP_ADRESSE }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ inputs.fassung }}', persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - name: Ist alles eingetragen?
+        run: |
+          if [ -z "$SERVER_ADRESSE" ] || [ -z "$APP_ADRESSE" ]; then
+            echo "::error::Unter Settings → Secrets and variables → Actions → Variables fehlen SERVER_ADRESSE oder APP_ADRESSE. Siehe docs/einrichten.md, Schritt 4."; exit 1
+          fi
+      - run: sudo apt-get update -q && sudo apt-get install -y -q lftp
+      - run: node werkzeuge/server-bauen.js server-ausgabe "${SERVER_ADRESSE#https://}" "$APP_ADRESSE"
+      - run: node werkzeuge/geheimnisse-suchen.js server-ausgabe
+      - run: werkzeuge/server-hochladen.sh server-ausgabe
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_BENUTZER: ${{ secrets.FTP_BENUTZER }}
+          FTP_PASSWORT: ${{ secrets.FTP_PASSWORT }}
+      - run: node werkzeuge/server-nachsehen.js "$SERVER_ADRESSE" "$(cat server-ausgabe/aktuell.txt)" "$APP_ADRESSE"
+  app:
+    name: App
+    needs: server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: { contents: read, pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.seite.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ inputs.fassung }}', persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: npm run bauen
+        env:
+          SERVER_ADRESSE: ${{ vars.SERVER_ADRESSE }}
+          THEMA: ${{ vars.THEMA }}
+      - run: node werkzeuge/geheimnisse-suchen.js ausgabe
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with: { path: ausgabe }
       - id: seite
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - run: |
+          echo "## Veröffentlicht" >> "$GITHUB_STEP_SUMMARY"
+          echo "Kennung dieser Fassung: \`$(git rev-parse HEAD)\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Um später hierher zurückzukehren: Veröffentlichen → Run workflow → diese Kennung eintragen." >> "$GITHUB_STEP_SUMMARY"

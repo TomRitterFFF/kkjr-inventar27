@@ -1,0 +1,15 @@
+# Alles läuft über index.php. Daten und Programm sind von außen nicht erreichbar.
+Options -Indexes
+<IfModule mod_rewrite.c>
+RewriteEngine On
+# Let's Encrypt erneuert hier das Zertifikat
+RewriteRule ^\.well-known/acme-challenge/ - [L]
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+RewriteRule ^ index.php [L]
+</IfModule>
+<IfModule !mod_rewrite.c>
+Require all denied
+</IfModule>
