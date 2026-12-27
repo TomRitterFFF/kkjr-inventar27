@@ -62,8 +62,11 @@ def hochfahren(warten=420):
     while sh('getprop sys.boot_completed') != '1':
         if time.time() > ende: raise TimeoutError('Android startet nicht')
         time.sleep(2)
-    time.sleep(8); adb('reverse', 'tcp:5173', 'tcp:5173'); adb('reverse', 'tcp:8787', 'tcp:8787'); sh('input keyevent 82'); sh('wm dismiss-keyguard')
+    time.sleep(8); sh('input keyevent 82'); sh('wm dismiss-keyguard')
+def verbindung(): # „adb root“ und jeder Neustart trennen sie
+    for t in ('tcp:5173', 'tcp:8787'): adb('reverse', t, t)
 def oeffnen(weg=''):
+    verbindung()
     for _ in range(4): # kurz nach dem Hochfahren schluckt Android den Start manchmal
         t = sh(f"am start -W -a android.intent.action.VIEW -d '{ADRESSE}/{weg}' {CHROME}", 90); time.sleep(5)
         for _ in range(3):
@@ -101,6 +104,7 @@ def startbildschirm():
         wege.append(name(n)); tippen('^' + re.escape(name(n)) + '$'); time.sleep(3)
     time.sleep(8); return ' → '.join(wege) + ' · Pakete: ' + (sh('pm list packages | grep webapk') or 'keine WebAPK, nur Verknüpfung')
 def symbol():
+    verbindung()
     sh('input keyevent 3'); time.sleep(3)
     if not finden('^(Inventar|KKJR Inventar|Verleih.*)$', 8, False): sh('input swipe 1000 400 200 400'); time.sleep(2)
     tippen('^(Inventar|KKJR Inventar|Verleih.*)$'); time.sleep(6)
@@ -142,7 +146,7 @@ def kamera():
     time.sleep(4); tippen('Foto machen', 30); finden('Noch ein Foto'); bild('foto'); tippen('Ja, klappt'); return 'Foto gemacht'
 def neustart():
     tippen('^Neustart'); tippen('Neustart ausprobieren'); finden('Jetzt neu starten'); time.sleep(6)
-    adb('reboot'); time.sleep(15); hochfahren(); time.sleep(20)
+    adb('reboot'); time.sleep(15); hochfahren(); verbindung(); time.sleep(20)
     selbst = 'ja' if finden('Willkommen zurück', 5, False) else 'nein'
     if selbst == 'nein':
         symbol()
