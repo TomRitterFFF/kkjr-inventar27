@@ -1,7 +1,7 @@
 /* Hält den Dauerlauf in Gang, egal welche Seite offen ist: Lebenszeichen, wacher Bildschirm, regelmäßig Server und Speicher prüfen */
 import { dienst } from '../abgleich/server.ts';
 import { schlag, tage, TAKT, wiederDa, type Grund, type Lauf } from './dauerlauf.ts';
-import { probeAendern, probeLesen } from './merken.ts';
+import { ablage, holen, probeAendern, probeLesen, schreiben } from './merken.ts';
 
 interface Akku { level: number; charging: boolean }
 const lauf = (tun: (l: Lauf) => Lauf) => probeAendern((p) => (p.lauf ? { ...p, lauf: tun(p.lauf) } : p));
@@ -11,15 +11,12 @@ async function wachBleiben() {
   try { const s = await navigator.wakeLock.request('screen'); sperre = s; s.addEventListener('release', () => { sperre = undefined; }); } catch { /* z. B. Energiesparen */ }
 }
 /** Schreibt etwa so viel wie ein Foto und liest es zurück. Ein Tablet mit schwachem Speicher fällt dabei auf */
-async function speicherProbe() {
-  const db = await new Promise<IDBDatabase>((ok, nein) => { const r = indexedDB.open('geraeteprobe', 1); r.onupgradeneeded = () => r.result.createObjectStore('x'); r.onsuccess = () => ok(r.result); r.onerror = () => nein(r.error); });
-  try {
-    const soll = crypto.getRandomValues(new Uint8Array(60_000));
-    await new Promise<void>((ok, nein) => { const t = db.transaction('x', 'readwrite'); t.objectStore('x').put(soll, 1); t.oncomplete = () => ok(); t.onerror = t.onabort = () => nein(t.error); });
-    const ist = await new Promise<Uint8Array>((ok, nein) => { const r = db.transaction('x').objectStore('x').get(1); r.onsuccess = () => ok(r.result); r.onerror = () => nein(r.error); });
-    if (ist.length !== soll.length || ist.some((b, i) => b !== soll[i])) throw new Error('Speicher liefert etwas anderes zurück');
-  } finally { db.close(); }
-}
+const speicherProbe = () => ablage(async (db) => {
+  const soll = crypto.getRandomValues(new Uint8Array(60_000));
+  await schreiben(db, 1, soll);
+  const ist = await holen<Uint8Array>(db, 1);
+  if (ist.length !== soll.length || ist.some((b, i) => b !== soll[i])) throw new Error('Speicher liefert etwas anderes zurück');
+});
 async function pruefen() {
   let fehler = 0;
   await dienst().catch(() => { fehler++; });

@@ -155,7 +155,8 @@ test('Statusseite zeigt die Tablets, ein gesperrtes fliegt sofort raus', async (
   await laptop.getByText('2 von 7 Tagen').waitFor();
   await laptop.getByText('Letzter Tagesstand auf dem Server').waitFor();
   await seite(laptop, 'verwaltung-geraete');
-  await t2.evaluate(() => localStorage.removeItem('geraeteprobe'));
+  await t2.goto(`${u.adresse}/app.webmanifest`);
+  await t2.evaluate(() => new Promise((ok) => { localStorage.removeItem('geraeteprobe'); indexedDB.deleteDatabase('geraeteprobe').onsuccess = ok; }));
   await t2.goto('about:blank'); await t2.goto(u.adresse);
   await t2.getByText('Was möchtest du tun?').waitFor();
   await knopf(laptop, 'Gerät sperren').click();
