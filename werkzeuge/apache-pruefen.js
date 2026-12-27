@@ -4,7 +4,7 @@
  * Braucht Linux mit apache2 und dem PHP-Modul (libapache2-mod-php).
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { serverBauen } from './server-bauen.js';
@@ -15,13 +15,18 @@ const module = '/usr/lib/apache2/modules';
 const php = existsSync(module) && readdirSync(module).find((x) => /^libphp.*\.so$/.test(x));
 if (!php) { console.error('Apache mit PHP-Modul fehlt (apt-get install apache2 libapache2-mod-php).'); process.exit(2); }
 const port = 8795; const adresse = `http://localhost:${port}`;
-const o = mkdtempSync(path.join(os.tmpdir(), 'verleih-apache-')); const web = path.join(o, 'web');
+const o = mkdtempSync(path.join(os.tmpdir(), 'verleih-apache-')); const seite = path.join(o, 'seite'); const web = path.join(seite, 'verleih-server'); // im Ordner der Internetseite, wie bei Hetzner
 chmodSync(o, 0o755);
+mkdirSync(seite);
+// Wie WordPress: Alles Unbekannte geht an die Internetseite
+writeFileSync(path.join(seite, '.htaccess'), 'RewriteEngine On\nRewriteBase /\nRewriteRule ^index\\.php$ - [L]\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteCond %{REQUEST_FILENAME} !-d\nRewriteRule . /index.php [L]\n');
+writeFileSync(path.join(seite, 'index.php'), '<?php echo "Internetseite";');
 serverBauen(web, 'localhost', ['http://localhost:5173'], 'test');
 if (process.getuid?.() === 0) spawnSync('chown', ['-R', 'www-data:www-data', o]);
 writeFileSync(path.join(o, 'apache.conf'), `ServerRoot ${o}
 ServerName localhost
 Listen 127.0.0.1:${port}
+Listen 127.0.0.1:${port + 1}
 PidFile ${o}/pid
 ErrorLog ${o}/fehler.log
 ${process.getuid?.() === 0 ? 'User www-data\nGroup www-data' : ''}
@@ -32,7 +37,11 @@ MaxRequestWorkers ${plaetze}
 KeepAlive Off
 TypesConfig /etc/mime.types
 DocumentRoot ${web}
-<Directory ${web}>
+DirectoryIndex index.php
+<VirtualHost 127.0.0.1:${port + 1}>
+  DocumentRoot ${seite}
+</VirtualHost>
+<Directory ${seite}>
   AllowOverride All
   Require all granted
   <FilesMatch "\\.php$">
@@ -56,6 +65,13 @@ try {
   for (const d of [...dateien.map((x) => `daten/${x}`), 'daten/', 'daten', 'programm/test/Zugang.php', 'programm/test/einstellungen.php', 'programm/', 'aktuell.txt', '.htaccess', 'daten/../daten/EINRICHTUNGSCODE.txt', 'daten%2FEINRICHTUNGSCODE.txt', 'index.php/daten/EINRICHTUNGSCODE.txt']) {
     const a = await fetch(`${adresse}/${d}`, { headers: X }); const t = await a.text();
     pruef([400, 403, 404, 503].includes(a.status) && !/SQLite|<\?php|^[0-9A-F]{4}-/.test(t), `von außen gesperrt: ${d.replace(/[a-f0-9]{24}/, '…')} (${a.status})`);
+  }
+  // Derselbe Ordner über die Adresse der Internetseite
+  const umweg = `http://127.0.0.1:${port + 1}`;
+  pruef((await (await fetch(`${umweg}/`)).text()) === 'Internetseite', 'die Internetseite daneben läuft weiter');
+  for (const p of ['', 'v1', 'index.php', 'aktuell.txt', 'programm/test/einstellungen.php', ...dateien.map((x) => `daten/${x}`)]) {
+    const a = await fetch(`${umweg}/verleih-server/${p}`, { headers: X }); const t = await a.text();
+    pruef([400, 403, 404].includes(a.status) && !/SQLite|<\?php|^[0-9A-F]{4}-|"dienst"/.test(t), `über die Internetseite gesperrt: ${p.replace(/[a-f0-9]{24}/, '…') || '/'} (${a.status})`);
   }
   // Einrichten und mit der Anmeldung etwas lesen: Manche Webserver reichen die Kopfzeile nicht an PHP weiter
   const S = await import('../kern/schluessel.ts'); const { readFileSync } = await import('node:fs');

@@ -19,9 +19,9 @@ set ssl:verify-certificate true
 set net:timeout 20
 set net:max-retries 3
 open --user '$FTP_BENUTZER' --env-password ftp://$FTP_SERVER
-put -O / .htaccess
-mirror --reverse --no-perms --no-symlinks programm/$version /programm/$version
-put -O / index.php
-put -O / aktuell.txt
+put .htaccess
+mirror --reverse --no-perms --no-symlinks programm/$version programm/$version
+put index.php
+put aktuell.txt
 "
 echo "Server $version ist hochgeladen."
