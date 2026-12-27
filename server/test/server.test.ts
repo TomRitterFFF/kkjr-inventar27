@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { phpStarten } from '../../werkzeuge/php-starten.js';
@@ -172,7 +173,8 @@ describe('Sicherheit', () => {
   });
   test('Nur von der eigenen App und nur unter der eigenen Adresse', async () => {
     expect((await ruf(php.adresse, 'GET v1', undefined, { Origin: 'https://boese.example' })).s).toBe(403);
-    expect((await ruf(php.adresse.replace('localhost', '127.0.0.1'), 'GET v1')).s).toBe(403);
+    // Mit fremder Adresse in der Kopfzeile, wie über die Internetseite daneben. fetch erlaubt das nicht
+    expect(await new Promise((ok, schlecht) => { http.get(`${php.adresse}/v1`, { headers: { Host: 'www.example.org' } }, (r) => { r.resume(); ok(r.statusCode); }).on('error', schlecht); })).toBe(403);
     expect((await ruf(php.adresse, 'GET v1')).h.get('access-control-allow-origin')).toBe(APP);
   });
   test('Einrichten geht nur einmal und nur mit dem Code vom Webspace', async () => {

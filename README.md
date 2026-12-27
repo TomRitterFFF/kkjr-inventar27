@@ -4,7 +4,7 @@ Inventar und Verleih für Jugendarbeit, Vereine und Ehrenamt. Jugendliche leihen
 das Team verwaltet am Laptop oder Smartphone, alle sehen den Katalog.
 
 > **In Entwicklung.** Fertig ist Stufe 1, das Fundament. Zum echten Arbeiten taugt die App erst ab Version 1.0, bis dahin läuft sie nur mit Übungsdaten.
-> Die bisherige App ohne Server bleibt unter der Markierung [`alt-2.13.29`](../../tree/alt-2.13.29) erhalten.
+> Die bisherige App ohne Server bleibt [in der Vorgeschichte](../../tree/70171b14dd6bb7f00ca85c4857231042a5831a28) erhalten (Stand 2.13.29).
 
 * **Ein Server, viele Geräte.** Tablets, Laptops und Smartphones sehen denselben Stand. Das letzte Stück bekommt genau ein Gerät.
 * **Euer eigener Server.** Ein einfacher Webspace mit PHP genügt.
