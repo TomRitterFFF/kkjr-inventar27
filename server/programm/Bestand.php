@@ -38,9 +38,14 @@ final class Bestand {
        fassung INTEGER NOT NULL DEFAULT 1, stand INTEGER NOT NULL, geloescht INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (art, id));
      CREATE TABLE einstellungen (name TEXT PRIMARY KEY, inhalt TEXT NOT NULL DEFAULT 'null', geheim TEXT, fassung INTEGER NOT NULL DEFAULT 1, stand INTEGER NOT NULL);
      CREATE TABLE bilder (name TEXT PRIMARY KEY, foto TEXT, geheim TEXT, stand INTEGER NOT NULL)",
+    // Verwaltung: Notizen sind an den Auftrag gebunden, mit dem sie kamen (ohne „zu“ an box:<id> oder gegenstand:<id>). Dazu, was wann geändert wurde
+    "ALTER TABLE boxen ADD COLUMN zu TEXT;
+     ALTER TABLE gegenstaende ADD COLUMN zu TEXT;
+     CREATE TABLE aenderungen (id INTEGER PRIMARY KEY AUTOINCREMENT, art TEXT NOT NULL, ziel INTEGER NOT NULL, zeit TEXT NOT NULL, was TEXT NOT NULL);
+     CREATE INDEX aenderungen_ziel ON aenderungen (art, ziel)",
   ];
   /** Alles, was Übungsdaten und Übernahme ersetzen. Reihenfolge zum Leeren: Verweise zuerst */
-  const INHALT = ['positionen', 'vorgaenge', 'gegenstaende', 'boxen', 'codes', 'eintraege', 'einstellungen', 'bilder'];
+  const INHALT = ['positionen', 'vorgaenge', 'gegenstaende', 'boxen', 'codes', 'eintraege', 'einstellungen', 'bilder', 'aenderungen'];
   const MAX_FOTO = 2 * 1024 * 1024;
   const PLATZ_FOTOS = 3 * 1024 ** 3;
   const FOTO = '/^[a-f0-9]{64}$/';
@@ -59,7 +64,7 @@ final class Bestand {
    * Reihe wechselt, wenn alles ersetzt oder eine Sicherung zurückgeholt wird. Dann holen die Geräte alles neu, statt Änderungen zu verpassen.
    * Das Datum gehört dazu, weil über Nacht eine Prüfung überfällig werden kann, ohne dass jemand etwas ändert
    */
-  private function standText(): string { return merker($this->db, 'reihe') . '.' . merker($this->db, 'stand') . '.' . heute(); }
+  public function standText(): string { return merker($this->db, 'reihe') . '.' . merker($this->db, 'stand') . '.' . heute(); }
   /** Ab welcher Zahl ist etwas neu? 0 = alles holen */
   private function ab(string $seit): int { [$reihe, $n, $tag] = explode('.', $seit . '..'); return $reihe === merker($this->db, 'reihe') && $tag === heute() ? (int) $n : 0; }
 
@@ -73,7 +78,7 @@ final class Bestand {
     }, frage($this->db, 'SELECT g.id, g.code, g.name, g.gesamtzahl, g.box, g.platz, g.status, g.beschreibung, g.foto, g.unterwegs, g.fassung, g.geloescht, g.mehr, b.mehr AS box_mehr, ' . self::GELIEHEN . " AS ausgeliehen FROM gegenstaende g LEFT JOIN boxen b ON b.id = g.box WHERE $wo ORDER BY g.id", $werte)->fetchAll());
   }
   private static function pruefungen(?string $mehr): array { $p = $mehr && str_contains($mehr, '"pruefungen"') ? json_decode($mehr, true)['pruefungen'] ?? null : null; return is_array($p) ? $p : []; }
-  private function gegenstand(int $id): array { return $this->gegenstaende('g.id = ? AND g.geloescht = 0', [$id])[0] ?? nein(404, 'gibt_es_nicht', 'Diesen Gegenstand gibt es nicht mehr.'); }
+  public function gegenstand(int $id): array { return $this->gegenstaende('g.id = ? AND g.geloescht = 0', [$id])[0] ?? nein(404, 'gibt_es_nicht', 'Diesen Gegenstand gibt es nicht mehr.'); }
 
   /** Regale und sonstige Orte */
   public function lager(): array { return (array) json_decode((string) frage($this->db, "SELECT inhalt FROM einstellungen WHERE name = 'lager'")->fetchColumn(), true) + ['regale' => [], 'orte' => []]; }
@@ -119,12 +124,12 @@ final class Bestand {
     });
   }
   public function offeneAusleihen(string $seit = ''): array {
-    return lesend($this->db, function () use ($seit) {
-      if ($seit !== '' && $seit === $this->standText()) return ['stand' => $seit, 'unveraendert' => true];
-      $v = frage($this->db, "SELECT id, auftrag, datum, status, rueckgabe_geplant, geheim FROM vorgaenge WHERE art = 'ausleihe' AND status IN ('offen', 'teilweise') ORDER BY id")->fetchAll();
-      $p = frage($this->db, "SELECT p.vorgang, p.id, p.gegenstand, p.name, p.menge, p.menge_zurueck FROM positionen p JOIN vorgaenge v ON v.id = p.vorgang WHERE v.art = 'ausleihe' AND v.status IN ('offen', 'teilweise') ORDER BY p.id")->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_ASSOC);
-      return ['stand' => $this->standText(), 'ausleihen' => array_map(fn ($x) => $x + ['positionen' => $p[$x['id']] ?? []], $v)];
-    });
+    return lesend($this->db, fn () => $seit !== '' && $seit === $this->standText() ? ['stand' => $seit, 'unveraendert' => true] : ['stand' => $this->standText(), 'ausleihen' => $this->offene()]);
+  }
+  public function offene(): array {
+    $v = frage($this->db, "SELECT id, auftrag, datum, status, rueckgabe_geplant, geheim FROM vorgaenge WHERE art = 'ausleihe' AND status IN ('offen', 'teilweise') ORDER BY id")->fetchAll();
+    $p = frage($this->db, "SELECT p.vorgang, p.id, p.gegenstand, p.name, p.menge, p.menge_zurueck FROM positionen p JOIN vorgaenge v ON v.id = p.vorgang WHERE v.art = 'ausleihe' AND v.status IN ('offen', 'teilweise') ORDER BY p.id")->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_ASSOC);
+    return array_map(fn ($x) => $x + ['positionen' => $p[$x['id']] ?? []], $v);
   }
 
   /** Frühere Namen, nur verschlüsselt. Das Tablet öffnet sie und schlägt sie ab zwei Buchstaben vor */
@@ -140,17 +145,17 @@ final class Bestand {
     $z = $d['zeit'] ?? null;
     return self::nachtrag() && is_string($z) && preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/D', $z) && $z <= jetzt() && $z >= date('Y-m-d H:i:s', time() - 60 * 86400) ? $z : jetzt();
   }
-  private function eintragNeu(string $art, array $inhalt, ?string $geheim, ?string $zu, int $stand): int {
+  public function eintragNeu(string $art, array $inhalt, ?string $geheim, ?string $zu, int $stand): int {
     $id = (int) frage($this->db, 'SELECT COALESCE(MAX(id), 0) + 1 FROM eintraege WHERE art = ?', [$art])->fetchColumn();
     frage($this->db, 'INSERT INTO eintraege (art, id, inhalt, geheim, zu, stand) VALUES (?, ?, ?, ?, ?, ?)', [$art, $id, self::alsText($inhalt), $geheim, $zu, $stand]);
     return $id;
   }
-  private function eintragErgaenzen(string $art, int $id, array $neu, int $stand): void {
+  public function eintragErgaenzen(string $art, int $id, array $neu, int $stand): void {
     $alt = json_decode((string) frage($this->db, 'SELECT inhalt FROM eintraege WHERE art = ? AND id = ?', [$art, $id])->fetchColumn()) ?? new stdClass; // als Objekt: aus {} würde sonst []
     foreach ($neu as $k => $v) $alt->$k = $v;
     frage($this->db, 'UPDATE eintraege SET inhalt = ?, stand = ?, fassung = fassung + 1 WHERE art = ? AND id = ?', [self::alsText($alt), $stand, $art, $id]);
   }
-  private static function alsText(array|object $x): string { return json_encode($x ?: new stdClass, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR); }
+  public static function alsText(array|object $x): string { return json_encode($x ?: new stdClass, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR); }
   /** Passte beim Nachtragen etwas nicht zusammen, erfährt es das Team. Ohne Namen von Menschen */
   private function zuKlaeren(array $punkte, string $was, ?int $vorgang, string $wann, int $stand): array {
     if (!$punkte) return [];
@@ -223,7 +228,7 @@ final class Bestand {
     return $ids ? array_column($this->gegenstaende('g.geloescht = 0 AND g.id IN (' . implode(',', $ids) . ')'), null, 'id') : [];
   }
   /** @return int[] höchstens 500 gültige Nummern, jede einmal */
-  private static function nummern(mixed $x): array { return is_array($x) ? array_values(array_unique(array_filter(array_map('zahl', array_slice($x, 0, 500))))) : []; }
+  public static function nummern(mixed $x): array { return is_array($x) ? array_values(array_unique(array_filter(array_map('zahl', array_slice($x, 0, 500))))) : []; }
   private function eintrag(string $art, int $id): ?object { $t = frage($this->db, 'SELECT inhalt FROM eintraege WHERE art = ? AND id = ? AND geloescht = 0', [$art, $id])->fetchColumn(); return $t === false ? null : json_decode($t) ?? new stdClass; }
 
   /** positionen: [{ position, menge, verbraucht }]. Statt position geht auch { ausleihe: Auftragsnummer, gegenstand }, denn nach einem Ausfall kennt das Tablet die Nummer noch nicht */
@@ -293,40 +298,6 @@ final class Bestand {
       if (!$this->eintrag('klaerung', $id)) nein(404, 'gibt_es_nicht', 'Diesen Punkt gibt es nicht mehr.');
       $this->eintragErgaenzen('klaerung', $id, ['erledigt_am' => jetzt()], $stand);
       return ['ok' => true];
-    });
-  }
-
-  // ---------- Verwalten ----------
-  private function codeSetzen(string $art, int $id, ?string $code): void {
-    frage($this->db, 'DELETE FROM codes WHERE art = ? AND ziel = ?', [$art, $id]);
-    if ($code === null) return;
-    if (!frage($this->db, 'INSERT OR IGNORE INTO codes VALUES (?, ?, ?)', [Regeln::codeForm($code), $art, $id])->rowCount()) nein(409, 'code_vergeben', "Den Barcode „{$code}“ gibt es schon.");
-  }
-  /** Neu anlegen ($id = null) oder ändern. Einen neuen Barcode vergibt nur der Server, so entsteht keiner doppelt */
-  public function gegenstandSpeichern(?int $id, array $d, array $ich): array {
-    return $this->auftrag($d, $ich, function (string $nr, int $stand) use ($id, $d) {
-      $alt = $id === null ? null : $this->gegenstand($id);
-      if ($alt && zahl($d['fassung'] ?? null) !== $alt['fassung']) nein(409, 'veraltet', 'Jemand anderes hat das gerade geändert. Schaut euch den neuen Stand an und ändert dann noch einmal.', ['gegenstand' => $alt]);
-      $wert = fn (string $k, mixed $sonst) => array_key_exists($k, $d) ? $d[$k] : ($alt[$k] ?? $sonst);
-      $name = text(['x' => $wert('name', '')], 'x', 120);
-      if ($name === '') nein(400, 'name', 'Der Name fehlt.');
-      $gesamt = Regeln::gesamtzahl($wert('gesamtzahl', 1), $alt['ausgeliehen'] ?? 0);
-      $status = $wert('status', 'verfuegbar');
-      if (!in_array($status, ['verfuegbar', 'defekt', 'ausgemustert'], true)) nein(400, 'status', 'Diesen Zustand gibt es nicht.');
-      $box = $wert('box', null);
-      if ($box !== null && !frage($this->db, 'SELECT 1 FROM boxen WHERE id = ? AND geloescht = 0', [zahl($box) ?? 0])->fetchColumn()) nein(404, 'gibt_es_nicht', 'Diese Box gibt es nicht mehr.');
-      $foto = $wert('foto', null);
-      if ($foto !== null && (!is_string($foto) || !frage($this->db, 'SELECT 1 FROM fotos WHERE id = ?', [$foto])->fetchColumn())) nein(400, 'foto', 'Dieses Foto gibt es nicht.');
-      $code = $wert('code', null);
-      if ($code === 'neu') $code = Regeln::naechsterCode('ART', $this->db->query('SELECT form FROM codes')->fetchAll(PDO::FETCH_COLUMN));
-      elseif ($code !== null) $code = Regeln::code(is_string($code) ? $code : '');
-      $platz = $box === null ? (text(['x' => $wert('platz', null)], 'x', 80) ?: null) : null; // in einer Box gilt der Platz der Box
-      $beschreibung = text(['x' => $wert('beschreibung', null)], 'x', 4000) ?: null;
-      $werte = [$name, $gesamt, $status, $box, $platz, $beschreibung, $foto, $wert('unterwegs', true) ? 1 : 0, $code, $stand];
-      if ($alt) frage($this->db, 'UPDATE gegenstaende SET name = ?, gesamtzahl = ?, status = ?, box = ?, platz = ?, beschreibung = ?, foto = ?, unterwegs = ?, code = ?, stand = ?, fassung = fassung + 1 WHERE id = ?', [...$werte, $id]);
-      else { frage($this->db, 'INSERT INTO gegenstaende (name, gesamtzahl, status, box, platz, beschreibung, foto, unterwegs, code, stand) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', $werte); $id = (int) $this->db->lastInsertId(); }
-      $this->codeSetzen('gegenstand', $id, $code);
-      return ['gegenstand' => $this->gegenstand($id)];
     });
   }
 

@@ -19,4 +19,6 @@ echo json_encode([
   'platz' => array_map(fn ($x) => antwort(function () use ($x) { $p = Regeln::platzAusCode(Regeln::codeForm($x['code']), $x['lager']); return $p === null ? null : ['platz' => $p, 'text' => Regeln::platzText($p, $x['lager'])]; }), $f['platz']),
   'platzText' => array_map(fn ($x) => antwort(fn () => Regeln::platzText($x['platz'], $x['lager'])), $f['platzText']),
   'naechsterCode' => array_map(fn ($x) => antwort(fn () => Regeln::naechsterCode($x['praefix'], $x['codes'])), $f['naechsterCode']),
+  'pin' => array_map(fn ($x) => antwort(fn () => Regeln::pin($x['pin'])), $f['pin']),
+  'lager' => array_map(fn ($x) => antwort(fn () => Regeln::lager($x['alt'], $x['neu'], $x['belegt'])), $f['lager']),
 ], JSON_UNESCAPED_UNICODE);

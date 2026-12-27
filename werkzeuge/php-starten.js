@@ -5,14 +5,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { serverBauen } from './server-bauen.js';
 
-/** @param {{ port: number, app: string | string[], daten?: string, arbeiter?: number, version?: string }} angaben */
-export async function phpStarten({ port, app, daten, arbeiter = 6, version }) {
+/** @param {{ port: number, app: string | string[], daten?: string, arbeiter?: number, version?: string, mails?: string }} angaben   mails: Datei, in der verschickte Mails landen statt im Netz */
+export async function phpStarten({ port, app, daten, arbeiter = 6, version, mails = '/dev/null' }) {
   const ordner = mkdtempSync(path.join(os.tmpdir(), 'verleih-server-'));
   serverBauen(ordner, 'localhost', [app].flat(), version);
   // Nur dieser Starter lässt den Test den Anschluss vorgeben, sonst wäre die Bremse nicht prüfbar
   const starter = path.join(ordner, 'starter.php');
   writeFileSync(starter, "<?php if (isset($_SERVER['HTTP_X_TEST_ANSCHLUSS'])) $_SERVER['REMOTE_ADDR'] = $_SERVER['HTTP_X_TEST_ANSCHLUSS']; require __DIR__ . '/index.php';");
-  const kind = spawn(process.env.PHP || 'php', ['-S', `localhost:${port}`, '-t', ordner, starter], { env: { ...process.env, VERLEIH_ORDNER: daten ?? path.join(ordner, 'daten'), PHP_CLI_SERVER_WORKERS: String(arbeiter) }, stdio: ['ignore', 'ignore', 'pipe'], detached: true });
+  const kind = spawn(process.env.PHP || 'php', ['-d', `sendmail_path=cat >> ${mails}`, '-S', `localhost:${port}`, '-t', ordner, starter], { env: { ...process.env, VERLEIH_ORDNER: daten ?? path.join(ordner, 'daten'), PHP_CLI_SERVER_WORKERS: String(arbeiter) }, stdio: ['ignore', 'ignore', 'pipe'], detached: true });
   let protokoll = '';
   kind.stderr.on('data', (d) => { protokoll = (protokoll + d).slice(-20000); });
   const adresse = `http://localhost:${port}`;

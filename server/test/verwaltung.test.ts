@@ -1,0 +1,163 @@
+/* Stufe 5 auf dem Server: verwalten, PIN am Tablet, Kopien und Zurückholen, Mails ohne Namen */
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { phpStarten } from '../../werkzeuge/php-starten.js';
+import * as S from '../../kern/schluessel.ts';
+import { alsDatei, einlesenVorbereiten, pruefen, zumOeffnen, type Kopie } from '../../importieren/sicherung.ts';
+import { anmelden, APP, auftrag, einrichten, ruf, TABLET, TEAM, type Geraet, type Server } from './hilfe.ts';
+
+const ordner = mkdtempSync(path.join(os.tmpdir(), 'verleih-mails-')); const mails = path.join(ordner, 'mails.txt');
+const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'));
+let php: Server; let leitung: Geraet; let team: Geraet; let tablet: Geraet; let schloss: string; let papier: string;
+const tu = (g: Geraet, weg: string, d: object) => g.ruf(weg, { auftrag: auftrag(), ...d });
+const verwaltung = async () => (await team.ruf('GET v1/verwaltung')).o;
+const bestand = async () => (await team.ruf('GET v1/bestand')).o;
+const mailText = () => (existsSync(mails) ? readFileSync(mails, 'utf8') : '');
+
+beforeAll(async () => {
+  php = await phpStarten({ port: 8803, app: APP, version: 'test', mails });
+  ({ leitung, schloss, papier } = await einrichten(php));
+  [team, tablet] = await Promise.all([anmelden(php.adresse, TEAM, 'Laptop'), anmelden(php.adresse, TABLET, 'Tablet')]);
+  await tu(team, 'PUT v1/einstellungen', { name: 'lager', fassung: 0, inhalt: { regale: [{ id: 'A', name: 'Regal A', ebenen: 5 }], orte: [{ id: 'o1', name: 'Garage' }] } });
+});
+afterAll(() => { const p = php?.probleme(); php?.ende(); expect(p).toEqual([]); });
+
+describe('Bestand verwalten', () => {
+  test('Box mit Prüftermin sperrt ihren Inhalt, volle Box lässt sich nicht löschen', async () => {
+    const b = await tu(team, 'POST v1/boxen', { name: 'Kletterkiste', platz: 'R:A:2', mehr: { pruefungen: [{ id: 'p1', bezeichnung: 'Sichtprüfung', faellig: '2020-01-01', sperren: true }] } });
+    expect(b).toMatchObject({ s: 201, o: { box: { code: 'BOX-0001' } } });
+    const g = (await tu(team, 'POST v1/gegenstaende', { name: 'Seil', code: 'neu', box: b.o.box.id })).o.gegenstand;
+    expect(g).toMatchObject({ gesperrt: true, frei: 0, code: 'ART-0001' });
+    expect(await tu(team, 'POST v1/loeschen', { art: 'box', id: b.o.box.id, fassung: 1 })).toMatchObject({ s: 409, o: { art: 'nicht_leer' } });
+    expect(await tu(team, `PUT v1/boxen/${b.o.box.id}`, { fassung: 7, name: 'X' })).toMatchObject({ s: 409, o: { art: 'veraltet' } });
+    const { stand } = await bestand();
+    expect((await tu(team, `PUT v1/boxen/${b.o.box.id}`, { fassung: 1, mehr: { pruefungen: null } })).s).toBe(200);
+    expect((await team.ruf(`GET v1/bestand?seit=${stand}`)).o.gegenstaende).toMatchObject([{ id: g.id, gesperrt: false, frei: 1 }]);
+    expect((await tu(team, 'POST v1/umraeumen', { platz: 'O:o1', gegenstaende: [g.id] })).o).toMatchObject({ anzahl: 1, wohin: 'Garage' });
+    expect((await tu(team, 'POST v1/loeschen', { art: 'box', id: b.o.box.id, fassung: 2 })).s).toBe(200);
+    expect((await team.ruf('POST v1/nachschlagen', { codes: ['BOX-0001'] })).o.treffer[0].art).toBe(null);
+    expect((await team.ruf(`GET v1/historie?art=gegenstand&id=${g.id}`)).o.historie.map((h: any) => h.was)).toEqual(['Umgeräumt: → Garage', 'Angelegt']);
+  });
+  test('Weitere Angaben: nur bekannte, Notizen nur verschlüsselt', async () => {
+    const nr = auftrag();
+    const r = await team.ruf('POST v1/gegenstaende', { auftrag: nr, name: 'Roman', code: '9783161484100', mehr: { art: 'buch', buch: { isbn: '9783161484100', autoren: 'Beispiel', seiten: 12 }, preis: 9.5, mindestbestand: 2 }, geheim: await S.verschliessen({ anmerkungen: 'von Frau Muster geschenkt' }, schloss, nr) });
+    expect(r.o.gegenstand).toMatchObject({ art: 'buch', autoren: 'Beispiel' });
+    const v = (await verwaltung()).gegenstaende.find((x: any) => x.id === r.o.gegenstand.id);
+    expect(JSON.parse(v.mehr)).toMatchObject({ preis: 9.5, mindestbestand: 2 });
+    expect(await S.oeffnen(v.geheim, leitung.schluessel!, v.zu)).toEqual({ anmerkungen: 'von Frau Muster geschenkt' });
+    for (const mehr of [{ anmerkungen: 'offen' }, { buch: { widmung: 'für Anna' } }, { preis: 'viel' }, { art: 'auto' }]) expect((await tu(team, 'POST v1/gegenstaende', { name: 'X', mehr })).s).toBe(400);
+    expect(await tu(team, 'POST v1/gegenstaende', { name: 'X', geheim: 'Klartext' })).toMatchObject({ s: 400, o: { art: 'geheim' } });
+  });
+  test('Ausgeliehenes lässt sich weder löschen noch ausmustern', async () => {
+    const g = (await tu(team, 'POST v1/gegenstaende', { name: 'Trommel', code: 'neu' })).o.gegenstand; const nr = auftrag();
+    const a = await tablet.ruf('POST v1/ausleihen', { auftrag: nr, positionen: [{ gegenstand: g.id, menge: 1 }], rueckgabeGeplant: '2099-01-01', geheim: await S.verschliessen({ name: 'Jugendclub Muster' }, schloss, nr) });
+    expect(await tu(team, 'POST v1/loeschen', { art: 'gegenstand', id: g.id, fassung: 1 })).toMatchObject({ s: 409, o: { art: 'noch_ausgeliehen' } });
+    expect(await tu(team, `PUT v1/gegenstaende/${g.id}`, { fassung: 1, status: 'ausgemustert' })).toMatchObject({ s: 409, o: { art: 'noch_ausgeliehen' } });
+    expect((await tu(team, 'POST v1/verlaengern', { vorgang: a.o.vorgang, bis: '2099-02-01' })).s).toBe(200);
+    expect((await verwaltung()).ausleihen).toMatchObject([{ rueckgabe_geplant: '2099-02-01' }]);
+  });
+  test('Regale: belegte bleiben, verwechselbare Kennungen gehen nicht', async () => {
+    const l = (await verwaltung()).einstellungen.find((e: any) => e.name === 'lager'); const lager = JSON.parse(l.inhalt);
+    const speichern = (inhalt: object) => tu(team, 'PUT v1/einstellungen', { name: 'lager', fassung: l.fassung, inhalt });
+    expect(await speichern({ ...lager, orte: [] })).toMatchObject({ s: 409, o: { art: 'noch_belegt' } });
+    expect(await speichern({ ...lager, regale: [{ ...lager.regale[0], ebenen: 12 }, { id: 'A1', name: 'Neu', ebenen: 2 }] })).toMatchObject({ s: 409, o: { art: 'verwechselbar' } });
+    expect((await speichern({ ...lager, regale: [...lager.regale, { id: 'B', name: 'Regal B', ebenen: 3 }] })).s).toBe(200);
+    expect((await team.ruf('POST v1/nachschlagen', { codes: ['PLATZ-B3'] })).o.treffer[0].name).toBe('Regal B · Ebene 3');
+  });
+  test('Packliste, Mittelgeber, Inventur und Anleitung', async () => {
+    const p = await tu(team, 'POST v1/eintraege', { art: 'packliste', inhalt: { name: 'Zeltlager', eintraege: [{ typ: 'artikel', id: 1, menge: 1 }] } });
+    expect((await team.ruf('POST v1/nachschlagen', { codes: ['PAKET-0001'] })).o.treffer[0]).toMatchObject({ art: 'packliste', id: p.o.id, name: 'Zeltlager' });
+    expect((await tu(team, `PUT v1/eintraege/${p.o.id}`, { art: 'packliste', fassung: 1, inhalt: { beschreibung: 'für den Sommer' } })).s).toBe(200);
+    expect(JSON.parse((await bestand()).eintraege.find((e: any) => e.art === 'packliste').inhalt)).toMatchObject({ name: 'Zeltlager', beschreibung: 'für den Sommer', barcode: 'PAKET-0001' });
+    const m = await tu(team, 'POST v1/eintraege', { art: 'mittelgeber', inhalt: { name: 'Landkreis', zweckbindung_bis: '2030-12-31' } });
+    const g = (await tu(team, 'POST v1/gegenstaende', { name: 'Zelt', mehr: { foerderer_id: m.o.id } })).o.gegenstand; expect(g.name).toBe('Zelt');
+    expect(await tu(team, 'POST v1/loeschen', { art: 'mittelgeber', id: m.o.id, fassung: 1 })).toMatchObject({ s: 409, o: { art: 'nicht_leer' } });
+    expect((await tu(team, 'POST v1/eintraege', { art: 'inventur', inhalt: { bereich: 'alle', status: 'laeuft' } })).s).toBe(201);
+    expect((await tu(team, 'POST v1/eintraege', { art: 'inventur', inhalt: { bereich: 'alle', status: 'laeuft' } })).o.art).toBe('laeuft_schon');
+    expect((await tu(team, 'POST v1/eintraege', { art: 'anleitung', inhalt: { titel: ' ' } })).s).toBe(400);
+    expect((await tu(team, 'POST v1/eintraege', { art: 'vormerkung', inhalt: {} })).s).toBe(400);
+  });
+  test('Statistik zählt ohne Namen', async () => {
+    const s = (await team.ruf('GET v1/statistik?von=2020-01-01&bis=2099-12-31')).o;
+    expect(s.zahlen).toMatchObject({ ausleihen: 1, stueck: 1, schaeden: 0 }); expect(s.beliebt[0].name).toBe('Trommel'); expect(JSON.stringify(s)).not.toContain('geheim');
+  });
+});
+
+describe('PIN am Tablet', () => {
+  test('Ohne PIN nur Kiosk, mit PIN Verwaltung, aber nie Leitung', async () => {
+    expect((await tablet.ruf('GET v1/verwaltung')).s).toBe(403);
+    expect(await tablet.ruf('POST v1/freigabe', { pin: '4071' })).toMatchObject({ s: 409, o: { art: 'pin_fehlt' } });
+    expect((await team.ruf('POST v1/pin', { pin: '4071' })).s).toBe(403);
+    expect((await leitung.ruf('POST v1/pin', { pin: '1234' })).o.art).toBe('pin');
+    expect((await leitung.ruf('POST v1/pin', { pin: '4071' })).s).toBe(200);
+    const f = (await tablet.ruf('POST v1/freigabe', { pin: '4071' })).o.freigabe;
+    const mit = (g: Geraet, weg: string, d?: object) => ruf(php.adresse, weg, d, { Authorization: `Bearer ${g.zugang}`, 'X-Freigabe': f });
+    expect((await mit(tablet, 'GET v1/verwaltung')).s).toBe(200);
+    expect((await mit(tablet, 'GET v1/konten')).s).toBe(403);
+    const anderes = await anmelden(php.adresse, TABLET, 'Tablet 2');
+    expect((await mit(anderes, 'GET v1/verwaltung')).s).toBe(403); // gilt nur für das eine Tablet
+    await mit(tablet, 'POST v1/freigabe-ende', {});
+    expect(await mit(tablet, 'GET v1/verwaltung')).toMatchObject({ s: 403, o: { art: 'pin_noetig' } });
+    for (let i = 0; i < 5; i++) expect((await tablet.ruf('POST v1/freigabe', { pin: '0000' })).s).toBe(401);
+    expect(await tablet.ruf('POST v1/freigabe', { pin: '4071' })).toMatchObject({ s: 429, o: { art: 'pause' } }); // auch die richtige hilft jetzt nicht
+    expect((await anderes.ruf('POST v1/freigabe', { pin: '4071' })).s).toBe(200);
+  });
+});
+
+describe('Mails ans Team', () => {
+  test('Neue Meldung: genau eine Mail, ohne Namen und ohne Text', async () => {
+    expect((await leitung.ruf('POST v1/benachrichtigung', { an: ['kein-at'], was: [] })).s).toBe(400);
+    expect((await leitung.ruf('POST v1/benachrichtigung', { an: ["a@example.org\r\nBcc: b@example.org"], was: [] })).s).toBe(400);
+    expect((await leitung.ruf('POST v1/benachrichtigung', { an: ['team@example.org'], was: ['meldung', 'wunsch'] })).s).toBe(200);
+    expect((await team.ruf('GET v1/benachrichtigung')).s).toBe(403);
+    await tablet.ruf('POST v1/melden', { version: 'x' });
+    expect(mailText()).toBe('');
+    const nr = auftrag(); const a = (await verwaltung()).ausleihen[0];
+    expect((await tablet.ruf('POST v1/rueckgaben', { auftrag: nr, positionen: [{ position: a.positionen[0].id, menge: 1 }], kaputt: true, geheim: await S.verschliessen({ name: 'Jugendclub Muster', meldung_details: 'Fell gerissen' }, schloss, nr) })).s).toBe(201);
+    await Promise.all([tablet.ruf('POST v1/melden', { version: 'x' }), team.ruf('POST v1/melden', { version: 'x' })]);
+    await tablet.ruf('POST v1/melden', { version: 'x' });
+    const t = mailText(); expect(t.match(/^To: /gm)).toHaveLength(1);
+    expect(t).toContain('To: team@example.org'); expect(t).toContain('1 neue Meldung'); expect(t).not.toMatch(/Muster|gerissen|Trommel/);
+    const m = (await verwaltung()).meldungen; expect(m).toHaveLength(1);
+    expect((await tu(team, 'POST v1/erledigt', { art: 'meldung', id: m[0].id })).s).toBe(200); expect((await verwaltung()).meldungen).toEqual([]);
+  });
+});
+
+describe('Sicherung', () => {
+  test('Kopie holen, prüfen, als Datei speichern und auf einem neuen Server mit dem Papier-Schlüssel einlesen', async () => {
+    const foto = (await team.ruf('POST v1/fotos', PNG)).o.foto; await tu(team, 'POST v1/gegenstaende', { name: 'Mit Foto', foto });
+    const roh = (await tablet.ruf('GET v1/sicherung')).o;
+    expect(JSON.stringify(roh)).not.toContain('Jugendclub Muster');
+    const k = await pruefen(roh, tablet.schluessel!); expect(k.fotos).toEqual([foto]);
+    const kaputt = structuredClone(k); const v = kaputt.zeilen.find(([t]) => t === 'vorgaenge')![1]; v.geheim = `${String(v.geheim).slice(0, -6)}AAAAAA`;
+    await expect(pruefen(kaputt, tablet.schluessel!)).rejects.toThrow('lässt sich nicht öffnen');
+    await tablet.ruf('POST v1/melden', { version: 'x', kopie: '2026-01-02' }); expect((await verwaltung()).sicherung).toMatchObject({ kopie: '2026-01-02', pin: true });
+    const datei = JSON.parse(await (await alsDatei(k, async () => PNG, () => {})).text()) as Kopie;
+
+    const neu = await phpStarten({ port: 8804, app: APP, version: 'test' });
+    try {
+      const n = await einrichten(neu);
+      await expect(zumOeffnen(datei, n.leitung.schluessel!, '')).rejects.toThrow('vom Papier');
+      await expect(zumOeffnen(datei, n.leitung.schluessel!, 'FALSCH')).rejects.toThrow('passt nicht');
+      const alt = await zumOeffnen(datei, n.leitung.schluessel!, papier.toLowerCase());
+      const teile = await einlesenVorbereiten(datei, alt, n.schloss, { foto: async (b) => (await n.leitung.ruf('POST v1/fotos', b)).o.foto, teil: async (nr, b) => { expect((await n.leitung.ruf(`POST v1/uebernahme/${nr}`, b)).s).toBe(201); } }, () => {});
+      const r = await tu(n.leitung, 'POST v1/uebernahme', { teile }); expect(r, JSON.stringify(r.o)).toMatchObject({ s: 200 });
+      const ohne = (x: Kopie) => x.zeilen.map(([t, { geheim, ...z }]) => [t, z, !!geheim]);
+      const dort = (await n.leitung.ruf('GET v1/sicherung')).o as Kopie; expect(ohne(dort)).toEqual(ohne(k)); expect(dort.fotos).toEqual([foto]);
+      const a = dort.zeilen.find(([t, z]) => t === 'vorgaenge' && z.art === 'ausleihe')![1]; expect(await S.oeffnen(a.geheim as string, n.leitung.schluessel!, a.auftrag as string)).toEqual({ name: 'Jugendclub Muster' });
+    } finally { neu.ende(); }
+  });
+  test('Tagesstand zurückholen: alles oder nichts, danach holen die Geräte alles neu', async () => {
+    const s = (await leitung.ruf('GET v1/staende')).o.staende; expect(s).toHaveLength(1); expect((await team.ruf('GET v1/staende')).s).toBe(403);
+    const { stand } = await bestand(); const nr = auftrag();
+    const r = await leitung.ruf('POST v1/zurueckholen', { auftrag: nr, stand: s[0].zeit }); expect(r.s, JSON.stringify(r.o)).toBe(200);
+    expect((await leitung.ruf('POST v1/zurueckholen', { auftrag: nr, stand: s[0].zeit })).o.wiederholt).toBe(true);
+    const b = (await team.ruf(`GET v1/bestand?seit=${stand}`)).o; expect(b).toMatchObject({ alles: true, gegenstaende: [] }); // vor der ersten Änderung war noch nichts da
+    expect(readdirSync(path.join(php.daten, 'staende')).filter((f) => f.includes('vor-zurueckholen')).length).toBeGreaterThan(0);
+    const kopie = path.join(ordner, 'x.sqlite'); writeFileSync(kopie, readFileSync(path.join(php.daten, 'staende', readdirSync(path.join(php.daten, 'staende')).find((f) => f.includes('vor-zurueckholen'))!)));
+    expect((new DatabaseSync(kopie).prepare('SELECT COUNT(*) AS n FROM gegenstaende').get() as { n: number }).n).toBeGreaterThan(3); // der Stand davor ist gesichert
+  });
+});

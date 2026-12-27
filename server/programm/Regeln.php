@@ -173,4 +173,50 @@ final class Regeln {
     elseif (str_starts_with($platz, 'O:')) foreach ($lager['orte'] ?? [] as $o) if ("O:{$o['id']}" === $platz) return (string) $o['name'];
     return null;
   }
+
+  /** PIN fürs Team am Tablet */
+  public static function pin(mixed $p): string {
+    if (!is_string($p) || !preg_match('/^\d{4}$/D', $p)) nein(400, 'pin', 'Die PIN braucht genau 4 Ziffern.');
+    if ($p === '1234') nein(400, 'pin', '1234 errät jeder sofort. Nehmt bitte eine andere PIN.');
+    return $p;
+  }
+  /** Alle Plätze mit dem Code auf ihrem Etikett */
+  private static function plaetze(array $lager): array {
+    $m = [];
+    foreach ($lager['regale'] as $r) for ($e = 1; $e <= $r['ebenen']; $e++) $m["R:{$r['id']}:$e"] = self::codeForm("PLATZ-{$r['id']}$e");
+    foreach ($lager['orte'] as $o) $m["O:{$o['id']}"] = self::codeForm("PLATZ-O-{$o['id']}");
+    return $m;
+  }
+  /**
+   * Regale und Orte ändern. Kennungen kleben auf Etiketten: Sie bleiben, wie sie sind, und kein neuer Platz darf wie ein anderer heißen.
+   * $belegt: Plätze, an denen etwas liegt
+   */
+  public static function lager(array $alt, array $neu, array $belegt): array {
+    $sauber = ['regale' => [], 'orte' => []];
+    foreach (['regale', 'orte'] as $was) {
+      $vorher = array_map('strval', array_column($alt[$was], 'id'));
+      $da = []; $letzte = -1;
+      foreach (is_array($neu[$was] ?? null) ? array_values($neu[$was]) : [] as $x) {
+        $id = is_array($x) && is_string($x['id'] ?? null) ? $x['id'] : '';
+        $bekannt = in_array($id, $vorher, true);
+        if (in_array($id, $da, true) || (!$bekannt && !preg_match($was === 'regale' ? '/^[A-Z][A-Z0-9]{0,2}$/D' : '/^[a-z0-9]{1,12}$/D', $id))) nein(400, 'kennung', $was === 'regale' ? 'Die Kennung braucht 1 bis 3 Zeichen, beginnt mit einem Buchstaben und darf nur einmal vorkommen, z. B. „C“.' : 'Die Kennung des Ortes stimmt nicht.');
+        $stelle = $bekannt ? array_search($id, $vorher, true) : count($vorher);
+        if ($stelle < $letzte) nein(400, 'reihenfolge', 'Neue Regale und Orte kommen immer ans Ende der Liste.'); // sonst meint ein altes Etikett plötzlich ein anderes Fach
+        $letzte = $stelle;
+        $da[] = $id;
+        $name = text($x, 'name', 60);
+        if ($name === '') nein(400, 'name', 'Der Name fehlt.');
+        $e = ['id' => $id, 'name' => $name];
+        if ($was === 'regale') {
+          $e['ebenen'] = zahl($x['ebenen'] ?? null) ?? 0;
+          if ($e['ebenen'] < 1 || $e['ebenen'] > 50) nein(400, 'ebenen', 'Ein Regal hat 1 bis 50 Ebenen.');
+        }
+        $sauber[$was][] = $e;
+      }
+    }
+    $plaetze = self::plaetze($sauber); $vorher = self::plaetze($alt);
+    foreach ($belegt as $p) if (isset($vorher[$p]) && !isset($plaetze[$p])) nein(409, 'noch_belegt', 'Auf „' . self::platzText($p, $alt) . '“ liegt noch etwas. Räumt es zuerst um.', ['platz' => $p]);
+    foreach ($plaetze as $p => $form) if (!isset($vorher[$p])) foreach ($plaetze as $q => $andere) if ($p !== $q && $form === $andere) nein(409, 'verwechselbar', 'Das Etikett von „' . self::platzText($p, $sauber) . '“ wäre dasselbe wie von „' . self::platzText($q, $sauber) . '“. Nehmt bitte eine andere Kennung.');
+    return $sauber;
+  }
 }

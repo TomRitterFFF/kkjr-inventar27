@@ -11,13 +11,14 @@ final class Uebernahme {
   const MAX_ORDNER = 300 * 1024 * 1024;
   /** Tabelle → erlaubte Spalten und ihre Art. „offen“ ist JSON als Text, das der Server lesen darf */
   const SPALTEN = [
-    'boxen' => ['id' => 'nr', 'code' => 'text', 'name' => 'text', 'platz' => 'text', 'foto' => 'foto', 'mehr' => 'offen', 'geheim' => 'geheim'],
-    'gegenstaende' => ['id' => 'nr', 'code' => 'text', 'name' => 'text', 'gesamtzahl' => 'zahl', 'box' => 'nr', 'platz' => 'text', 'status' => 'text', 'beschreibung' => 'text', 'foto' => 'foto', 'mehr' => 'offen', 'geheim' => 'geheim'],
+    'boxen' => ['id' => 'nr', 'code' => 'text', 'name' => 'text', 'platz' => 'text', 'foto' => 'foto', 'mehr' => 'offen', 'geheim' => 'geheim', 'zu' => 'text', 'fassung' => 'nr', 'geloescht' => 'zahl'],
+    'gegenstaende' => ['id' => 'nr', 'code' => 'text', 'name' => 'text', 'gesamtzahl' => 'zahl', 'box' => 'nr', 'platz' => 'text', 'status' => 'text', 'beschreibung' => 'text', 'foto' => 'foto', 'unterwegs' => 'zahl', 'mehr' => 'offen', 'geheim' => 'geheim', 'zu' => 'text', 'fassung' => 'nr', 'geloescht' => 'zahl'],
     'vorgaenge' => ['id' => 'nr', 'art' => 'text', 'auftrag' => 'text', 'datum' => 'text', 'status' => 'text', 'rueckgabe_geplant' => 'text', 'mehr' => 'offen', 'geheim' => 'geheim'],
     'positionen' => ['id' => 'nr', 'vorgang' => 'nr', 'gegenstand' => 'nr', 'name' => 'text', 'menge' => 'zahl', 'menge_zurueck' => 'zahl', 'bezug' => 'nr', 'mehr' => 'offen', 'geheim' => 'geheim'],
-    'eintraege' => ['art' => 'text', 'id' => 'nr', 'inhalt' => 'offen', 'geheim' => 'geheim', 'zu' => 'text'],
-    'einstellungen' => ['name' => 'text', 'inhalt' => 'offen', 'geheim' => 'geheim'],
+    'eintraege' => ['art' => 'text', 'id' => 'nr', 'inhalt' => 'offen', 'geheim' => 'geheim', 'zu' => 'text', 'fassung' => 'nr', 'geloescht' => 'zahl'],
+    'einstellungen' => ['name' => 'text', 'inhalt' => 'offen', 'geheim' => 'geheim', 'fassung' => 'nr'],
     'bilder' => ['name' => 'text', 'foto' => 'foto', 'geheim' => 'geheim'],
+    'aenderungen' => ['id' => 'nr', 'art' => 'text', 'ziel' => 'nr', 'zeit' => 'text', 'was' => 'text'],
   ];
   /** Diese Angaben dürfen nie lesbar ankommen. Zweites Netz, falls sich das Gerät irrt */
   const NIE_OFFEN = ['person', 'telefon', 'kontakt', 'bemerkung', 'anmerkung', 'anmerkungen', 'notiz', 'wunsch', 'unterschrift', 'zustand_rueckgabe', 'ansprechpartner', 'historie', 'lagerort', 'meldung_details'];
@@ -73,7 +74,7 @@ final class Uebernahme {
     $spalten = self::SPALTEN[$tabelle] ?? nein(400, 'teil', 'Unbekannter Teil.');
     $wo = "$tabelle " . (is_scalar($z['id'] ?? $z['name'] ?? null) ? mb_substr((string) ($z['id'] ?? $z['name']), 0, 40) : '');
     $werte = ['stand' => $stand];
-    if ($tabelle === 'positionen') $werte = [];
+    if (in_array($tabelle, ['positionen', 'aenderungen'], true)) $werte = [];
     foreach ($z as $k => $v) {
       $art = $spalten[$k] ?? nein(400, 'unbekanntes_feld', "Unbekannte Angabe bei $wo.");
       if ($v === null) continue; // Vorgabe der Datenbank
@@ -106,8 +107,8 @@ final class Uebernahme {
   }
 
   private function codes(): void {
-    $q = "SELECT code, 'box' AS art, id FROM boxen UNION ALL SELECT code, 'gegenstand', id FROM gegenstaende WHERE code IS NOT NULL
-      UNION ALL SELECT json_extract(inhalt, '$.barcode'), art, id FROM eintraege WHERE art = 'packliste' AND json_extract(inhalt, '$.barcode') IS NOT NULL";
+    $q = "SELECT code, 'box' AS art, id FROM boxen WHERE geloescht = 0 UNION ALL SELECT code, 'gegenstand', id FROM gegenstaende WHERE code IS NOT NULL AND geloescht = 0
+      UNION ALL SELECT json_extract(inhalt, '$.barcode'), art, id FROM eintraege WHERE art = 'packliste' AND geloescht = 0 AND json_extract(inhalt, '$.barcode') IS NOT NULL";
     foreach ($this->db->query($q)->fetchAll() as $c) {
       if (!frage($this->db, 'INSERT OR IGNORE INTO codes VALUES (?, ?, ?)', [Regeln::codeForm((string) $c['code']), $c['art'], $c['id']])->rowCount()) nein(409, 'code_vergeben', "Den Barcode „{$c['code']}“ gibt es doppelt. Es wurde nichts geändert.");
     }
