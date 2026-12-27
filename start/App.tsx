@@ -3,7 +3,9 @@ import { sitzungLesen, type Sitzung } from '../abgleich/ablage.ts';
 import { bestandVergessen } from '../abgleich/bestand.ts';
 import { abmelden, dienst, geraetMelden, KeineVerbindung, sitzungSetzen } from '../abgleich/server.ts';
 import { Knopf, Leer, Seite } from '../bausteine/index.tsx';
+import { probeBericht } from '../geraet/laufen.ts';
 import { Kiosk } from '../kiosk/Kiosk.tsx';
+import { Geraeteprobe } from '../probe/Geraeteprobe.tsx';
 import { Verwaltung } from '../verwaltung/Verwaltung.tsx';
 import { Anmelden } from './Anmelden.tsx';
 import { Baukasten } from './Baukasten.tsx';
@@ -31,13 +33,14 @@ export function App() {
   const da = z.art === 'da';
   useEffect(() => {
     if (!da) return;
-    const melden = () => void geraetMelden().catch(() => undefined);
+    const melden = () => void geraetMelden(probeBericht()).catch(() => undefined);
     melden();
     const u = setInterval(melden, 5 * 60 * 1000);
     return () => clearInterval(u);
   }, [da]);
 
   if (weg.startsWith('#/baukasten')) return <Baukasten muster={weg.split('/')[2] ?? ''} />;
+  if (weg.startsWith('#/geraeteprobe')) return <Geraeteprobe angemeldet={da} />;
   const raus = async () => { await abmelden(); bestandVergessen(); setZ({ art: 'anmelden' }); };
   switch (z.art) {
     case 'laedt': return <Seite><p class="leise">Einen Moment …</p></Seite>;

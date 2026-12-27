@@ -82,10 +82,10 @@ export async function zugangSpeichern(eigen: { name: string; passwort: string },
   }
   await rufen(neu.rolle ? 'POST konten' : 'POST passwort', JSON.stringify({ name: neu.name, ...(neu.rolle ? { rolle: neu.rolle } : {}), beweis: er.beweis, tresor, eigenerBeweis: ich.beweis }));
 }
-export async function geraetMelden(): Promise<void> {
+export async function geraetMelden(probe?: object): Promise<void> {
   const e = await navigator.storage?.estimate?.().catch(() => undefined);
   const frei = e?.quota ? Math.min(1000000, Math.floor((e.quota - (e.usage ?? 0)) / 1048576)) : null;
-  await rufen('POST melden', JSON.stringify({ version: __VERSION__, speicherFrei: frei, wartend: 0 }));
+  await rufen('POST melden', JSON.stringify({ version: __VERSION__, speicherFrei: frei, wartend: 0, ...(probe ? { probe } : {}) }));
 }
 export async function abmelden(): Promise<void> {
   await rufen('POST abmelden', '{}').catch(() => undefined);

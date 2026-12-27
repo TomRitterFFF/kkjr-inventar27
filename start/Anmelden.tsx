@@ -17,7 +17,7 @@ export function Anmelden({ grund, fertig }: { grund?: string; fertig: (s: Sitzun
   };
   return (
     <form onSubmit={los} style={{ height: '100%' }}>
-      <Seite bereich="verwaltung" fuss={<><span /><span class="leise">{laeuft ? 'Einen Moment, das dauert ein paar Sekunden …' : ''}</span><Knopf art="haupt" senden aus={laeuft} symbolRechts="weiter">Gerät anmelden</Knopf></>}>
+      <Seite bereich="verwaltung" rechts={<Knopf symbol="geraet" onClick={() => { location.hash = '#/geraeteprobe'; }}>Geräteprobe</Knopf>} fuss={<><span /><span class="leise">{laeuft ? 'Einen Moment, das dauert ein paar Sekunden …' : ''}</span><Knopf art="haupt" senden aus={laeuft} symbolRechts="weiter">Gerät anmelden</Knopf></>}>
         <Karte schmal>
           <h1>Dieses Gerät anmelden</h1>
           {fehler && <Hinweis art="gefahr">{fehler}</Hinweis>}

@@ -1,3 +1,6 @@
+import { ZIEL_TAGE } from '../geraet/dauerlauf.ts';
+import type { Bericht } from '../geraet/laufen.ts';
+import { TEIL_NAMEN, TEILE, type Teil } from '../geraet/merken.ts';
 import { useEffect, useState } from 'preact/hooks';
 import type { Rolle, Sitzung } from '../abgleich/ablage.ts';
 import { auffrischen, useBestand, type Gegenstand } from '../abgleich/bestand.ts';
@@ -80,11 +83,19 @@ function Bearbeiten({ g, zu }: { g: Gegenstand | 'neu'; zu: (id?: number) => voi
   </Fenster>;
 }
 
-interface GeraetZeile { id: number; name: string; konto: string; rolle: Rolle; zustand: 'frei' | 'gesperrt'; gesehen: string; version: string | null; ich: boolean; lage: { speicherFrei?: number | null; wartend?: number } }
+interface GeraetZeile { id: number; name: string; konto: string; rolle: Rolle; zustand: 'frei' | 'gesperrt'; gesehen: string; version: string | null; ich: boolean; lage: { speicherFrei?: number | null; wartend?: number; probe?: Bericht } }
 interface StatusAntwort { geraete: GeraetZeile[]; sicherung: string | null; fassung: string; zeit: string }
 const vor = (d: string, jetzt: string) => {
   const m = Math.round((Date.parse(jetzt) - Date.parse(d)) / 60000);
   return m < 2 ? 'gerade eben' : m < 60 ? `vor ${m} Minuten` : m < 2880 ? `vor ${Math.round(m / 60)} Stunden` : `vor ${Math.round(m / 1440)} Tagen`;
+};
+
+/** Kurzfassung der Geräteprobe für die Leitung */
+const probeZeilen = (b?: Bericht): [string, string][] => {
+  if (!b) return [];
+  const w = Object.entries(b.teile); const schlecht = w.filter(([, x]) => x === 'schlecht').map(([t]) => TEIL_NAMEN[t as Teil]);
+  return [['Geräteprobe', `${w.length} von ${TEILE.length} geprüft${schlecht.length ? `, klappt nicht: ${schlecht.join(', ')}` : ''}`],
+    ...(b.lauf ? [['Dauerlauf', `${b.lauf.tage} von ${ZIEL_TAGE} Tagen`], ['Ausgefallen', `${b.lauf.geraet + b.lauf.app}-mal von selbst, ${b.lauf.offen}-mal ungeklärt`]] as [string, string][] : [])];
 };
 
 /** Statusseite: Läuft alles? */
@@ -105,7 +116,7 @@ function Geraete({ rahmen }: { rahmen: Rahmen }) {
       {fehler && <Hinweis art="gefahr">{fehler}</Hinweis>}
       {d && <Hinweis art={d.sicherung ? 'gut' : 'achtung'}>{d.sicherung ? `Letzter Tagesstand auf dem Server: ${new Date(d.sicherung.replace(' ', 'T')).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })} Uhr.` : 'Es gibt noch keinen Tagesstand. Er entsteht mit der ersten Buchung.'}</Hinweis>}
       <div class="spalten"><div class="liste">{d?.geraete.map((x) => <Zeile key={x.id} symbol="geraet" titel={x.ich ? `${x.name} (dieses Gerät)` : x.name} text={`${ROLLEN[x.rolle]} · ${vor(x.gesehen, d.zeit)}`} rechts={kennz(x)} aktiv={x.id === wahl} onClick={() => setWahl(x.id)} />)}</div>
-        <section class="karte">{g && d ? <><h2>{g.name}</h2><Steckbrief zeilen={[['Zugang', g.konto], ['Zuletzt', vor(g.gesehen, d.zeit)], ['Version', g.version || 'unbekannt'], ['Freier Speicher', g.lage.speicherFrei ? `${(g.lage.speicherFrei / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} GB` : 'unbekannt'], ['Wartet noch', g.lage.wartend ? `${g.lage.wartend} Buchungen` : 'nichts']]} />
+        <section class="karte">{g && d ? <><h2>{g.name}</h2><Steckbrief zeilen={[['Zugang', g.konto], ['Zuletzt', vor(g.gesehen, d.zeit)], ['Version', g.version || 'unbekannt'], ['Freier Speicher', g.lage.speicherFrei ? `${(g.lage.speicherFrei / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} GB` : 'unbekannt'], ['Wartet noch', g.lage.wartend ? `${g.lage.wartend} Buchungen` : 'nichts'], ...probeZeilen(g.lage.probe)]} />
           {!g.ich && g.zustand === 'frei' && <div class="reihe unten"><Knopf dehnen onClick={() => setFrage(true)}>Gerät sperren</Knopf></div>}</> : <p class="leise">Tippt links auf ein Gerät.</p>}</section></div>
     </VerwaltungsSeite>
   );

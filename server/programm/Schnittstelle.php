@@ -68,7 +68,7 @@ final class Schnittstelle {
       case 'GET v1/ausleihen': $z->ich('tablet'); json(200, $b()->offeneAusleihen());
       case 'POST v1/ausleihen': $ich = $z->ich('tablet'); json(201, $b()->ausleihen(angaben($buchung), $ich));
       case 'POST v1/rueckgaben': $ich = $z->ich('tablet'); json(201, $b()->zurueckgeben(angaben(['auftrag', 'positionen']), $ich));
-      case 'POST v1/melden': $z->melden($z->ich('tablet'), angaben(['version', 'speicherFrei', 'wartend'])); json(200, ['ok' => true]);
+      case 'POST v1/melden': $z->melden($z->ich('tablet'), angaben(['version', 'speicherFrei', 'wartend', 'probe'])); json(200, ['ok' => true]);
       case 'POST v1/abmelden': $z->abmelden($z->ich('tablet')); json(200, ['ok' => true]);
       // Team
       case 'POST v1/gegenstaende': $ich = $z->ich('team'); json(201, $b()->gegenstandSpeichern(null, angaben($gegenstand), $ich));

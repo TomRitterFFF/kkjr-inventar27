@@ -174,3 +174,15 @@ button.zeile { cursor: pointer; }
   .menue button { flex: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Kamerabild; Blatt, das nur auf Papier erscheint */
+.sucher { width: 100%; flex: 1 1 0; min-height: 120px; object-fit: contain; border-radius: var(--r-klein); background: var(--leiste); }
+.nur-druck { display: none; }
+@media print {
+  html, body, #app { height: auto; }
+  body { background: #fff; }
+  body:has(.nur-druck) #app { height: 0; overflow: hidden; } /* sonst käme eine leere zweite Seite */
+  body:has(.nur-druck) * { visibility: hidden; }
+  body .nur-druck, body .nur-druck * { visibility: visible; }
+  .nur-druck { display: flex; flex-direction: column; justify-content: center; gap: 16px; position: fixed; inset: 0; padding: 16px; border: solid #000; border-width: 2px 0; background: #fff; }
+}
