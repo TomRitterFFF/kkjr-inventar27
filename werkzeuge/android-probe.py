@@ -82,7 +82,7 @@ vorn = lambda: re.search(r'(?:topResumedActivity|mResumedActivity)=?:? ?Activity
 
 def start():
     hochfahren(); adb('root'); time.sleep(3); adb('wait-for-device')
-    sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line")
+    sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run --force-renderer-accessibility' > /data/local/tmp/chrome-command-line")
     sh(f'am set-debug-app --persistent {CHROME}')
     sh(f'pm grant {CHROME} android.permission.POST_NOTIFICATIONS')
     sh('settings put system screen_off_timeout 1800000; svc power stayon true')
@@ -154,10 +154,14 @@ def neustart():
     return f'gemerkte Antworten noch da, App startete von selbst: {selbst}'
 def dauerlauf():
     if finden('^Eine Woche Dauerlauf', 5, False): tippen('^Eine Woche Dauerlauf')
-    tippen('^(Schon jetzt starten|Dauerlauf starten)$'); finden('Alles läuft'); time.sleep(100)
-    wach = re.search(r'mWakefulness=\w+', sh('dumpsys power')).group(0); sperre = 'SCREEN' in sh("dumpsys window | grep -i 'keep_screen_on\\|mHoldScreen' | tr a-z A-Z")
+    tippen('^(Schon jetzt starten|Dauerlauf starten)$'); finden('Alles läuft')
+    # Bleibt der Bildschirm von selbst an? Android dürfte ihn hier nach 15 Sekunden ausschalten
+    sh('svc power stayon false; settings put system screen_off_timeout 15000'); time.sleep(75)
+    wach = 'mWakefulness=Awake' in sh('dumpsys power')
+    sh('input keyevent 224; svc power stayon true; settings put system screen_off_timeout 1800000'); sh('wm dismiss-keyguard'); time.sleep(2)
     sh(f'am force-stop {CHROME}'); time.sleep(3); oeffnen(); finden('Was ist passiert', 60); bild('ausfall'); tippen('Nur die App war zu'); finden('von selbst ausgegangen')
-    return f'Ausfall erkannt · {wach}, Bildschirm wird wach gehalten: {sperre} · ' + ' | '.join(filter(None, map(name, baum())))[-330:]
+    assert wach, 'Der Bildschirm ging im Dauerlauf aus'
+    return 'Ausfall erkannt, Bildschirm blieb von selbst an · ' + ' | '.join(filter(None, map(name, baum())))[-330:]
 
 for titel, f in (('Tablet starten', start), ('App laden', laden), ('Auf den Startbildschirm', startbildschirm), ('Als App öffnen', als_app), ('Scanner', scanner), ('Bildschirmtastatur', tastatur), ('Etikettendrucker', etiketten), ('Papierdrucker', papier), ('Kamera', kamera), ('Neustart', neustart), ('Dauerlauf', dauerlauf)):
     schritt(titel, f)
