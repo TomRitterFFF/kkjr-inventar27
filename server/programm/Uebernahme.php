@@ -94,7 +94,7 @@ final class Uebernahme {
   /** Bleibt genau so, wie das Gerät es geschrieben hat: Beim Umwandeln würde PHP aus {} ein [] machen */
   private static function offen(mixed $v, string $wo): string {
     $d = is_string($v) ? json_decode($v, true, 32) : null;
-    if ($d === null) nein(400, 'zeile', "Eine Angabe ist nicht lesbar: $wo.");
+    if ($d === null && $v !== 'null') nein(400, 'zeile', "Eine Angabe ist nicht lesbar: $wo.");
     if (is_array($d)) self::ohneKlartext($d, $wo);
     return $v;
   }
