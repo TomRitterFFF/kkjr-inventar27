@@ -1,0 +1,18 @@
+/* Wie die Daten vom Server aussehen. Beschreibung: docs/schnittstelle.md */
+import type { Lager, Status } from '../kern/regeln.ts';
+
+export interface Gegenstand {
+  id: number; code: string | null; name: string; gesamtzahl: number; ausgeliehen: number; frei: number; box: number | null; platz: string | null; status: Status; beschreibung: string | null; foto: string | null;
+  unterwegs: boolean; gesperrt: boolean; verbrauch: boolean; art: string | null; fsk: number; hex: string | null; autoren: string | null; fassung: number; geloescht: boolean;
+}
+export interface Box { id: number; code: string; name: string; platz: string | null; foto: string | null; fassung: number; geloescht: boolean }
+export interface Position { id: number; gegenstand: number | null; name: string; menge: number; menge_zurueck: number }
+/** Nummern unter 0: von diesem Gerät, noch nicht übertragen */
+export interface Ausleihe { id: number; auftrag: string; datum: string; status: string; rueckgabe_geplant: string | null; geheim: string | null; positionen: Position[] }
+export interface Eintrag { art: 'packliste' | 'anleitung' | 'vormerkung' | 'klaerung'; id: number; inhalt: string; geheim: string | null; zu: string | null; geloescht: boolean }
+type Verweis = { typ: 'box' | 'artikel'; id: number; menge?: number };
+export interface Packliste { id: number; name: string; barcode?: string; beschreibung?: string; eintraege: Verweis[] }
+export interface Anleitung { id: number; titel: string; text?: string; zu?: Verweis[] }
+export interface Vormerkung { id: number; von: string; bis: string; status: string; box_id?: number; positionen: { artikel_id: number; artikel_name: string; menge: number }[] }
+export interface Klaerung { id: number; was: 'ausleihe' | 'rueckgabe'; vorgang: number | null; zeit: string; erledigt_am?: string; punkte: { art: string; gegenstand?: number; name: string | null; menge: number }[] }
+export interface Bestandsantwort { stand: string; unveraendert?: true; alles: boolean; gegenstaende: Gegenstand[]; boxen: Box[]; eintraege: Eintrag[]; bilder: Record<string, string>; vertrag?: string | null; lager?: Lager }

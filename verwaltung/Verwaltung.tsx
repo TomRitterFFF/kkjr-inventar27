@@ -8,10 +8,12 @@ import { auftragBauen, auftragSenden, lesen, senden, ServerAbsage, zugangSpeiche
 import { Chip, Feld, Fenster, Hinweis, Kennzeichen, Knopf, Leer, Rueckfrage, Steckbrief, VerwaltungsSeite, Zeile, type MenuePunkt } from '../bausteine/index.tsx';
 import { MIN_PASSWORT } from '../start/Einrichten.tsx';
 import { Einlesen } from './Einlesen.tsx';
+import { Klaeren } from './Klaeren.tsx';
 
 const ROLLEN: Record<Rolle, string> = { leitung: 'Leitung', team: 'Team', tablet: 'Tablet' };
 const PUNKTE: (MenuePunkt & { nurLeitung?: true })[] = [
   { id: 'gegenstaende', name: 'Gegenstände', symbol: 'teil', gruppe: 'Bestand' },
+  { id: 'klaeren', name: 'Zu klären', symbol: 'info' },
   { id: 'geraete', name: 'Geräte', symbol: 'geraet', gruppe: 'Leitung', nurLeitung: true },
   { id: 'zugaenge', name: 'Zugänge', symbol: 'person', nurLeitung: true },
   { id: 'einlesen', name: 'Daten einlesen', symbol: 'einlesen', nurLeitung: true },
@@ -26,6 +28,7 @@ export function Verwaltung({ sitzung, abmelden }: { sitzung: Sitzung; abmelden: 
   const punkte = PUNKTE.filter((p) => leitung || !p.nurLeitung);
   const wahl = (id: string) => { if (id === 'baukasten') location.hash = '#/baukasten'; else if (id === 'abmelden') abmelden(); else setOrt(id); };
   const rahmen = { punkte, aktiv: ort, wahl };
+  if (ort === 'klaeren') return <Klaeren rahmen={rahmen} />;
   if (ort === 'geraete') return <Geraete rahmen={rahmen} />;
   if (ort === 'zugaenge') return <Zugaenge rahmen={rahmen} ich={sitzung.konto} />;
   if (ort === 'einlesen') return <Einlesen rahmen={rahmen} sitzung={sitzung} ansehen={() => setOrt('gegenstaende')} />;

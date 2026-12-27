@@ -19,7 +19,8 @@
   },
   "dependencies": {
     "@mmote/niimbluelib": "0.50.0",
-    "preact": "11.3.0"
+    "preact": "11.3.0",
+    "qrcode-generator": "2.0.4"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

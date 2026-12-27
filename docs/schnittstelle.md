@@ -5,6 +5,7 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 * **Bereich:** `?bereich=probe` benutzt die Übungsdaten, ohne Angabe gelten die echten. Es sind getrennte Dateien.
 * **Anmeldung:** `Authorization: Bearer <zugang>` aus `POST anmelden`. Rollen: `tablet` < `team` < `leitung`, jede darf auch, was die davor dürfen.
 * **Auftrag:** Buchungen und Änderungen tragen in `auftrag` eine UUID. Kommt die Antwort nicht an, dieselbe Anfrage mit **derselben** Nummer wiederholen: Sie zählt nur einmal, die Antwort ist dieselbe.
+* **Nachtragen:** `&nachtrag=1` in der Adresse heißt: Das ist während eines Ausfalls schon passiert. Der Server bucht dann, auch wenn etwas nicht passt, und legt es unter „Zu klären“ ab. Sonst bleibt der Auftrag gleich, auch seine Nummer.
 * **Fassung:** Änderungen nennen in `fassung` den Stand, den das Gerät vor sich hat. Ist er veraltet, kommt 409, und nichts wird überschrieben.
 * **Stand:** Antworten mit Listen enthalten `stand`. Mit `?seit=<stand>` kommt nur, was sich geändert hat.
 * **Unbekannte Felder** lehnt der Server ab. Namen nimmt er nur verschlüsselt an.
@@ -16,11 +17,15 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `POST anmelden` | alle | `name, beweis, geraet, version` → `zugang`, Rolle, `schloss`, `tresor` |
 | `GET katalog` | alle, wenn der Katalog offen ist | Ohne Plätze, Codes, Zustand und Namen |
 | `GET fotos/<Nummer>` | alle | Bild. Die Nummer ist sein Prüfwert |
-| `GET bestand` | tablet | Gegenstände und Boxen, dazu `lager` mit Regalen und Orten, wenn neu |
+| `GET bestand` | tablet | Gegenstände, Boxen, `eintraege` (Packlisten, Anleitungen, Vormerkungen, Klärungen; `inhalt` ist JSON als Text), Fotos der Anleitungen, verschlüsselter Leihvertrag, `lager`, wenn neu |
 | `POST nachschlagen` | tablet | `codes` (bis 500) → `treffer`: Platz, Box, Gegenstand oder Packliste, `art: null` = unbekannt |
-| `GET ausleihen` | tablet | Was gerade unterwegs ist |
-| `POST ausleihen` | tablet | `auftrag, positionen: [{ gegenstand, menge }], rueckgabeGeplant, geheim` |
-| `POST rueckgaben` | tablet | `auftrag, positionen` |
+| `GET ausleihen` | tablet | Was gerade unterwegs ist, mit `seit` nur, wenn sich etwas geändert hat |
+| `GET namen` | tablet | Verschlüsselte Namen der letzten 400 Ausleihen, für Vorschläge ab zwei Buchstaben |
+| `POST ausleihen` | tablet | `auftrag, positionen: [{ gegenstand, menge }], rueckgabeGeplant, geheim`, dazu `zeit, boxen, packlisten, vormerkung, fsk, unterschrift` (verschlüsselt) |
+| `POST rueckgaben` | tablet | `auftrag, positionen: [{ position, menge, verbraucht }]`, dazu `zeit, kaputt, geheim`. Statt `position` geht `ausleihe` (Auftragsnummer) mit `gegenstand` |
+| `POST vormerkungen` | tablet | `auftrag, von, bis, positionen, geheim`, dazu `box` |
+| `POST wuensche` | tablet | `auftrag, geheim` |
+| `POST geklaert/<id>` | team | Punkt unter „Zu klären“ ist erledigt |
 | `POST melden` | tablet | Für die Statusseite: `version, speicherFrei, wartend`, dazu `probe` mit den Ergebnissen der Geräteprobe |
 | `POST abmelden` | tablet | |
 | `POST gegenstaende` | team | Neu. Den Barcode vergibt der Server |

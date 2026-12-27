@@ -5,13 +5,17 @@ import faelle from './prueffaelle/regeln.json' with { type: 'json' };
 export type Antwort = { ergebnis: unknown } | { absage: string; text: string; mehr: unknown };
 const alsMap = <T>(o: object) => new Map(Object.entries(o).map(([k, v]) => [Number(k), v as T]));
 const alsObjekt = <T>(m: Map<number, T>) => Object.fromEntries(m);
+const zurueck = (r: R.Zurueck) => ({ mengen: alsObjekt(r.mengen), ...(r.verbraucht.size ? { verbraucht: alsObjekt(r.verbraucht) } : {}), status: alsObjekt(r.status) });
 const antwort = (tun: () => unknown): Antwort => {
   try { return { ergebnis: tun() }; } catch (e) { if (e instanceof R.Absage) return { absage: e.art, text: e.message, mehr: e.mehr }; throw e; }
 };
 export { faelle };
 export const antworten = (): Record<string, Antwort[]> => ({
   ausleihe: faelle.ausleihe.map((f) => antwort(() => alsObjekt(R.ausleihe(f.positionen, alsMap(f.bestand))))),
-  rueckgabe: faelle.rueckgabe.map((f) => antwort(() => { const r = R.rueckgabe(f.positionen, alsMap(f.offen)); return { mengen: alsObjekt(r.mengen), status: alsObjekt(r.status) }; })),
+  rueckgabe: faelle.rueckgabe.map((f) => antwort(() => zurueck(R.rueckgabe(f.positionen, alsMap(f.offen))))),
+  ausleiheNachtrag: faelle.ausleiheNachtrag.map((f) => antwort(() => { const r = R.ausleiheNachtrag(f.positionen, alsMap(f.bestand)); return { mengen: alsObjekt(r.mengen), klaeren: r.klaeren }; })),
+  rueckgabeNachtrag: faelle.rueckgabeNachtrag.map((f) => antwort(() => { const r = R.rueckgabeNachtrag(f.positionen, alsMap(f.offen)); return { ...zurueck(r), klaeren: r.klaeren }; })),
+  freiImZeitraum: faelle.freiImZeitraum.map((f) => antwort(() => R.freiImZeitraum(f.gegenstand as R.Bestandszahl, f.ausleihen as R.Belegt[], f.vormerkungen as R.Vorgemerkt[], f.von, f.bis, f.heute))),
   gesamtzahl: faelle.gesamtzahl.map((f) => antwort(() => R.gesamtzahl(f.neu, f.ausgeliehen))),
   code: faelle.code.map((f) => antwort(() => ({ code: R.code(f.code), form: R.codeForm(f.code) }))),
   gesperrt: faelle.gesperrt.map((f) => antwort(() => R.gesperrt(f.pruefungen, f.heute))),

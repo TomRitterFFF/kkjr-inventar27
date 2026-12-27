@@ -1,82 +1,113 @@
 {
-  "hinweis": "Diese Fälle müssen kern/regeln.ts und server/programm/Regeln.php gleich beantworten.",
-  "ausleihe": [
-    { "fall": "Das letzte Stück", "bestand": { "1": { "name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 0, "status": "verfuegbar" } }, "positionen": [{ "gegenstand": 1, "menge": 1 }], "ergebnis": { "1": 1 } },
-    { "fall": "Nichts mehr da", "bestand": { "1": { "name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 1, "status": "verfuegbar" } }, "positionen": [{ "gegenstand": 1, "menge": 1 }], "absage": "nicht_frei", "text": "„Beamer“ ist leider nicht mehr frei.", "mehr": { "gegenstand": 1, "frei": 0 } },
-    { "fall": "Nur noch ein Teil da", "bestand": { "2": { "name": "Fußball", "gesamtzahl": 4, "ausgeliehen": 1, "status": "verfuegbar" } }, "positionen": [{ "gegenstand": 2, "menge": 4 }], "absage": "nicht_frei", "text": "Von „Fußball“ sind nur noch 3 Stück frei.", "mehr": { "gegenstand": 2, "frei": 3 } },
-    { "fall": "Zweimal genannt zählt zusammen", "bestand": { "2": { "name": "Fußball", "gesamtzahl": 4, "ausgeliehen": 1, "status": "verfuegbar" } }, "positionen": [{ "gegenstand": 2, "menge": 2 }, { "gegenstand": 2, "menge": 2 }], "absage": "nicht_frei", "mehr": { "gegenstand": 2, "frei": 3 } },
-    { "fall": "Zweimal genannt und genug da", "bestand": { "2": { "name": "Fußball", "gesamtzahl": 4, "ausgeliehen": 1, "status": "verfuegbar" } }, "positionen": [{ "gegenstand": 2, "menge": 2 }, { "gegenstand": 2, "menge": 1 }], "ergebnis": { "2": 3 } },
-    { "fall": "Kaputt", "bestand": { "1": { "name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 0, "status": "defekt" } }, "positionen": [{ "gegenstand": 1, "menge": 1 }], "absage": "nicht_ausleihbar", "text": "„Beamer“ ist gerade kaputt." },
-    { "fall": "Ausgemustert", "bestand": { "1": { "name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 0, "status": "ausgemustert" } }, "positionen": [{ "gegenstand": 1, "menge": 1 }], "absage": "nicht_ausleihbar" },
-    { "fall": "Prüfung überfällig", "bestand": { "1": { "name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 0, "status": "verfuegbar", "gesperrt": true } }, "positionen": [{ "gegenstand": 1, "menge": 1 }], "absage": "nicht_ausleihbar", "text": "„Beamer“ muss erst geprüft werden und bleibt so lange hier." },
-    { "fall": "Gelöscht", "bestand": {}, "positionen": [{ "gegenstand": 9, "menge": 1 }], "absage": "gibt_es_nicht" },
-    { "fall": "Eins von zweien fehlt: gar nichts gebucht", "bestand": { "1": { "name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 1, "status": "verfuegbar" }, "2": { "name": "Fußball", "gesamtzahl": 4, "ausgeliehen": 0, "status": "verfuegbar" } }, "positionen": [{ "gegenstand": 2, "menge": 1 }, { "gegenstand": 1, "menge": 1 }], "absage": "nicht_frei", "mehr": { "gegenstand": 1, "frei": 0 } },
-    { "fall": "Mehr ausgeliehen als vorhanden (alte Daten)", "bestand": { "1": { "name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 3, "status": "verfuegbar" } }, "positionen": [{ "gegenstand": 1, "menge": 1 }], "absage": "nicht_frei", "mehr": { "gegenstand": 1, "frei": 0 } },
-    { "fall": "Leere Auswahl", "bestand": {}, "positionen": [], "absage": "leer" },
-    { "fall": "Keine Liste", "bestand": {}, "positionen": null, "absage": "leer" },
-    { "fall": "Menge null", "bestand": {}, "positionen": [{ "gegenstand": 1, "menge": 0 }], "absage": "menge" },
-    { "fall": "Menge unter null", "bestand": {}, "positionen": [{ "gegenstand": 1, "menge": -1 }], "absage": "menge" },
-    { "fall": "Halbe Menge", "bestand": {}, "positionen": [{ "gegenstand": 1, "menge": 1.5 }], "absage": "menge" },
-    { "fall": "Menge als Text", "bestand": {}, "positionen": [{ "gegenstand": 1, "menge": "1" }], "absage": "menge" },
-    { "fall": "Unsinnig viel", "bestand": {}, "positionen": [{ "gegenstand": 1, "menge": 100001 }], "absage": "menge" }
-  ],
-  "rueckgabe": [
-    { "fall": "Alles zurück", "offen": { "5": { "vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 0 } }, "positionen": [{ "position": 5, "menge": 2 }], "ergebnis": { "mengen": { "5": 2 }, "status": { "1": "abgeschlossen" } } },
-    { "fall": "Ein Teil zurück", "offen": { "5": { "vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 0 } }, "positionen": [{ "position": 5, "menge": 1 }], "ergebnis": { "mengen": { "5": 1 }, "status": { "1": "teilweise" } } },
-    { "fall": "Der Rest zurück", "offen": { "5": { "vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 1 } }, "positionen": [{ "position": 5, "menge": 1 }], "ergebnis": { "mengen": { "5": 1 }, "status": { "1": "abgeschlossen" } } },
-    { "fall": "Anderes derselben Ausleihe fehlt noch", "offen": { "5": { "vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 0 }, "6": { "vorgang": 1, "name": "Beamer", "menge": 1, "menge_zurueck": 0 } }, "positionen": [{ "position": 5, "menge": 2 }], "ergebnis": { "mengen": { "5": 2 }, "status": { "1": "teilweise" } } },
-    { "fall": "Aus zwei Ausleihen auf einmal", "offen": { "5": { "vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 0 }, "6": { "vorgang": 2, "name": "Fußball", "menge": 1, "menge_zurueck": 0 } }, "positionen": [{ "position": 5, "menge": 1 }, { "position": 6, "menge": 1 }], "ergebnis": { "mengen": { "5": 1, "6": 1 }, "status": { "1": "teilweise", "2": "abgeschlossen" } } },
-    { "fall": "Mehr als ausgeliehen", "offen": { "5": { "vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 1 } }, "positionen": [{ "position": 5, "menge": 2 }], "absage": "schon_zurueck", "text": "Von „Fußball“ ist nur noch 1 Stück ausgeliehen.", "mehr": { "position": 5, "offen": 1 } },
-    { "fall": "Schon zurück", "offen": { "5": { "vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 2 } }, "positionen": [{ "position": 5, "menge": 1 }], "absage": "schon_zurueck", "text": "„Fußball“ ist schon zurückgegeben." },
-    { "fall": "Unbekannt", "offen": {}, "positionen": [{ "position": 5, "menge": 1 }], "absage": "gibt_es_nicht" },
-    { "fall": "Nichts angegeben", "offen": {}, "positionen": [], "absage": "leer" }
-  ],
-  "gesamtzahl": [
-    { "fall": "Mehr", "neu": 5, "ausgeliehen": 2, "ergebnis": 5 },
-    { "fall": "Genau so viele wie ausgeliehen", "neu": 2, "ausgeliehen": 2, "ergebnis": 2 },
-    { "fall": "Weniger als ausgeliehen", "neu": 1, "ausgeliehen": 2, "absage": "noch_ausgeliehen" },
-    { "fall": "Keine Zahl", "neu": "drei", "ausgeliehen": 0, "absage": "menge" }
-  ],
-  "code": [
-    { "fall": "Leerzeichen am Rand", "code": " ART-0001 ", "ergebnis": "ART-0001", "form": "ART-0001" },
-    { "fall": "Klein geschrieben ist derselbe", "code": "art-0001", "ergebnis": "art-0001", "form": "ART-0001" },
-    { "fall": "Code des Herstellers", "code": "4006381333931", "ergebnis": "4006381333931", "form": "4006381333931" },
-    { "fall": "Umlaute", "code": "kübel-ß1", "ergebnis": "kübel-ß1", "form": "KÜBEL-SS1" },
-    { "fall": "Gehört den Regalen", "code": "platz-A3", "absage": "code_platz" },
-    { "fall": "Leer", "code": "  ", "absage": "code" }
-  ],
-  "gesperrt": [
-    { "fall": "Überfällig und sperrt", "heute": "2030-05-02", "pruefungen": [{ "sperren": true, "faellig": "2030-05-01" }], "ergebnis": true },
-    { "fall": "Heute fällig sperrt noch nicht", "heute": "2030-05-01", "pruefungen": [{ "sperren": true, "faellig": "2030-05-01" }], "ergebnis": false },
-    { "fall": "Überfällig, soll aber nicht sperren", "heute": "2030-05-02", "pruefungen": [{ "sperren": false, "faellig": "2030-05-01" }], "ergebnis": false },
-    { "fall": "Eine von mehreren reicht", "heute": "2030-05-02", "pruefungen": [{ "sperren": true, "faellig": "2031-01-01" }, { "sperren": true, "faellig": "2029-01-01" }], "ergebnis": true },
-    { "fall": "Ohne Datum", "heute": "2030-05-02", "pruefungen": [{ "sperren": true, "faellig": null }], "ergebnis": false },
-    { "fall": "Keine Prüfung", "heute": "2030-05-02", "pruefungen": [], "ergebnis": false }
-  ],
-  "scanFormen": [
-    { "fall": "Richtig gelesen", "code": "box-0001", "ergebnis": ["BOX-0001"] },
-    { "fall": "Scanner auf Englisch: ß statt -", "code": "BOXß0001", "ergebnis": ["BOXSS0001", "BOX-0001"] },
-    { "fall": "Y und Z vertauscht", "code": "PLATZ-K1", "ergebnis": ["PLATZ-K1", "PLATY-K1"] },
-    { "fall": "Beides", "code": "platyßa3", "ergebnis": ["PLATYSSA3", "PLATY-A3", "PLATZSSA3", "PLATZ-A3"] }
-  ],
-  "platz": [
-    { "fall": "Fach im Regal", "code": "platz-k23", "lager": { "regale": [{ "id": "A", "name": "Regal A", "ebenen": 12 }, { "id": "A1", "name": "Regal A1", "ebenen": 5 }, { "id": "K2", "name": "Kellerregal", "ebenen": 3 }], "orte": [{ "id": "o1", "name": "Garage" }] }, "ergebnis": { "platz": "R:K2:3", "text": "Kellerregal · Ebene 3" } },
-    { "fall": "Verwechselbar: das erste Regal der Liste gewinnt", "code": "PLATZ-A12", "lager": { "regale": [{ "id": "A", "name": "Regal A", "ebenen": 12 }, { "id": "A1", "name": "Regal A1", "ebenen": 5 }, { "id": "K2", "name": "Kellerregal", "ebenen": 3 }], "orte": [{ "id": "o1", "name": "Garage" }] }, "ergebnis": { "platz": "R:A:12", "text": "Regal A · Ebene 12" } },
-    { "fall": "Nur im zweiten Regal möglich", "code": "PLATZ-A15", "lager": { "regale": [{ "id": "A", "name": "Regal A", "ebenen": 12 }, { "id": "A1", "name": "Regal A1", "ebenen": 5 }, { "id": "K2", "name": "Kellerregal", "ebenen": 3 }], "orte": [{ "id": "o1", "name": "Garage" }] }, "ergebnis": { "platz": "R:A1:5", "text": "Regal A1 · Ebene 5" } },
-    { "fall": "Sonstiger Ort", "code": "PLATZ-O-O1", "lager": { "regale": [{ "id": "A", "name": "Regal A", "ebenen": 12 }, { "id": "A1", "name": "Regal A1", "ebenen": 5 }, { "id": "K2", "name": "Kellerregal", "ebenen": 3 }], "orte": [{ "id": "o1", "name": "Garage" }] }, "ergebnis": { "platz": "O:o1", "text": "Garage" } },
-    { "fall": "Ebene gibt es nicht", "code": "PLATZ-K24", "lager": { "regale": [{ "id": "A", "name": "Regal A", "ebenen": 12 }, { "id": "A1", "name": "Regal A1", "ebenen": 5 }, { "id": "K2", "name": "Kellerregal", "ebenen": 3 }], "orte": [{ "id": "o1", "name": "Garage" }] }, "ergebnis": null },
-    { "fall": "Kein Etikett eines Platzes", "code": "BOX-0001", "lager": { "regale": [{ "id": "A", "name": "Regal A", "ebenen": 12 }, { "id": "A1", "name": "Regal A1", "ebenen": 5 }, { "id": "K2", "name": "Kellerregal", "ebenen": 3 }], "orte": [{ "id": "o1", "name": "Garage" }] }, "ergebnis": null }
-  ],
-  "platzText": [
-    { "fall": "Fach", "platz": "R:A:3", "lager": { "regale": [{ "id": "A", "name": "Regal A", "ebenen": 12 }, { "id": "A1", "name": "Regal A1", "ebenen": 5 }, { "id": "K2", "name": "Kellerregal", "ebenen": 3 }], "orte": [{ "id": "o1", "name": "Garage" }] }, "ergebnis": "Regal A · Ebene 3" },
-    { "fall": "Regal gibt es nicht mehr", "platz": "R:Z:3", "lager": { "regale": [{ "id": "A", "name": "Regal A", "ebenen": 12 }, { "id": "A1", "name": "Regal A1", "ebenen": 5 }, { "id": "K2", "name": "Kellerregal", "ebenen": 3 }], "orte": [{ "id": "o1", "name": "Garage" }] }, "ergebnis": null },
-    { "fall": "Ebene 0", "platz": "R:A:0", "lager": { "regale": [{ "id": "A", "name": "Regal A", "ebenen": 12 }, { "id": "A1", "name": "Regal A1", "ebenen": 5 }, { "id": "K2", "name": "Kellerregal", "ebenen": 3 }], "orte": [{ "id": "o1", "name": "Garage" }] }, "ergebnis": null },
-    { "fall": "Ort", "platz": "O:o1", "lager": { "regale": [{ "id": "A", "name": "Regal A", "ebenen": 12 }, { "id": "A1", "name": "Regal A1", "ebenen": 5 }, { "id": "K2", "name": "Kellerregal", "ebenen": 3 }], "orte": [{ "id": "o1", "name": "Garage" }] }, "ergebnis": "Garage" },
-    { "fall": "Ort gibt es nicht mehr", "platz": "O:o9", "lager": { "regale": [{ "id": "A", "name": "Regal A", "ebenen": 12 }, { "id": "A1", "name": "Regal A1", "ebenen": 5 }, { "id": "K2", "name": "Kellerregal", "ebenen": 3 }], "orte": [{ "id": "o1", "name": "Garage" }] }, "ergebnis": null }
-  ],
-  "naechsterCode": [
-    { "fall": "Der erste", "praefix": "ART", "codes": [], "ergebnis": "ART-0001" },
-    { "fall": "Zählt von der höchsten Nummer weiter, Lücken bleiben", "praefix": "BOX", "codes": ["BOX-0001", "box-0117", "ART-0900", "BOX-ALT"], "ergebnis": "BOX-0118" },
-    { "fall": "Über vier Ziffern", "praefix": "ART", "codes": ["ART-9999"], "ergebnis": "ART-10000" }
-  ]
+ "hinweis": "Diese Fälle müssen kern/regeln.ts und server/programm/Regeln.php gleich beantworten.",
+ "ausleihe": [
+  {"fall": "Das letzte Stück", "bestand": {"1": {"name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 0, "status": "verfuegbar"}}, "positionen": [{"gegenstand": 1, "menge": 1}], "ergebnis": {"1": 1}},
+  {"fall": "Nichts mehr da", "bestand": {"1": {"name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 1, "status": "verfuegbar"}}, "positionen": [{"gegenstand": 1, "menge": 1}], "absage": "nicht_frei", "text": "„Beamer“ ist leider nicht mehr frei.", "mehr": {"gegenstand": 1, "frei": 0}},
+  {"fall": "Nur noch ein Teil da", "bestand": {"2": {"name": "Fußball", "gesamtzahl": 4, "ausgeliehen": 1, "status": "verfuegbar"}}, "positionen": [{"gegenstand": 2, "menge": 4}], "absage": "nicht_frei", "text": "Von „Fußball“ sind nur noch 3 Stück frei.", "mehr": {"gegenstand": 2, "frei": 3}},
+  {"fall": "Zweimal genannt zählt zusammen", "bestand": {"2": {"name": "Fußball", "gesamtzahl": 4, "ausgeliehen": 1, "status": "verfuegbar"}}, "positionen": [{"gegenstand": 2, "menge": 2}, {"gegenstand": 2, "menge": 2}], "absage": "nicht_frei", "mehr": {"gegenstand": 2, "frei": 3}},
+  {"fall": "Zweimal genannt und genug da", "bestand": {"2": {"name": "Fußball", "gesamtzahl": 4, "ausgeliehen": 1, "status": "verfuegbar"}}, "positionen": [{"gegenstand": 2, "menge": 2}, {"gegenstand": 2, "menge": 1}], "ergebnis": {"2": 3}},
+  {"fall": "Kaputt", "bestand": {"1": {"name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 0, "status": "defekt"}}, "positionen": [{"gegenstand": 1, "menge": 1}], "absage": "nicht_ausleihbar", "text": "„Beamer“ ist gerade kaputt."},
+  {"fall": "Ausgemustert", "bestand": {"1": {"name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 0, "status": "ausgemustert"}}, "positionen": [{"gegenstand": 1, "menge": 1}], "absage": "nicht_ausleihbar"},
+  {"fall": "Prüfung überfällig", "bestand": {"1": {"name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 0, "status": "verfuegbar", "gesperrt": true}}, "positionen": [{"gegenstand": 1, "menge": 1}], "absage": "nicht_ausleihbar", "text": "„Beamer“ muss erst geprüft werden und bleibt so lange hier."},
+  {"fall": "Gelöscht", "bestand": {}, "positionen": [{"gegenstand": 9, "menge": 1}], "absage": "gibt_es_nicht"},
+  {"fall": "Eins von zweien fehlt: gar nichts gebucht", "bestand": {"1": {"name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 1, "status": "verfuegbar"}, "2": {"name": "Fußball", "gesamtzahl": 4, "ausgeliehen": 0, "status": "verfuegbar"}}, "positionen": [{"gegenstand": 2, "menge": 1}, {"gegenstand": 1, "menge": 1}], "absage": "nicht_frei", "mehr": {"gegenstand": 1, "frei": 0}},
+  {"fall": "Mehr ausgeliehen als vorhanden (alte Daten)", "bestand": {"1": {"name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 3, "status": "verfuegbar"}}, "positionen": [{"gegenstand": 1, "menge": 1}], "absage": "nicht_frei", "mehr": {"gegenstand": 1, "frei": 0}},
+  {"fall": "Leere Auswahl", "bestand": {}, "positionen": [], "absage": "leer"},
+  {"fall": "Keine Liste", "bestand": {}, "positionen": null, "absage": "leer"},
+  {"fall": "Menge null", "bestand": {}, "positionen": [{"gegenstand": 1, "menge": 0}], "absage": "menge"},
+  {"fall": "Menge unter null", "bestand": {}, "positionen": [{"gegenstand": 1, "menge": -1}], "absage": "menge"},
+  {"fall": "Halbe Menge", "bestand": {}, "positionen": [{"gegenstand": 1, "menge": 1.5}], "absage": "menge"},
+  {"fall": "Menge als Text", "bestand": {}, "positionen": [{"gegenstand": 1, "menge": "1"}], "absage": "menge"},
+  {"fall": "Unsinnig viel", "bestand": {}, "positionen": [{"gegenstand": 1, "menge": 100001}], "absage": "menge"}
+ ],
+ "rueckgabe": [
+  {"fall": "Alles zurück", "offen": {"5": {"vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 0}}, "positionen": [{"position": 5, "menge": 2}], "ergebnis": {"mengen": {"5": 2}, "status": {"1": "abgeschlossen"}}},
+  {"fall": "Ein Teil zurück", "offen": {"5": {"vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 0}}, "positionen": [{"position": 5, "menge": 1}], "ergebnis": {"mengen": {"5": 1}, "status": {"1": "teilweise"}}},
+  {"fall": "Der Rest zurück", "offen": {"5": {"vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 1}}, "positionen": [{"position": 5, "menge": 1}], "ergebnis": {"mengen": {"5": 1}, "status": {"1": "abgeschlossen"}}},
+  {"fall": "Anderes derselben Ausleihe fehlt noch", "offen": {"5": {"vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 0}, "6": {"vorgang": 1, "name": "Beamer", "menge": 1, "menge_zurueck": 0}}, "positionen": [{"position": 5, "menge": 2}], "ergebnis": {"mengen": {"5": 2}, "status": {"1": "teilweise"}}},
+  {"fall": "Aus zwei Ausleihen auf einmal", "offen": {"5": {"vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 0}, "6": {"vorgang": 2, "name": "Fußball", "menge": 1, "menge_zurueck": 0}}, "positionen": [{"position": 5, "menge": 1}, {"position": 6, "menge": 1}], "ergebnis": {"mengen": {"5": 1, "6": 1}, "status": {"1": "teilweise", "2": "abgeschlossen"}}},
+  {"fall": "Mehr als ausgeliehen", "offen": {"5": {"vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 1}}, "positionen": [{"position": 5, "menge": 2}], "absage": "schon_zurueck", "text": "Von „Fußball“ ist nur noch 1 Stück ausgeliehen.", "mehr": {"position": 5, "offen": 1}},
+  {"fall": "Schon zurück", "offen": {"5": {"vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 2}}, "positionen": [{"position": 5, "menge": 1}], "absage": "schon_zurueck", "text": "„Fußball“ ist schon zurückgegeben."},
+  {"fall": "Unbekannt", "offen": {}, "positionen": [{"position": 5, "menge": 1}], "absage": "gibt_es_nicht"},
+  {"fall": "Nichts angegeben", "offen": {}, "positionen": [], "absage": "leer"},
+  {"fall": "Verbrauchsmaterial: 3 zurück, 2 aufgebraucht", "offen": {"1": {"vorgang": 1, "name": "Knete", "menge": 5, "menge_zurueck": 0, "verbrauch": true}}, "positionen": [{"position": 1, "menge": 3, "verbraucht": 2}], "ergebnis": {"mengen": {"1": 3}, "verbraucht": {"1": 2}, "status": {"1": "abgeschlossen"}}},
+  {"fall": "Verbrauchsmaterial: Was nicht zurückkommt, gilt als aufgebraucht", "offen": {"1": {"vorgang": 1, "name": "Knete", "menge": 5, "menge_zurueck": 0, "verbrauch": true}, "2": {"vorgang": 1, "name": "Schere", "menge": 2, "menge_zurueck": 0}}, "positionen": [{"position": 1, "menge": 1}], "ergebnis": {"mengen": {"1": 1}, "verbraucht": {"1": 4}, "status": {"1": "teilweise"}}},
+  {"fall": "Die Box kommt zurück, ihr Verbrauchsmaterial fehlt", "offen": {"1": {"vorgang": 1, "name": "Knete", "menge": 5, "menge_zurueck": 0, "verbrauch": true, "box": 3}, "2": {"vorgang": 1, "name": "Schere", "menge": 2, "menge_zurueck": 0, "box": 3}, "3": {"vorgang": 1, "name": "Kleber", "menge": 1, "menge_zurueck": 0, "verbrauch": true, "box": 4}, "4": {"vorgang": 1, "name": "Zange", "menge": 1, "menge_zurueck": 0}}, "positionen": [{"position": 2, "menge": 2}], "ergebnis": {"mengen": {"2": 2, "1": 0}, "verbraucht": {"1": 5}, "status": {"1": "teilweise"}}},
+  {"fall": "Nur noch Verbrauchsmaterial offen: die Ausleihe ist fertig", "offen": {"1": {"vorgang": 1, "name": "Knete", "menge": 5, "menge_zurueck": 0, "verbrauch": true}, "2": {"vorgang": 1, "name": "Schere", "menge": 2, "menge_zurueck": 0}}, "positionen": [{"position": 2, "menge": 2}], "ergebnis": {"mengen": {"2": 2, "1": 0}, "verbraucht": {"1": 5}, "status": {"1": "abgeschlossen"}}},
+  {"fall": "Aufgebraucht geht nur bei Verbrauchsmaterial", "offen": {"1": {"vorgang": 1, "name": "Ball", "menge": 2, "menge_zurueck": 0}}, "positionen": [{"position": 1, "menge": 1, "verbraucht": 1}], "absage": "kein_verbrauch"},
+  {"fall": "Zurück und aufgebraucht zusammen zu viel", "offen": {"1": {"vorgang": 1, "name": "Knete", "menge": 5, "menge_zurueck": 0, "verbrauch": true}}, "positionen": [{"position": 1, "menge": 3, "verbraucht": 3}], "absage": "schon_zurueck"}
+ ],
+ "gesamtzahl": [
+  {"fall": "Mehr", "neu": 5, "ausgeliehen": 2, "ergebnis": 5},
+  {"fall": "Genau so viele wie ausgeliehen", "neu": 2, "ausgeliehen": 2, "ergebnis": 2},
+  {"fall": "Weniger als ausgeliehen", "neu": 1, "ausgeliehen": 2, "absage": "noch_ausgeliehen"},
+  {"fall": "Keine Zahl", "neu": "drei", "ausgeliehen": 0, "absage": "menge"}
+ ],
+ "code": [
+  {"fall": "Leerzeichen am Rand", "code": " ART-0001 ", "ergebnis": "ART-0001", "form": "ART-0001"},
+  {"fall": "Klein geschrieben ist derselbe", "code": "art-0001", "ergebnis": "art-0001", "form": "ART-0001"},
+  {"fall": "Code des Herstellers", "code": "4006381333931", "ergebnis": "4006381333931", "form": "4006381333931"},
+  {"fall": "Umlaute", "code": "kübel-ß1", "ergebnis": "kübel-ß1", "form": "KÜBEL-SS1"},
+  {"fall": "Gehört den Regalen", "code": "platz-A3", "absage": "code_platz"},
+  {"fall": "Leer", "code": "  ", "absage": "code"}
+ ],
+ "gesperrt": [
+  {"fall": "Überfällig und sperrt", "heute": "2030-05-02", "pruefungen": [{"sperren": true, "faellig": "2030-05-01"}], "ergebnis": true},
+  {"fall": "Heute fällig sperrt noch nicht", "heute": "2030-05-01", "pruefungen": [{"sperren": true, "faellig": "2030-05-01"}], "ergebnis": false},
+  {"fall": "Überfällig, soll aber nicht sperren", "heute": "2030-05-02", "pruefungen": [{"sperren": false, "faellig": "2030-05-01"}], "ergebnis": false},
+  {"fall": "Eine von mehreren reicht", "heute": "2030-05-02", "pruefungen": [{"sperren": true, "faellig": "2031-01-01"}, {"sperren": true, "faellig": "2029-01-01"}], "ergebnis": true},
+  {"fall": "Ohne Datum", "heute": "2030-05-02", "pruefungen": [{"sperren": true, "faellig": null}], "ergebnis": false},
+  {"fall": "Keine Prüfung", "heute": "2030-05-02", "pruefungen": [], "ergebnis": false}
+ ],
+ "scanFormen": [
+  {"fall": "Richtig gelesen", "code": "box-0001", "ergebnis": ["BOX-0001"]},
+  {"fall": "Scanner auf Englisch: ß statt -", "code": "BOXß0001", "ergebnis": ["BOXSS0001", "BOX-0001"]},
+  {"fall": "Y und Z vertauscht", "code": "PLATZ-K1", "ergebnis": ["PLATZ-K1", "PLATY-K1"]},
+  {"fall": "Beides", "code": "platyßa3", "ergebnis": ["PLATYSSA3", "PLATY-A3", "PLATZSSA3", "PLATZ-A3"]}
+ ],
+ "platz": [
+  {"fall": "Fach im Regal", "code": "platz-k23", "lager": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 12}, {"id": "A1", "name": "Regal A1", "ebenen": 5}, {"id": "K2", "name": "Kellerregal", "ebenen": 3}], "orte": [{"id": "o1", "name": "Garage"}]}, "ergebnis": {"platz": "R:K2:3", "text": "Kellerregal · Ebene 3"}},
+  {"fall": "Verwechselbar: das erste Regal der Liste gewinnt", "code": "PLATZ-A12", "lager": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 12}, {"id": "A1", "name": "Regal A1", "ebenen": 5}, {"id": "K2", "name": "Kellerregal", "ebenen": 3}], "orte": [{"id": "o1", "name": "Garage"}]}, "ergebnis": {"platz": "R:A:12", "text": "Regal A · Ebene 12"}},
+  {"fall": "Nur im zweiten Regal möglich", "code": "PLATZ-A15", "lager": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 12}, {"id": "A1", "name": "Regal A1", "ebenen": 5}, {"id": "K2", "name": "Kellerregal", "ebenen": 3}], "orte": [{"id": "o1", "name": "Garage"}]}, "ergebnis": {"platz": "R:A1:5", "text": "Regal A1 · Ebene 5"}},
+  {"fall": "Sonstiger Ort", "code": "PLATZ-O-O1", "lager": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 12}, {"id": "A1", "name": "Regal A1", "ebenen": 5}, {"id": "K2", "name": "Kellerregal", "ebenen": 3}], "orte": [{"id": "o1", "name": "Garage"}]}, "ergebnis": {"platz": "O:o1", "text": "Garage"}},
+  {"fall": "Ebene gibt es nicht", "code": "PLATZ-K24", "lager": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 12}, {"id": "A1", "name": "Regal A1", "ebenen": 5}, {"id": "K2", "name": "Kellerregal", "ebenen": 3}], "orte": [{"id": "o1", "name": "Garage"}]}, "ergebnis": null},
+  {"fall": "Kein Etikett eines Platzes", "code": "BOX-0001", "lager": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 12}, {"id": "A1", "name": "Regal A1", "ebenen": 5}, {"id": "K2", "name": "Kellerregal", "ebenen": 3}], "orte": [{"id": "o1", "name": "Garage"}]}, "ergebnis": null}
+ ],
+ "platzText": [
+  {"fall": "Fach", "platz": "R:A:3", "lager": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 12}, {"id": "A1", "name": "Regal A1", "ebenen": 5}, {"id": "K2", "name": "Kellerregal", "ebenen": 3}], "orte": [{"id": "o1", "name": "Garage"}]}, "ergebnis": "Regal A · Ebene 3"},
+  {"fall": "Regal gibt es nicht mehr", "platz": "R:Z:3", "lager": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 12}, {"id": "A1", "name": "Regal A1", "ebenen": 5}, {"id": "K2", "name": "Kellerregal", "ebenen": 3}], "orte": [{"id": "o1", "name": "Garage"}]}, "ergebnis": null},
+  {"fall": "Ebene 0", "platz": "R:A:0", "lager": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 12}, {"id": "A1", "name": "Regal A1", "ebenen": 5}, {"id": "K2", "name": "Kellerregal", "ebenen": 3}], "orte": [{"id": "o1", "name": "Garage"}]}, "ergebnis": null},
+  {"fall": "Ort", "platz": "O:o1", "lager": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 12}, {"id": "A1", "name": "Regal A1", "ebenen": 5}, {"id": "K2", "name": "Kellerregal", "ebenen": 3}], "orte": [{"id": "o1", "name": "Garage"}]}, "ergebnis": "Garage"},
+  {"fall": "Ort gibt es nicht mehr", "platz": "O:o9", "lager": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 12}, {"id": "A1", "name": "Regal A1", "ebenen": 5}, {"id": "K2", "name": "Kellerregal", "ebenen": 3}], "orte": [{"id": "o1", "name": "Garage"}]}, "ergebnis": null}
+ ],
+ "naechsterCode": [
+  {"fall": "Der erste", "praefix": "ART", "codes": [], "ergebnis": "ART-0001"},
+  {"fall": "Zählt von der höchsten Nummer weiter, Lücken bleiben", "praefix": "BOX", "codes": ["BOX-0001", "box-0117", "ART-0900", "BOX-ALT"], "ergebnis": "BOX-0118"},
+  {"fall": "Über vier Ziffern", "praefix": "ART", "codes": ["ART-9999"], "ergebnis": "ART-10000"}
+ ],
+ "ausleiheNachtrag": [
+  {"fall": "Alles passt", "bestand": {"1": {"name": "Beamer", "gesamtzahl": 2, "ausgeliehen": 0, "status": "verfuegbar"}}, "positionen": [{"gegenstand": 1, "menge": 2}], "ergebnis": {"mengen": {"1": 2}, "klaeren": []}},
+  {"fall": "Was jemand mitgenommen hat, geht vor", "bestand": {"1": {"name": "Beamer", "gesamtzahl": 2, "ausgeliehen": 1, "status": "verfuegbar"}}, "positionen": [{"gegenstand": 1, "menge": 2}], "ergebnis": {"mengen": {"1": 2}, "klaeren": [{"art": "nicht_frei", "gegenstand": 1, "name": "Beamer", "menge": 1}]}},
+  {"fall": "Inzwischen kaputt gemeldet", "bestand": {"1": {"name": "Beamer", "gesamtzahl": 2, "ausgeliehen": 0, "status": "defekt"}}, "positionen": [{"gegenstand": 1, "menge": 1}], "ergebnis": {"mengen": {"1": 1}, "klaeren": [{"art": "nicht_ausleihbar", "gegenstand": 1, "name": "Beamer", "menge": 1}]}},
+  {"fall": "Gibt es nicht mehr", "bestand": {"1": {"name": "Beamer", "gesamtzahl": 2, "ausgeliehen": 0, "status": "verfuegbar"}}, "positionen": [{"gegenstand": 1, "menge": 1}, {"gegenstand": 9, "menge": 1}], "ergebnis": {"mengen": {"1": 1}, "klaeren": [{"art": "gibt_es_nicht", "gegenstand": 9, "name": null, "menge": 1}]}},
+  {"fall": "Unsinn bleibt Unsinn", "bestand": {}, "positionen": [], "absage": "leer"}
+ ],
+ "rueckgabeNachtrag": [
+  {"fall": "Alles passt", "offen": {"1": {"vorgang": 1, "name": "Ball", "menge": 2, "menge_zurueck": 0}}, "positionen": [{"position": 1, "menge": 2}], "ergebnis": {"mengen": {"1": 2}, "status": {"1": "abgeschlossen"}, "klaeren": []}},
+  {"fall": "Jemand war schneller: der Rest zählt, das Übrige steht unter Zu klären", "offen": {"1": {"vorgang": 1, "name": "Ball", "menge": 2, "menge_zurueck": 1}, "2": {"vorgang": 1, "name": "Netz", "menge": 1, "menge_zurueck": 0}}, "positionen": [{"position": 1, "menge": 2}, {"position": 2, "menge": 1}], "ergebnis": {"mengen": {"1": 1, "2": 1}, "status": {"1": "abgeschlossen"}, "klaeren": [{"art": "schon_zurueck", "position": 1, "name": "Ball", "menge": 1}]}},
+  {"fall": "Schon ganz zurück", "offen": {"1": {"vorgang": 1, "name": "Ball", "menge": 2, "menge_zurueck": 2}}, "positionen": [{"position": 1, "menge": 2}], "ergebnis": {"mengen": {}, "status": {}, "klaeren": [{"art": "schon_zurueck", "position": 1, "name": "Ball", "menge": 2}]}},
+  {"fall": "Diese Ausleihe gibt es nicht", "offen": {}, "positionen": [{"position": 7, "menge": 1}], "ergebnis": {"mengen": {}, "status": {}, "klaeren": [{"art": "gibt_es_nicht", "position": 7, "name": null, "menge": 1}]}}
+ ],
+ "freiImZeitraum": [
+  {"fall": "Alles frei", "heute": "2030-05-10", "gegenstand": {"gesamtzahl": 5, "status": "verfuegbar"}, "ausleihen": [], "vormerkungen": [], "von": "2030-05-20", "bis": "2030-05-22", "ergebnis": 5},
+  {"fall": "Bis dahin zurück", "heute": "2030-05-10", "gegenstand": {"gesamtzahl": 5, "status": "verfuegbar"}, "ausleihen": [{"menge": 2, "bis": "2030-05-19"}], "vormerkungen": [], "von": "2030-05-20", "bis": "2030-05-22", "ergebnis": 5},
+  {"fall": "Kommt erst am ersten Tag zurück", "heute": "2030-05-10", "gegenstand": {"gesamtzahl": 5, "status": "verfuegbar"}, "ausleihen": [{"menge": 2, "bis": "2030-05-20"}], "vormerkungen": [], "von": "2030-05-20", "bis": "2030-05-22", "ergebnis": 3},
+  {"fall": "Ohne Rückgabetag: unbekannt, also nicht frei", "heute": "2030-05-10", "gegenstand": {"gesamtzahl": 5, "status": "verfuegbar"}, "ausleihen": [{"menge": 2, "bis": null}], "vormerkungen": [], "von": "2030-05-20", "bis": "2030-05-22", "ergebnis": 3},
+  {"fall": "Überfällig: unbekannt, also nicht frei", "heute": "2030-05-10", "gegenstand": {"gesamtzahl": 5, "status": "verfuegbar"}, "ausleihen": [{"menge": 2, "bis": "2030-05-01"}], "vormerkungen": [], "von": "2030-05-20", "bis": "2030-05-22", "ergebnis": 3},
+  {"fall": "Vorgemerkt im Zeitraum", "heute": "2030-05-10", "gegenstand": {"gesamtzahl": 5, "status": "verfuegbar"}, "ausleihen": [], "vormerkungen": [{"menge": 3, "von": "2030-05-22", "bis": "2030-05-25"}], "von": "2030-05-20", "bis": "2030-05-22", "ergebnis": 2},
+  {"fall": "Vorgemerkt danach", "heute": "2030-05-10", "gegenstand": {"gesamtzahl": 5, "status": "verfuegbar"}, "ausleihen": [], "vormerkungen": [{"menge": 3, "von": "2030-05-23", "bis": "2030-05-25"}], "von": "2030-05-20", "bis": "2030-05-22", "ergebnis": 5},
+  {"fall": "Mehr vergeben als da", "heute": "2030-05-10", "gegenstand": {"gesamtzahl": 5, "status": "verfuegbar"}, "ausleihen": [{"menge": 4, "bis": null}], "vormerkungen": [{"menge": 3, "von": "2030-05-20", "bis": "2030-05-20"}], "von": "2030-05-20", "bis": "2030-05-22", "ergebnis": 0},
+  {"fall": "Kaputt", "heute": "2030-05-10", "gegenstand": {"gesamtzahl": 5, "status": "defekt"}, "ausleihen": [], "vormerkungen": [], "von": "2030-05-20", "bis": "2030-05-22", "ergebnis": 0},
+  {"fall": "Prüfung überfällig", "heute": "2030-05-10", "gegenstand": {"gesamtzahl": 5, "status": "verfuegbar", "gesperrt": true}, "ausleihen": [], "vormerkungen": [], "von": "2030-05-20", "bis": "2030-05-22", "ergebnis": 0}
+ ]
 }

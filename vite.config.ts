@@ -1,5 +1,7 @@
 import { defineConfig } from 'vitest/config';
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { THEMEN } from './bausteine/themenliste.ts';
 
 const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version as string;
@@ -13,13 +15,13 @@ export default defineConfig({
   publicDir: 'oeffentlich',
   define: { __VERSION__: JSON.stringify(version), __SERVER__: JSON.stringify(server), __THEMA__: JSON.stringify(thema) },
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
-  optimizeDeps: { noDiscovery: true, include: ['@mmote/niimbluelib', 'preact', 'preact/hooks', 'preact/jsx-runtime', 'preact/jsx-dev-runtime'] },
+  optimizeDeps: { noDiscovery: true, include: ['@mmote/niimbluelib', 'qrcode-generator', 'preact', 'preact/hooks', 'preact/jsx-runtime', 'preact/jsx-dev-runtime'] },
   build: { outDir: 'ausgabe', target: 'es2022', sourcemap: false, assetsInlineLimit: 0, modulePreload: { polyfill: false } },
   plugins: [{
     // GitHub Pages kann keine eigenen Kopfzeilen senden, deshalb stehen die Sicherheitsregeln in der Seite. Nur beim Bauen, nicht beim Entwickeln
     name: 'sicherheitsregeln', apply: 'build',
     transformIndexHtml: () => [{ tag: 'meta', injectTo: 'head-prepend', attrs: { 'http-equiv': 'Content-Security-Policy', content: [
-      "default-src 'none'", "script-src 'self'", "style-src 'self'", `img-src 'self' data: blob: ${server}`.trim(), `connect-src 'self' ${server}`.trim(), "manifest-src 'self'", 'worker-src blob:', "base-uri 'none'", "form-action 'none'",
+      "default-src 'none'", "script-src 'self'", "style-src 'self'", `img-src 'self' data: blob: ${server}`.trim(), `connect-src 'self' ${server}`.trim(), "manifest-src 'self'", "worker-src 'self' blob:", "base-uri 'none'", "form-action 'none'",
     ].join('; ') } }, { tag: 'link', attrs: { rel: 'manifest', href: './app.webmanifest' } }],
     // Damit Chrome die App auf den Startbildschirm legen und ohne Adresszeile öffnen kann
     generateBundle() {
@@ -27,10 +29,16 @@ export default defineConfig({
       this.emitFile({ type: 'asset', fileName: 'app.webmanifest', source: JSON.stringify({ id: './', name: t.app, short_name: t.zusatz, lang: 'de', start_url: './', scope: './', display: 'fullscreen', orientation: 'any', background_color: '#eef2f7', theme_color: '#131200',
         icons: [192, 512].map((n) => ({ src: `./icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })) }) });
     },
+    // Welche Dateien die App ohne Internet braucht, steht erst nach dem Bauen fest
+    writeBundle({ dir }) {
+      const alle = readdirSync(dir!, { recursive: true, withFileTypes: true }).filter((d) => d.isFile() && d.name !== 'sw.js').map((d) => path.relative(dir!, path.join(d.parentPath, d.name)).split(path.sep).join('/')).sort();
+      const summe = createHash('sha256'); for (const d of alle) summe.update(d).update(readFileSync(path.join(dir!, d)));
+      writeFileSync(path.join(dir!, 'sw.js'), readFileSync(new URL('./start/sw.js', import.meta.url), 'utf8').replace('__FASSUNG__', summe.digest('hex').slice(0, 12)).replace("['__DATEIEN__']", JSON.stringify(alle.map((d) => (d === 'index.html' ? './' : `./${d}`)))));
+    },
   }],
   test: {
     projects: [
-      { extends: true, test: { name: 'kern', include: ['kern/**/*.test.ts', 'geraet/**/*.test.ts', 'importieren/**/*.test.ts'] } },
+      { extends: true, test: { name: 'kern', include: ['kern/**/*.test.ts', 'abgleich/**/*.test.ts', 'geraet/**/*.test.ts', 'importieren/**/*.test.ts'] } },
       { extends: true, test: { name: 'server', include: ['server/test/**/*.test.ts'], testTimeout: 30000, hookTimeout: 30000 } },
       { extends: true, test: { name: 'ablauf', include: ['test/**/*.test.ts'], testTimeout: 90000, hookTimeout: 60000 } },
     ],

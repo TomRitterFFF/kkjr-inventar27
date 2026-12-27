@@ -1,26 +1,39 @@
-/* Was das Gerät sich merkt: seine Anmeldung und den Schlüssel für Namen. Keine Bestandsdaten, das Original liegt auf dem Server. */
+/*
+ * Was das Gerät sich merkt: seine Anmeldung, den letzten Stand und Buchungen, die noch nicht übertragen sind. Das Original liegt auf dem Server,
+ * nur die wartenden Buchungen gibt es sonst nirgends. Sie werden deshalb fest geschrieben („strict“) und nie von selbst verworfen.
+ */
 import type { Schluessel } from '../kern/schluessel.ts';
 
 export type Rolle = 'leitung' | 'team' | 'tablet';
 export interface Sitzung { zugang: string; geraet: number; konto: string; rolle: Rolle; geraetName: string; schluessel?: Schluessel }
+type Fach = 'merker' | 'warte';
 
 const oeffnen = () => new Promise<IDBDatabase>((ok, nein) => {
-  const r = indexedDB.open('verleih', 1);
-  r.onupgradeneeded = () => r.result.createObjectStore('merker');
-  r.onsuccess = () => ok(r.result);
+  const r = indexedDB.open('verleih', 2);
+  r.onupgradeneeded = () => { for (const f of ['merker', 'warte'] as const) if (!r.result.objectStoreNames.contains(f)) r.result.createObjectStore(f); };
+  r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); ok(r.result); };
   r.onerror = () => nein(r.error);
 });
-async function mit<T>(art: IDBTransactionMode, tun: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+async function mit<T>(fach: Fach, art: IDBTransactionMode, tun: (s: IDBObjectStore) => IDBRequest<T>, fest = true): Promise<T> {
   const db = await oeffnen();
   try {
     return await new Promise<T>((ok, nein) => {
-      const t = db.transaction('merker', art);
-      const r = tun(t.objectStore('merker'));
+      const t = db.transaction(fach, art, { durability: fest ? 'strict' : 'relaxed' });
+      const r = tun(t.objectStore(fach));
       t.oncomplete = () => ok(r.result);
-      t.onerror = t.onabort = () => nein(t.error);
+      t.onerror = t.onabort = () => nein(t.error ?? new Error('Speichern ging nicht'));
     });
   } finally { db.close(); }
 }
-export const sitzungLesen = () => mit<Sitzung | undefined>('readonly', (s) => s.get('sitzung'));
-export const sitzungMerken = (x: Sitzung) => mit('readwrite', (s) => s.put(x, 'sitzung'));
-export const sitzungVergessen = () => mit('readwrite', (s) => s.delete('sitzung'));
+export const sitzungLesen = () => mit<Sitzung | undefined>('merker', 'readonly', (s) => s.get('sitzung'));
+export const sitzungMerken = (x: Sitzung) => mit('merker', 'readwrite', (s) => s.put(x, 'sitzung'));
+export const sitzungVergessen = () => mit('merker', 'readwrite', (s) => s.delete('sitzung'));
+
+/** Letzter Stand vom Server. Geht er verloren, holt ihn das Gerät neu */
+export const standLesen = <T>(was: string) => mit<T | undefined>('merker', 'readonly', (s) => s.get(`stand:${was}`));
+export const standMerken = (was: string, x: unknown) => mit('merker', 'readwrite', (s) => s.put(x, `stand:${was}`), false);
+export const standVergessen = () => mit('merker', 'readwrite', (s) => s.delete(IDBKeyRange.bound('stand:', 'stand:\uffff')));
+
+export const warteLesen = <T>() => mit<T[]>('warte', 'readonly', (s) => s.getAll());
+export const warteMerken = (nr: number, x: unknown) => mit('warte', 'readwrite', (s) => s.put(x, nr));
+export const warteFertig = (nr: number) => mit('warte', 'readwrite', (s) => s.delete(nr));
