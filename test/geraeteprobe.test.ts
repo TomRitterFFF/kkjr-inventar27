@@ -98,6 +98,8 @@ test('Neustart: danach geht es an derselben Stelle weiter', async () => {
   await seite('7-neustart');
   await knopf(/^Scanner/).click(); await knopf(/^Neustart/).click();
   await p.getByText('Jetzt neu starten').waitFor(); // nur umgeschaut, kein Neustart
+  await p.waitForTimeout(500);
+  await p.evaluate(() => localStorage.clear()); // so sieht es aus, wenn das Tablet neu startet, bevor Chrome alles geschrieben hat
   await p.goto('about:blank'); await p.goto(u.adresse);
   await p.getByText('Willkommen zurück').waitFor();
   await seite('8-wieder-da');

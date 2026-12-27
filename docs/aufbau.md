@@ -36,4 +36,5 @@ npm start
 | Regeln und Server | `npm test` |
 | Abläufe und Gestaltung im Browser | `npm run test:ablauf` (Bilder dazu: Variable `BILDER=<Ordner>`) |
 | Echter Apache, mit Lasttest (Linux) | `npm run test:apache -- --last 30` |
+| Nachgebildetes Android-Tablet | läuft bei GitHub unter „Android-Tablet“, Bilder hängen am Lauf |
 | Geheimnisse | `npm run geheimnisse` |

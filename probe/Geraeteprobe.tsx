@@ -119,12 +119,12 @@ function Kamera({ antwort }: { antwort: Antwort }) {
     {an ? <Knopf onClick={foto}>Foto machen</Knopf> : <Knopf onClick={los}>{bild ? 'Noch ein Foto' : 'Kamera öffnen'}</Knopf>}
   </Rahmen>;
 }
-const BEIM_START = probeLesen().neustartSeit; // stand es beim Öffnen der App schon da, war dazwischen der Neustart
+/** Begann der Neustart, bevor diese Seite geöffnet wurde, liegt er hinter uns */
 function Neustart() {
   const p = useProbe();
   const antworten = (n: 'selbst' | 'getippt') => { probeAendern(({ neustartSeit: _, ...q }) => ({ ...q, neustart: n, teile: { ...q.teile, neustart: 'gut' }, ...(q.lauf ? { lauf: { ...q.lauf, ausfaelle: q.lauf.ausfaelle.map((a) => (a.grund === 'offen' ? { ...a, grund: 'wir' as const } : a)) } } : {}) })); };
   const nein = () => probeAendern(({ neustartSeit: _, ...q }) => ({ ...q, teile: { ...q.teile, neustart: 'schlecht' } }));
-  if (p.neustartSeit && p.neustartSeit === BEIM_START) return <Karte><h2>Willkommen zurück</h2><p>Der Neustart hat {dauer(Date.now() - p.neustartSeit)} gedauert. Alles Gespeicherte ist noch da.</p><b class="unten">Wie ging die App wieder auf?</b><Knopf onClick={() => antworten('selbst')}>Ganz von selbst</Knopf><Knopf onClick={() => antworten('getippt')}>Ich habe sie angetippt</Knopf><Knopf onClick={nein}>Es gab Probleme</Knopf></Karte>;
+  if (p.neustartSeit && p.neustartSeit < performance.timeOrigin) return <Karte><h2>Willkommen zurück</h2><p>Der Neustart hat {dauer(Date.now() - p.neustartSeit)} gedauert. Alles Gespeicherte ist noch da.</p><b class="unten">Wie ging die App wieder auf?</b><Knopf onClick={() => antworten('selbst')}>Ganz von selbst</Knopf><Knopf onClick={() => antworten('getippt')}>Ich habe sie angetippt</Knopf><Knopf onClick={nein}>Es gab Probleme</Knopf></Karte>;
   if (p.neustartSeit) return <Karte><h2>Jetzt neu starten</h2><p>Halte die Ein-Taste gedrückt und wähle „Neu starten“. Warte, bis das Tablet wieder an ist.</p><p>Geht die App nicht von selbst auf, tippe auf ihr Symbol. Hier geht es dann weiter.</p><div class="unten reihe"><Knopf dehnen onClick={() => probeAendern(({ neustartSeit: _, ...q }) => q)}>Abbrechen</Knopf></div></Karte>;
   return <Karte><h2>Neustart</h2><p>Nach einem Stromausfall soll die App schnell wieder da sein. Das probieren wir jetzt aus.</p>{p.neustart && <Hinweis art="gut">{p.neustart === 'selbst' ? 'Die App ging von selbst wieder auf.' : 'Die App musste angetippt werden.'}</Hinweis>}<div class="unten reihe"><Knopf dehnen art="tat" onClick={() => probeAendern((q) => ({ ...q, neustartSeit: Date.now() }))}>Neustart ausprobieren</Knopf></div></Karte>;
 }

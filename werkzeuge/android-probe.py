@@ -1,6 +1,6 @@
 """
 Geht die Geräteprobe auf einem nachgebildeten Android-Tablet durch, in echtem Chrome, mit echtem Antippen.
-Aufruf (Emulator läuft, adb ist im Pfad, Pillow ist installiert): APP_ADRESSE=https://… python3 werkzeuge/android-probe.py
+Aufruf (Emulator und werkzeuge/android-server.js laufen, adb ist im Pfad, Pillow ist installiert): APP_ADRESSE=http://localhost:5173 python3 werkzeuge/android-probe.py
 Getippt wird nur auf Stellen, die Android selbst in seinem Bedienbaum nennt.
 """
 import base64, io, os, re, subprocess, sys, time
@@ -35,6 +35,8 @@ def finden(muster, warten=20, pflicht=True):
             if ok:
                 x1, y1, x2, y2 = map(int, re.findall(r'-?\d+', ok['bounds'])); print('  Android-Hinweis zum Vollbild mit „Ok“ bestätigt', flush=True)
                 sh(f'input tap {(x1 + x2) // 2} {(y1 + y2) // 2}'); time.sleep(2); continue
+        if any('Taskleiste zu sehen' in name(n) or 'see the taskbar' in name(n) for n in alle): # Android 15 erklärt einmal seine Taskleiste und liegt über allem
+            print('  Android-Erklärung zur Taskleiste: wische wie gewünscht', flush=True); sh('input swipe 640 798 640 640 900'); time.sleep(3); sh('input tap 60 420'); time.sleep(2); continue
         for n in alle:
             if re.search(muster, name(n)): return n
         if time.time() > ende:
@@ -60,7 +62,7 @@ def hochfahren(warten=420):
     while sh('getprop sys.boot_completed') != '1':
         if time.time() > ende: raise TimeoutError('Android startet nicht')
         time.sleep(2)
-    time.sleep(8); sh('input keyevent 82'); sh('wm dismiss-keyguard')
+    time.sleep(8); adb('reverse', 'tcp:5173', 'tcp:5173'); adb('reverse', 'tcp:8787', 'tcp:8787'); sh('input keyevent 82'); sh('wm dismiss-keyguard')
 def oeffnen(weg=''):
     for _ in range(4): # kurz nach dem Hochfahren schluckt Android den Start manchmal
         t = sh(f"am start -W -a android.intent.action.VIEW -d '{ADRESSE}/{weg}' {CHROME}", 90); time.sleep(5)
@@ -84,7 +86,7 @@ def start():
     return f"Android {sh('getprop ro.build.version.release')}, Chrome {sh(f'dumpsys package {CHROME} | grep -m1 versionName')}, {sh('wm size')}, Sprache {sh('getprop persist.sys.locale')}"
 def laden():
     oeffnen(); finden('Dieses Gerät anmelden', 60)
-    assert not tastatur_offen(), 'Tastatur geht ungefragt auf'
+    assert not tastatur_offen(), 'Tastatur geht ungefragt auf'; bild('anmelden')
     tippen('^Geräteprobe$'); finden('Geöffnet als')
     return ' | '.join(filter(None, map(name, baum())))[-420:]
 def startbildschirm():
@@ -98,10 +100,12 @@ def startbildschirm():
         if not n: break
         wege.append(name(n)); tippen('^' + re.escape(name(n)) + '$'); time.sleep(3)
     time.sleep(8); return ' → '.join(wege) + ' · Pakete: ' + (sh('pm list packages | grep webapk') or 'keine WebAPK, nur Verknüpfung')
-def als_app():
+def symbol():
     sh('input keyevent 3'); time.sleep(3)
-    if not finden('^(Inventar|KKJR Inventar|Verleih.*)$', 5, False): sh('input swipe 1000 400 200 400'); time.sleep(2)
+    if not finden('^(Inventar|KKJR Inventar|Verleih.*)$', 8, False): sh('input swipe 1000 400 200 400'); time.sleep(2)
     tippen('^(Inventar|KKJR Inventar|Verleih.*)$'); time.sleep(6)
+def als_app():
+    symbol()
     da = finden('Geräteprobe|Geöffnet als', 30); voll = not finden('Weitere Optionen|More options', 2, False)
     if name(da) == 'Geräteprobe' and not finden('Geöffnet als', 2, False): tippen('^Geräteprobe$')
     finden('Geöffnet als'); t = [name(n) for n in baum()]; i = t.index('Geöffnet als')
@@ -131,7 +135,7 @@ def papier():
     assert 'printspooler' in v, f'kein Druckfenster, vorn ist {v}: {t}'
     sh('input keyevent 4'); time.sleep(2); tippen('Ja, klappt'); return f'Druckfenster geht auf: {t}'
 def kamera():
-    tippen('^Kamera$'); tippen('Kamera öffnen')
+    tippen('^Kamera'); tippen('Kamera öffnen')
     for _ in range(3):
         n = finden(r'^(Beim Besuch der Website zulassen|Allow while visiting the site|Zulassen|Allow|Bei Nutzung der App|While using the app)$', 6, False)
         if n: tippen('^' + re.escape(name(n)) + '$')
@@ -141,9 +145,7 @@ def neustart():
     adb('reboot'); time.sleep(15); hochfahren(); time.sleep(20)
     selbst = 'ja' if finden('Willkommen zurück', 5, False) else 'nein'
     if selbst == 'nein':
-        n = finden('^(Inventar|KKJR Inventar)$', 5, False)
-        if n: tippen('^(Inventar|KKJR Inventar)$')
-        else: oeffnen()
+        symbol()
     finden('Willkommen zurück', 60); bild('willkommen'); tippen('Ganz von selbst' if selbst == 'ja' else 'Ich habe sie angetippt')
     return f'gemerkte Antworten noch da, App startete von selbst: {selbst}'
 def dauerlauf():
