@@ -120,6 +120,14 @@ test('Alles oder nichts: Bei jedem Fehler bleibt der alte Stand', async () => {
   for (const g of [tablet, team]) { expect((await g.ruf(`POST v1/uebernahme/${da}?${B}`, new TextEncoder().encode('[]'))).s).toBe(403); expect((await g.ruf(`POST v1/uebernahme?${B}`, { auftrag: auftrag(), teile: [da] })).s).toBe(403); }
 });
 
+test('Einstellungen: Der Leihvertrag kommt verschlüsselt an, leere stören nicht', async () => {
+  const d = muster(); d.einstellungen.push({ schluessel: 'vertrag', wert: '{"kopfzeile":"Kim","aktiv":true}' }, { schluessel: 'anleitung_frei', wert: 'null' }, { schluessel: 'thema', wert: 'kkjr' }, { schluessel: 'neu', wert: null });
+  expect((await senden(d)).r).toMatchObject({ s: 200 });
+  const [v] = db("SELECT * FROM einstellungen WHERE name = 'vertrag'");
+  expect([v.inhalt, await oeffnen(v.geheim, tablet.schluessel!, 'einstellung:vertrag')]).toEqual(['null', { wert: { kopfzeile: 'Kim', aktiv: true } }]);
+  expect((await senden(MUSTER)).r.s).toBe(200);
+});
+
 test('Große, unordentliche Sicherung', async () => {
   const d = muster(); let n = 0; const wuerfel = (k: number) => (n = (n * 1103515245 + 12345) % 2147483648) % k;
   for (let i = 100; i < 1300; i++) d.artikel.push({ id: i, name: `Teil ${i} 🎈`, barcode: wuerfel(3) ? `ART-${1000 + i}` : null, gesamtzahl: 50 + wuerfel(9), eurobox_id: wuerfel(2) ? 1 + wuerfel(5) : null, status: 'verfuegbar', historie: [{ text: 'x'.repeat(300) }] });
