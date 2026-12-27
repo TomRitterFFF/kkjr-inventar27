@@ -20,6 +20,7 @@ jobs:
     env:
       APP_ADRESSE: ${{ vars.APP_ADRESSE }}
       BILD: system-images;android-${{ matrix.api }};google_apis;x86_64
+      ANDROID_AVD_HOME: ${{ github.workspace }}/../avd # sonst suchen Anlegen und Starten an verschiedenen Orten
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Beschleunigung erlauben
@@ -28,16 +29,19 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Tablet anlegen
         run: |
+          mkdir -p "$ANDROID_AVD_HOME"
           B="$ANDROID_HOME/cmdline-tools/latest/bin"
           (yes || true) | "$B/sdkmanager" --licenses >/dev/null
           "$B/sdkmanager" --install platform-tools emulator "$BILD" >/dev/null
           echo no | "$B/avdmanager" create avd -n tablet -k "$BILD" -d pixel_c
-          C=$(find "$HOME/.android" "$HOME/.config" -path '*tablet.avd/config.ini' 2>/dev/null | head -1)
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -qx tablet
+          C="$ANDROID_AVD_HOME/tablet.avd/config.ini"
           sed -i -E '/^(hw\.lcd\.(width|height|density)|hw\.keyboard|hw\.ramSize|hw\.initialOrientation|hw\.camera\.(back|front)|skin\..*|showDeviceFrame|hw\.device\..*) ?=/d' "$C"
           printf '%s\n' hw.lcd.width=1280 hw.lcd.height=800 hw.lcd.density=160 hw.keyboard=yes hw.ramSize=4096 hw.initialOrientation=landscape hw.camera.back=virtualscene hw.camera.front=emulated skin.name=1280x800 skin.path=1280x800 >> "$C"
       - name: Prüfen
         run: |
           nohup "$ANDROID_HOME/emulator/emulator" -avd tablet -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -change-locale de-DE > emulator.txt 2>&1 &
+          sleep 10; kill -0 $! || { cat emulator.txt; exit 1; }
           PATH="$ANDROID_HOME/platform-tools:$PATH" python3 -u werkzeuge/android-probe.py
       - if: always()
         run: tail -20 emulator.txt
