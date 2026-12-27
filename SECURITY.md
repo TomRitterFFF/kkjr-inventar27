@@ -1,13 +1,16 @@
 # Sicherheit
 
-**Lücke gefunden?** Bitte nicht öffentlich melden, sondern hier auf GitHub unter *Security → Report a vulnerability*.
+**Lücke gefunden?** Bitte nicht öffentlich melden, sondern hier unter *Security → Report a vulnerability*.
 
 ## Worauf die App baut
 
-* Die Sicherheit hängt nie davon ab, dass der Code geheim ist.
-* Im Projekt stehen keine Passwörter, Codes oder Schlüssel und keine echten Daten. Das gilt auch für jede Kopie.
-* Die Online-Sicherung nimmt nur verschlüsselte Daten an, nur von freigegebenen Geräten. Öffnen lassen sie sich nur mit dem
-  Wiederherstellungsschlüssel, den der Dienst nie sieht.
-* Wer das GitHub-Konto einer Installation übernimmt, kann ihren Tablets ein verändertes Programm unterschieben. Deshalb:
-  Anmeldung in zwei Schritten einschalten und den Zweig `main` schützen.
-* Die PIN schützt vor neugierigen Blicken am Tablet, nicht vor jemandem, der das Gerät mitnimmt.
+* Die Sicherheit hängt nie davon ab, dass der Code geheim ist. Im Projekt stehen keine Passwörter, Schlüssel oder echten Daten.
+* Namen und Freitexte verschlüsselt das Gerät. Wer den Webspace übernimmt, sieht Gegenstände, Mengen und Zeiten, aber keine Namen.
+* Passwörter verlassen das Gerät nie. Zu viele falsche Versuche bremst der Server.
+* Verlorene Geräte sperrt die Leitung unter *Geräte*. Danach auch das Passwort des Zugangs ändern.
+
+## Was sie nicht kann
+
+* Wer das GitHub-Konto der Installation übernimmt, kann allen Geräten ein verändertes Programm schicken. Deshalb: Anmeldung in zwei Schritten einschalten und den Zweig `main` schützen.
+* Wer ein entsperrtes, angemeldetes Gerät in der Hand hat, sieht, was dieses Gerät sehen darf.
+* Den Schlüssel für die Namen nach einem Diebstahl zu wechseln, ist noch nicht eingebaut. Das kommt vor der 1.0.

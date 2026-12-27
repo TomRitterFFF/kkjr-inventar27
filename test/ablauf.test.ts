@@ -1,0 +1,175 @@
+/* Der ganze Weg im echten Browser: Server einrichten, Zugänge anlegen, zwei Tablets anmelden, gleichzeitig das letzte Stück buchen */
+import { mkdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import type { Page } from 'playwright';
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import { messen } from '../bausteine/messen.js';
+import { umgebung, type Umgebung } from './umgebung.ts';
+
+let u: Umgebung; let laptop: Page; let t1: Page; let t2: Page;
+const LEITUNG = 'leitung-passwort-1'; const TABLET = 'tablet-passwort-22';
+const bilder = process.env.BILDER;
+if (bilder) mkdirSync(bilder, { recursive: true });
+/** Jede Seite, an der der Test vorbeikommt, muss die Gestaltungsregeln erfüllen */
+const seite = async (p: Page, name: string, kiosk = false, getippt = false) => {
+  if (bilder) await p.screenshot({ path: path.join(bilder, `${name}.png`) });
+  const breit = p.viewportSize()!.width > 900;
+  expect(await p.locator('.seite, .verwaltung').evaluate(messen as any, { kiosk, breit }), name).toEqual([]);
+  if (!getippt) expect(await p.evaluate(() => document.activeElement === document.body || document.activeElement?.tagName !== 'INPUT'), `${name}: kein Feld bekommt von selbst den Fokus`).toBe(true);
+};
+const knopf = (p: Page, name: string | RegExp) => p.getByRole('button', { name, exact: typeof name === 'string' });
+const anmelden = async (p: Page, name: string, passwort: string, geraet: string) => {
+  await p.getByLabel('Benutzername').fill(name);
+  await p.getByLabel('Passwort').fill(passwort);
+  await p.getByLabel(/Wie heißt dieses Gerät/).fill(geraet);
+  await knopf(p, 'Gerät anmelden').click();
+};
+
+beforeAll(async () => { u = await umgebung(4391, 8793); [laptop, t1, t2] = [await u.geraet(), await u.geraet(), await u.geraet()]; });
+afterAll(async () => { const p = [...(u?.probleme ?? []), ...(u?.php.probleme() ?? [])]; await u?.ende(); expect(p).toEqual([]); });
+
+test('Server einrichten und Zugang für Tablets anlegen', async () => {
+  await laptop.goto(u.adresse);
+  await laptop.getByLabel('Einrichtungscode').fill('AAAA');
+  await knopf(laptop, 'Weiter').click();
+  await laptop.getByText('noch nicht vollständig').waitFor();
+  await laptop.getByLabel('Einrichtungscode').fill(readFileSync(path.join(u.php.daten, 'EINRICHTUNGSCODE.txt'), 'utf8').trim());
+  await seite(laptop, 'einrichten-1', false, true);
+  await knopf(laptop, 'Weiter').click();
+  await laptop.getByLabel('Passwort', { exact: true }).or(laptop.getByLabel(/^Passwort(?! noch)/)).first().fill(LEITUNG);
+  await laptop.getByLabel('Passwort noch einmal').fill(LEITUNG);
+  await knopf(laptop, 'Server einrichten').click();
+  const papier = (await laptop.locator('.schluessel').textContent())!;
+  await seite(laptop, 'einrichten-3');
+  await laptop.getByLabel(/letzten vier Zeichen/).fill(papier.slice(-4).toLowerCase());
+  await knopf(laptop, 'Weiter').click();
+  await seite(laptop, 'einrichten-4');
+  await knopf(laptop, 'Zur Anmeldung').click();
+  await anmelden(laptop, 'leitung', 'falsches-passwort', 'Laptop');
+  await laptop.getByText('Benutzername oder Passwort stimmt nicht.').waitFor();
+  await anmelden(laptop, 'leitung', LEITUNG, 'Laptop der Leitung');
+  await laptop.getByText('Noch keine Gegenstände').waitFor();
+  await seite(laptop, 'verwaltung-leer');
+  await knopf(laptop, 'Übungsdaten neu anlegen').click();
+  await knopf(laptop, 'Übungsdaten ersetzen').click();
+  await laptop.getByText('Beamer').waitFor();
+  await seite(laptop, 'verwaltung-gegenstaende');
+  await knopf(laptop, 'Zugänge').click();
+  await knopf(laptop, 'Neuer Zugang').click();
+  await laptop.getByLabel('Neues Passwort').fill(TABLET);
+  await laptop.getByLabel('Euer eigenes Passwort').fill(LEITUNG);
+  await knopf(laptop, 'Zugang anlegen').click();
+  await laptop.getByRole('dialog').waitFor({ state: 'detached' });
+  await laptop.getByText('tablet', { exact: true }).waitFor();
+  await seite(laptop, 'verwaltung-zugaenge');
+});
+
+const bisPruefen = async (p: Page, ding: string, name: string) => {
+  await knopf(p, /Etwas ausleihen/).click();
+  await p.getByText(ding, { exact: true }).waitFor();
+  await seite(p, 'ausleihen-1', true);
+  await knopf(p, `${ding}: mehr`).click();
+  await knopf(p, 'Weiter').click();
+  await seite(p, 'ausleihen-2', true);
+  await knopf(p, 'Weiter').click();
+  await p.getByText('Schreib bitte deinen Namen').waitFor();
+  await p.getByLabel(/Dein Name/).fill(name);
+  await knopf(p, 'In einer Woche').click();
+  await knopf(p, 'Weiter').click();
+  await seite(p, 'ausleihen-3', true);
+};
+
+test('Zwei Tablets wollen gleichzeitig den einzigen Beamer: genau eines bekommt ihn', async () => {
+  for (const [p, n] of [[t1, 'Tablet am Eingang'], [t2, 'Tablet im Lager']] as const) {
+    await p.goto(u.adresse);
+    await p.getByText('Dieses Gerät anmelden').waitFor();
+    await seite(p, 'anmelden');
+    await anmelden(p, 'tablet', TABLET, n);
+    await p.getByText('Was möchtest du tun?').waitFor();
+    await seite(p, 'kiosk-start', true);
+  }
+  await Promise.all([bisPruefen(t1, 'Beamer', 'Jugendclub Nord'), bisPruefen(t2, 'Beamer', 'Pfadfinder Süd')]);
+  await Promise.all([t1, t2].map((p) => knopf(p, 'Ausleihe abschließen').click()));
+  const ausgang = await Promise.all([t1, t2].map((p) => Promise.race([
+    p.getByText('Viel Spaß damit!').waitFor().then(() => 'bekommen'), p.getByText('„Beamer“ ist leider nicht mehr frei.').waitFor().then(() => 'zu spät'),
+  ])));
+  expect([...ausgang].sort()).toEqual(['bekommen', 'zu spät']);
+  const [sieger, verlierer] = ausgang[0] === 'bekommen' ? [t1, t2] : [t2, t1];
+  await seite(sieger!, 'fertig', true);
+  expect(await sieger!.locator('body').textContent()).not.toMatch(/Jugendclub|Pfadfinder/); // kein Name bleibt stehen
+  await verlierer!.getByText('gerade nichts frei').waitFor(); // die Liste ist gleich auf dem neuen Stand
+  await seite(verlierer!, 'zu-spaet', true);
+  await laptop.getByRole('button', { name: 'Gegenstände' }).click();
+  await laptop.getByText('1 ausgeliehen', { exact: true }).waitFor(); // erscheint am Laptop von selbst
+});
+
+test('Internet weg mitten in der Buchung: noch einmal versuchen zählt nur einmal', async () => {
+  const p = await u.geraet();
+  await p.goto(u.adresse);
+  await anmelden(p, 'tablet', TABLET, 'Tablet 3');
+  await bisPruefen(p, 'Slackline', 'Klettergruppe');
+  // Die Buchung kommt an, aber die Antwort nie
+  let gesendet = 0;
+  await p.route('**/v1/ausleihen?*', async (r) => { if (r.request().method() === 'POST') { gesendet++; await r.fetch().catch(() => undefined); await r.abort(); } else await r.continue(); });
+  await knopf(p, 'Ausleihe abschließen').click();
+  await p.getByText('noch nicht bestätigt').waitFor();
+  expect(gesendet).toBe(4);
+  await seite(p, 'ohne-antwort', true);
+  await p.unroute('**/v1/ausleihen?*');
+  await knopf(p, 'Noch einmal versuchen').click();
+  await p.getByText('Viel Spaß damit!').waitFor();
+  await laptop.getByRole('button', { name: /^Slackline/ }).click();
+  await laptop.locator('.steckbrief').getByText('0', { exact: true }).waitFor();
+  expect(await laptop.locator('.steckbrief').textContent()).toContain('Gesamt1Ausgeliehen1Frei0');
+});
+
+test('Zwei Laptops ändern dasselbe: der zweite sieht den neuen Stand, nichts wird still überschrieben', async () => {
+  const zwei = await u.geraet(390, 844); // Smartphone
+  await zwei.goto(u.adresse);
+  await anmelden(zwei, 'leitung', LEITUNG, 'Handy');
+  for (const p of [laptop, zwei]) { await p.getByRole('button', { name: /^Frisbee/ }).click(); await knopf(p, 'Bearbeiten').click(); }
+  await seite(zwei, 'handy-bearbeiten');
+  await laptop.getByLabel('Name').fill('Frisbee rot');
+  await zwei.getByLabel(/Wie viele/).fill('9');
+  await knopf(laptop, 'Speichern').click();
+  await laptop.getByRole('dialog').waitFor({ state: 'detached' });
+  await knopf(zwei, 'Speichern').click();
+  await zwei.getByText('Jemand anderes hat das gerade geändert').waitFor();
+  expect(await zwei.getByLabel('Name').inputValue()).toBe('Frisbee rot');
+  await zwei.getByLabel(/Wie viele/).fill('9');
+  await knopf(zwei, 'Speichern').click();
+  await zwei.getByRole('dialog').waitFor({ state: 'detached' });
+  await laptop.getByRole('button', { name: /^Frisbee rot/ }).click();
+  await laptop.locator('.steckbrief').getByText('9', { exact: true }).first().waitFor();
+  await seite(zwei, 'handy-gegenstaende');
+});
+
+test('Statusseite zeigt die Tablets, ein gesperrtes fliegt sofort raus', async () => {
+  await knopf(laptop, 'Geräte').click();
+  await laptop.getByRole('button', { name: /Tablet im Lager/ }).click();
+  await laptop.getByText('Letzter Tagesstand auf dem Server').waitFor();
+  await seite(laptop, 'verwaltung-geraete');
+  await knopf(laptop, 'Gerät sperren').click();
+  await seite(laptop, 'verwaltung-sperren');
+  await laptop.getByRole('dialog').getByRole('button', { name: 'Gerät sperren' }).click();
+  await laptop.getByText('gesperrt', { exact: true }).waitFor();
+  await t2.getByText('Dieses Gerät ist gesperrt.').waitFor();
+  await t2.reload();
+  await t2.getByText('Dieses Gerät anmelden').waitFor(); // auch nach dem Neuladen
+  // Passwort der Tablets ändern: das alte gilt nicht mehr, das neue liest weiter Namen
+  await knopf(laptop, 'Zugänge').click();
+  await laptop.locator('.zeile', { hasText: 'Tablet' }).getByRole('button').click();
+  await laptop.getByLabel('Neues Passwort').fill('neues-tablet-passwort');
+  await laptop.getByLabel('Euer eigenes Passwort').fill(LEITUNG);
+  await seite(laptop, 'verwaltung-passwort', false, true);
+  await laptop.getByRole('dialog').getByRole('button', { name: 'Passwort ändern' }).click();
+  await laptop.getByRole('dialog').waitFor({ state: 'detached' });
+  await anmelden(t2, 'tablet', TABLET, 'Tablet im Lager');
+  await t2.getByText('Benutzername oder Passwort stimmt nicht.').waitFor();
+  await anmelden(t2, 'tablet', 'neues-tablet-passwort', 'Tablet im Lager');
+  await knopf(t2, /Etwas ausleihen/).click();
+  await t2.getByText('Was nimmst du mit?').waitFor();
+  expect(await t2.getByText('fehlt der Schlüssel').count()).toBe(0);
+  await t1.reload();
+  await t1.getByText('Was möchtest du tun?').waitFor(); // das andere bleibt angemeldet
+});

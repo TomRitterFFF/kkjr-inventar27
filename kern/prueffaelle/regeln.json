@@ -1,0 +1,52 @@
+{
+  "hinweis": "Diese Fälle müssen kern/regeln.ts und server/programm/Regeln.php gleich beantworten.",
+  "ausleihe": [
+    { "fall": "Das letzte Stück", "bestand": { "1": { "name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 0, "status": "verfuegbar" } }, "positionen": [{ "gegenstand": 1, "menge": 1 }], "ergebnis": { "1": 1 } },
+    { "fall": "Nichts mehr da", "bestand": { "1": { "name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 1, "status": "verfuegbar" } }, "positionen": [{ "gegenstand": 1, "menge": 1 }], "absage": "nicht_frei", "text": "„Beamer“ ist leider nicht mehr frei.", "mehr": { "gegenstand": 1, "frei": 0 } },
+    { "fall": "Nur noch ein Teil da", "bestand": { "2": { "name": "Fußball", "gesamtzahl": 4, "ausgeliehen": 1, "status": "verfuegbar" } }, "positionen": [{ "gegenstand": 2, "menge": 4 }], "absage": "nicht_frei", "text": "Von „Fußball“ sind nur noch 3 Stück frei.", "mehr": { "gegenstand": 2, "frei": 3 } },
+    { "fall": "Zweimal genannt zählt zusammen", "bestand": { "2": { "name": "Fußball", "gesamtzahl": 4, "ausgeliehen": 1, "status": "verfuegbar" } }, "positionen": [{ "gegenstand": 2, "menge": 2 }, { "gegenstand": 2, "menge": 2 }], "absage": "nicht_frei", "mehr": { "gegenstand": 2, "frei": 3 } },
+    { "fall": "Zweimal genannt und genug da", "bestand": { "2": { "name": "Fußball", "gesamtzahl": 4, "ausgeliehen": 1, "status": "verfuegbar" } }, "positionen": [{ "gegenstand": 2, "menge": 2 }, { "gegenstand": 2, "menge": 1 }], "ergebnis": { "2": 3 } },
+    { "fall": "Kaputt", "bestand": { "1": { "name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 0, "status": "defekt" } }, "positionen": [{ "gegenstand": 1, "menge": 1 }], "absage": "nicht_ausleihbar", "text": "„Beamer“ ist gerade kaputt." },
+    { "fall": "Ausgemustert", "bestand": { "1": { "name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 0, "status": "ausgemustert" } }, "positionen": [{ "gegenstand": 1, "menge": 1 }], "absage": "nicht_ausleihbar" },
+    { "fall": "Gelöscht", "bestand": {}, "positionen": [{ "gegenstand": 9, "menge": 1 }], "absage": "gibt_es_nicht" },
+    { "fall": "Eins von zweien fehlt: gar nichts gebucht", "bestand": { "1": { "name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 1, "status": "verfuegbar" }, "2": { "name": "Fußball", "gesamtzahl": 4, "ausgeliehen": 0, "status": "verfuegbar" } }, "positionen": [{ "gegenstand": 2, "menge": 1 }, { "gegenstand": 1, "menge": 1 }], "absage": "nicht_frei", "mehr": { "gegenstand": 1, "frei": 0 } },
+    { "fall": "Mehr ausgeliehen als vorhanden (alte Daten)", "bestand": { "1": { "name": "Beamer", "gesamtzahl": 1, "ausgeliehen": 3, "status": "verfuegbar" } }, "positionen": [{ "gegenstand": 1, "menge": 1 }], "absage": "nicht_frei", "mehr": { "gegenstand": 1, "frei": 0 } },
+    { "fall": "Leere Auswahl", "bestand": {}, "positionen": [], "absage": "leer" },
+    { "fall": "Keine Liste", "bestand": {}, "positionen": null, "absage": "leer" },
+    { "fall": "Menge null", "bestand": {}, "positionen": [{ "gegenstand": 1, "menge": 0 }], "absage": "menge" },
+    { "fall": "Menge unter null", "bestand": {}, "positionen": [{ "gegenstand": 1, "menge": -1 }], "absage": "menge" },
+    { "fall": "Halbe Menge", "bestand": {}, "positionen": [{ "gegenstand": 1, "menge": 1.5 }], "absage": "menge" },
+    { "fall": "Menge als Text", "bestand": {}, "positionen": [{ "gegenstand": 1, "menge": "1" }], "absage": "menge" },
+    { "fall": "Unsinnig viel", "bestand": {}, "positionen": [{ "gegenstand": 1, "menge": 100001 }], "absage": "menge" }
+  ],
+  "rueckgabe": [
+    { "fall": "Alles zurück", "offen": { "5": { "vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 0 } }, "positionen": [{ "position": 5, "menge": 2 }], "ergebnis": { "mengen": { "5": 2 }, "status": { "1": "abgeschlossen" } } },
+    { "fall": "Ein Teil zurück", "offen": { "5": { "vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 0 } }, "positionen": [{ "position": 5, "menge": 1 }], "ergebnis": { "mengen": { "5": 1 }, "status": { "1": "teilweise" } } },
+    { "fall": "Der Rest zurück", "offen": { "5": { "vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 1 } }, "positionen": [{ "position": 5, "menge": 1 }], "ergebnis": { "mengen": { "5": 1 }, "status": { "1": "abgeschlossen" } } },
+    { "fall": "Anderes derselben Ausleihe fehlt noch", "offen": { "5": { "vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 0 }, "6": { "vorgang": 1, "name": "Beamer", "menge": 1, "menge_zurueck": 0 } }, "positionen": [{ "position": 5, "menge": 2 }], "ergebnis": { "mengen": { "5": 2 }, "status": { "1": "teilweise" } } },
+    { "fall": "Aus zwei Ausleihen auf einmal", "offen": { "5": { "vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 0 }, "6": { "vorgang": 2, "name": "Fußball", "menge": 1, "menge_zurueck": 0 } }, "positionen": [{ "position": 5, "menge": 1 }, { "position": 6, "menge": 1 }], "ergebnis": { "mengen": { "5": 1, "6": 1 }, "status": { "1": "teilweise", "2": "abgeschlossen" } } },
+    { "fall": "Mehr als ausgeliehen", "offen": { "5": { "vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 1 } }, "positionen": [{ "position": 5, "menge": 2 }], "absage": "schon_zurueck", "text": "Von „Fußball“ ist nur noch 1 Stück ausgeliehen.", "mehr": { "position": 5, "offen": 1 } },
+    { "fall": "Schon zurück", "offen": { "5": { "vorgang": 1, "name": "Fußball", "menge": 2, "menge_zurueck": 2 } }, "positionen": [{ "position": 5, "menge": 1 }], "absage": "schon_zurueck", "text": "„Fußball“ ist schon zurückgegeben." },
+    { "fall": "Unbekannt", "offen": {}, "positionen": [{ "position": 5, "menge": 1 }], "absage": "gibt_es_nicht" },
+    { "fall": "Nichts angegeben", "offen": {}, "positionen": [], "absage": "leer" }
+  ],
+  "gesamtzahl": [
+    { "fall": "Mehr", "neu": 5, "ausgeliehen": 2, "ergebnis": 5 },
+    { "fall": "Genau so viele wie ausgeliehen", "neu": 2, "ausgeliehen": 2, "ergebnis": 2 },
+    { "fall": "Weniger als ausgeliehen", "neu": 1, "ausgeliehen": 2, "absage": "noch_ausgeliehen" },
+    { "fall": "Keine Zahl", "neu": "drei", "ausgeliehen": 0, "absage": "menge" }
+  ],
+  "code": [
+    { "fall": "Leerzeichen am Rand", "code": " ART-0001 ", "ergebnis": "ART-0001", "form": "ART-0001" },
+    { "fall": "Klein geschrieben ist derselbe", "code": "art-0001", "ergebnis": "art-0001", "form": "ART-0001" },
+    { "fall": "Code des Herstellers", "code": "4006381333931", "ergebnis": "4006381333931", "form": "4006381333931" },
+    { "fall": "Umlaute", "code": "kübel-ß1", "ergebnis": "kübel-ß1", "form": "KÜBEL-SS1" },
+    { "fall": "Gehört den Regalen", "code": "platz-A3", "absage": "code_platz" },
+    { "fall": "Leer", "code": "  ", "absage": "code" }
+  ],
+  "naechsterCode": [
+    { "fall": "Der erste", "praefix": "ART", "codes": [], "ergebnis": "ART-0001" },
+    { "fall": "Zählt von der höchsten Nummer weiter, Lücken bleiben", "praefix": "BOX", "codes": ["BOX-0001", "box-0117", "ART-0900", "BOX-ALT"], "ergebnis": "BOX-0118" },
+    { "fall": "Über vier Ziffern", "praefix": "ART", "codes": ["ART-9999"], "ergebnis": "ART-10000" }
+  ]
+}

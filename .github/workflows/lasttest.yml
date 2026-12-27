@@ -1,0 +1,24 @@
+name: Lasttest am echten Server
+on:
+  workflow_dispatch:
+    inputs:
+      sekunden: { description: 'Dauer in Sekunden', default: '60' }
+permissions:
+  contents: read
+jobs:
+  lasttest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - name: Lasttest (nur mit Übungsdaten)
+        run: npm run lasttest -- "$SERVER_ADRESSE" "$SEKUNDEN"
+        env:
+          SERVER_ADRESSE: ${{ vars.SERVER_ADRESSE }}
+          SEKUNDEN: ${{ inputs.sekunden }}
+          LASTTEST_NAME: ${{ secrets.LASTTEST_NAME }}
+          LASTTEST_PASSWORT: ${{ secrets.LASTTEST_PASSWORT }}

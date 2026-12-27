@@ -1,16 +1,54 @@
-# Selbsttest für jeden Vorschlag (Pull Request). Bekommt keine Geheimnisse und kann nichts veröffentlichen.
 name: Prüfen
-on: pull_request
+on:
+  push:
+  pull_request:
+  workflow_call:
+    inputs:
+      fassung: { type: string, default: '' }
 permissions:
   contents: read
+concurrency:
+  group: pruefen-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 jobs:
-  selbsttest:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+  regeln-und-server:
+    name: Regeln, Server und Geheimnisse
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm install --no-save --no-package-lock playwright && npx playwright install --with-deps chromium
-      - run: node werkzeuge/selbsttest-linux.js
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ inputs.fassung }}', persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run geheimnisse
+      - run: npm run typen
+      - run: npm test
+  oberflaeche:
+    name: Abläufe und Gestaltung
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ inputs.fassung }}', persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ablauf
+        env: { BILDER: bilder-test }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: bilder, path: bilder-test, if-no-files-found: ignore, retention-days: 14 }
+  webserver:
+    name: Echter Webserver und kleiner Lasttest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ inputs.fassung }}', persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: sudo apt-get update -q && sudo apt-get install -y -q apache2 libapache2-mod-php php-sqlite3
+      - run: npm run test:apache -- --last 30 --plaetze 6

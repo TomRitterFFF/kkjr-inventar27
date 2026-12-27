@@ -1,0 +1,26 @@
+{
+  "name": "verleih-inventar",
+  "version": "0.1.0",
+  "private": true,
+  "license": "EUPL-1.2",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node werkzeuge/entwickeln.js",
+    "bauen": "tsc --noEmit && vite build",
+    "typen": "tsc --noEmit",
+    "test": "vitest run --project kern --project server",
+    "test:ablauf": "npm run bauen && vitest run --project ablauf",
+    "test:apache": "node --experimental-strip-types werkzeuge/apache-pruefen.js",
+    "geheimnisse": "node werkzeuge/geheimnisse-suchen.js",
+    "lasttest": "node --experimental-strip-types werkzeuge/lasttest.js"
+  },
+  "dependencies": { "preact": "11.3.0" },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "playwright": "1.63.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}
