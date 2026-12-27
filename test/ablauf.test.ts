@@ -246,6 +246,14 @@ test('Daten der bisherigen App übernehmen: ansehen, ersetzen, Tablets haben sof
   await t1.getByText('Bierzeltgarnitur').waitFor(); // das Tablet hat die neuen Daten ohne Neuladen
   await t1.getByText('noch 3 frei', { exact: true }).waitFor();
   await seite(t1, 'einlesen-7-tablet', true);
+  // Alle Bereiche der Verwaltung kommen mit den alten Daten zurecht, und die alten Etiketten gelten weiter
+  const alt = (await laptop.locator('.steckbrief dd').first().textContent())!;
+  for (const [name, reiter] of [['Übersicht'], ['Boxen'], ['Packlisten'], ['Lager und Plätze', 'Raumplan'], ['Anleitungen'], ['Ausgeliehen', 'Verlauf'], ['Schäden und Wünsche', 'Wünsche'], ['Etiketten'], ['Inventur'], ['Auswertung', 'Mittelgeber'], ['Sicherung'], ['Einstellungen', 'Leihvertrag']] as [string, string?][]) {
+    await laptop.locator('.menue').getByRole('button', { name }).click(); if (reiter) await laptop.getByRole('tab', { name: reiter }).click();
+    const erste = laptop.locator('.liste button.zeile, .liste .zeile > button').first(); if (await erste.isVisible()) await erste.click();
+    await laptop.waitForTimeout(150); expect(await laptop.locator('.hinweis.gefahr').count(), name).toBe(0); await seite(laptop, `alte-daten-${name.split(' ')[0]!.toLowerCase()}`);
+  }
+  await laptop.locator('h1').click(); await laptop.keyboard.type(`${alt}\n`); await laptop.locator('.steckbrief').getByText(alt, { exact: true }).waitFor(); await laptop.getByRole('heading', { name: 'Fußball' }).waitFor();
   // Am Smartphone passt es auch
   await laptop.setViewportSize({ width: 390, height: 844 });
   await knopf(laptop, 'Daten einlesen').click();

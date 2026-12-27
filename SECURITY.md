@@ -7,6 +7,7 @@
 * Die Sicherheit hängt nie davon ab, dass der Code geheim ist. Im Projekt stehen keine Passwörter, Schlüssel oder echten Daten.
 * Namen und Freitexte verschlüsselt das Gerät. Wer den Webspace übernimmt, sieht Gegenstände, Mengen und Zeiten, aber keine Namen.
 * Passwörter verlassen das Gerät nie. Zu viele falsche Versuche bremst der Server.
+* Am Tablet liegt die Verwaltung hinter einer PIN. Der Server prüft sie und sperrt nach fünf falschen Versuchen für 15 Minuten.
 * Verlorene Geräte sperrt die Leitung unter *Geräte*. Danach auch das Passwort des Zugangs ändern.
 
 ## Was sie nicht kann

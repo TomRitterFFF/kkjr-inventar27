@@ -128,6 +128,10 @@ test('Am Tablet: PIN, Verwaltung ohne Leitungs-Bereiche, schließt sich', async 
   await t.getByRole('heading', { name: 'Übersicht' }).waitFor(); await seite(t, 'tablet-verwaltung'); expect(await t.locator('.menue').textContent()).not.toMatch(/Zugänge|Sicherung|Einstellungen|Einlesen/); expect(await knopf(t, 'Übungsdaten neu anlegen').count()).toBe(0);
   await scannen(t, 'ART-0002'); await knopf(t, 'Bearbeiten').click(); await t.getByLabel(/Wie viele habt ihr/).fill('5'); await knopf(t, 'Speichern').click(); await weg(t); await t.locator('.steckbrief', { hasText: 'Gesamt5' }).waitFor();
   await menue(t, 'Verwaltung schließen'); await t.getByText('Was möchtest du tun?').waitFor();
+  // Ist lange niemand da, schließt sie sich von selbst, und die PIN ist wieder nötig
+  await knopf(t, 'Team').click(); await knopf(t, 'Verwaltung öffnen').click(); for (const z of '4711') await knopf(t, z).click(); await t.getByRole('heading', { name: 'Übersicht' }).waitFor();
+  await t.evaluate(() => { const echt = Date.now; Date.now = () => echt() + 5 * 60000 + 30000; setTimeout(() => { Date.now = echt; }, 1500); }); await t.getByText('Was möchtest du tun?').waitFor();
+  await knopf(t, 'Team').click(); await knopf(t, 'Verwaltung öffnen').click(); await t.getByText('PIN fürs Team').waitFor(); await knopf(t, 'Abbrechen').click();
 }, 60000);
 
 test('Kopie auf dem Tablet, Datei speichern und auf einem neuen Server einlesen', async () => {
