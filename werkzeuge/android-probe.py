@@ -1,10 +1,11 @@
 """
 Geht die Geräteprobe auf einem nachgebildeten Android-Tablet durch, in echtem Chrome, mit echtem Antippen.
-Aufruf (Emulator läuft, adb ist im Pfad): APP_ADRESSE=https://… python3 werkzeuge/android-probe.py
+Aufruf (Emulator läuft, adb ist im Pfad, Pillow ist installiert): APP_ADRESSE=https://… python3 werkzeuge/android-probe.py
 Getippt wird nur auf Stellen, die Android selbst in seinem Bedienbaum nennt.
 """
-import base64, os, re, subprocess, sys, time
+import base64, io, os, re, subprocess, sys, time
 import xml.etree.ElementTree as ET
+from PIL import Image
 
 ADRESSE = os.environ['APP_ADRESSE'].rstrip('/')
 ORDNER = 'android-bilder'
@@ -55,7 +56,15 @@ def hochfahren(warten=420):
         time.sleep(2)
     time.sleep(8); sh('input keyevent 82'); sh('wm dismiss-keyguard')
 def oeffnen(weg=''):
-    sh(f"am start -a android.intent.action.VIEW -d '{ADRESSE}/{weg}' {CHROME}"); time.sleep(5)
+    for _ in range(4): # kurz nach dem Hochfahren schluckt Android den Start manchmal
+        t = sh(f"am start -W -a android.intent.action.VIEW -d '{ADRESSE}/{weg}' {CHROME}", 90); time.sleep(5)
+        for _ in range(3):
+            n = finden(r'^(Nein, danke|No thanks|Ohne Konto verwenden|Use without an account)$', 1, False)
+            if n: tippen('^' + re.escape(name(n)) + '$')
+        if CHROME in vorn(): return
+        print('  Start wiederholt:', ' '.join(t.split())[:300], '| vorn:', vorn(), '|', sh('logcat -d -b crash | tail -5')[:600], flush=True)
+        time.sleep(10)
+    raise AssertionError('Chrome kommt nicht nach vorn')
 def scannen(code): sh(f"input keyboard text '{code}'"); sh('input keyboard keyevent 66'); time.sleep(1)
 tastatur_offen = lambda: 'mInputShown=true' in sh('dumpsys input_method')
 vorn = lambda: re.search(r'(?:topResumedActivity|mResumedActivity)=?:? ?ActivityRecord\{\S+ \S+ (\S+)', sh('dumpsys activity activities')).group(1)
@@ -64,6 +73,7 @@ def start():
     hochfahren(); adb('root'); time.sleep(3); adb('wait-for-device')
     sh("echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line")
     sh(f'am set-debug-app --persistent {CHROME}')
+    sh(f'pm grant {CHROME} android.permission.POST_NOTIFICATIONS')
     sh('settings put system screen_off_timeout 1800000; svc power stayon true')
     return f"Android {sh('getprop ro.build.version.release')}, Chrome {sh(f'dumpsys package {CHROME} | grep -m1 versionName')}, {sh('wm size')}, Sprache {sh('getprop persist.sys.locale')}"
 def laden():
@@ -139,15 +149,15 @@ def dauerlauf():
 
 for titel, f in (('Tablet starten', start), ('App laden', laden), ('Auf den Startbildschirm', startbildschirm), ('Als App öffnen', als_app), ('Scanner', scanner), ('Bildschirmtastatur', tastatur), ('Etikettendrucker', etiketten), ('Papierdrucker', papier), ('Kamera', kamera), ('Neustart', neustart), ('Dauerlauf', dauerlauf)):
     schritt(titel, f)
-    if titel == 'Tablet starten' and not ergebnis[-1][0]: break
+    if titel in ('Tablet starten', 'App laden') and not ergebnis[-1][0]: break
 with open(f'{ORDNER}/chrome.txt', 'w') as f: f.write(adb('logcat', '-d', '-s', 'chromium:*', 'AndroidRuntime:E'))
 with open(f'{ORDNER}/absturz.txt', 'w') as f: f.write(adb('logcat', '-b', 'crash', '-d'))
 print('Abstürze:', sum(1 for _ in open(f'{ORDNER}/absturz.txt')), 'Zeilen')
 # Verkleinerte Bilder ins Protokoll, damit sie sich ohne Herunterladen ansehen lassen. Zu sehen ist nur die Testseite
 for d in sorted(os.listdir(ORDNER)):
     if d.endswith('.png'):
-        j = subprocess.run(['convert', f'{ORDNER}/{d}', '-resize', '960x960>', '-quality', '55', 'jpg:-'], capture_output=True).stdout
-        print(f'BILD {d} {base64.b64encode(j).decode()}')
+        j = io.BytesIO(); b = Image.open(f'{ORDNER}/{d}').convert('RGB'); b.thumbnail((960, 960)); b.save(j, 'JPEG', quality=55)
+        print(f'BILD {d} {base64.b64encode(j.getvalue()).decode()}')
 fehler = [t for ok, t, _ in ergebnis if not ok]
 print('\nErgebnis:', 'alles geklappt' if not fehler else 'nicht geklappt: ' + ', '.join(fehler))
 sys.exit(bool(fehler))

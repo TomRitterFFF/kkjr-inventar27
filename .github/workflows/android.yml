@@ -40,9 +40,10 @@ jobs:
           printf '%s\n' hw.lcd.width=1280 hw.lcd.height=800 hw.lcd.density=160 hw.keyboard=yes hw.ramSize=4096 hw.initialOrientation=landscape hw.camera.back=virtualscene hw.camera.front=emulated skin.name=1280x800 skin.path=1280x800 >> "$C"
       - name: Prüfen
         run: |
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" -q install pillow==12.2.0
           nohup "$ANDROID_HOME/emulator/emulator" -avd tablet -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -change-locale de-DE > emulator.txt 2>&1 &
           sleep 10; kill -0 $! || { cat emulator.txt; exit 1; }
-          PATH="$ANDROID_HOME/platform-tools:$PATH" python3 -u werkzeuge/android-probe.py
+          PATH="$ANDROID_HOME/platform-tools:$PATH" "$RUNNER_TEMP/py/bin/python" -u werkzeuge/android-probe.py
       - if: always()
         run: tail -20 emulator.txt
       - if: always()
