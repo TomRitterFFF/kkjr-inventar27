@@ -1,0 +1,534 @@
+{
+ "anwendung": "Beispiel Inventar",
+ "version": "2.13.31",
+ "exportiert_am": "2026-12-27T15:02:08.926Z",
+ "euroboxen": [
+  {
+   "id": 1,
+   "barcode": "BOX-0001",
+   "name": "Spielekiste Outdoor",
+   "lagerort": null,
+   "platz": "R:A:1",
+   "anmerkungen": null,
+   "foerderer_id": 1,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 2,
+   "barcode": "BOX-0002",
+   "name": "Bastelbox",
+   "lagerort": null,
+   "platz": "R:A:2",
+   "anmerkungen": null,
+   "foerderer_id": 2,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 3,
+   "barcode": "BOX-0003",
+   "name": "Technik & Musik",
+   "lagerort": null,
+   "platz": "R:B:3",
+   "anmerkungen": null,
+   "foerderer_id": 1,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 4,
+   "barcode": "BOX-0004",
+   "name": "Erste Hilfe & Lager",
+   "lagerort": null,
+   "platz": "R:B:1",
+   "anmerkungen": null,
+   "foerderer_id": null,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 5,
+   "barcode": "BOX-0117",
+   "name": "Kellerkiste",
+   "lagerort": null,
+   "platz": "R:K2:3",
+   "anmerkungen": null,
+   "foerderer_id": null,
+   "erstellt_am": "2026-12-27 15:02:08"
+  }
+ ],
+ "artikel": [
+  {
+   "id": 1,
+   "barcode": "ART-0001",
+   "name": "Fußball",
+   "gesamtzahl": 2,
+   "eurobox_id": 1,
+   "status": "verfuegbar",
+   "anmerkungen": null,
+   "foerderer_id": 1,
+   "anschaffung": "2025-04-12",
+   "preis": 24.9,
+   "erstellt_am": "2026-12-27 15:02:08",
+   "pruefungen": [
+    {
+     "id": "my5z8m50fth7",
+     "bezeichnung": "Elektroprüfung",
+     "art": "pruefung",
+     "faellig": "2027-05-01",
+     "intervall_monate": 12,
+     "sperren": true
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "barcode": null,
+   "name": "Frisbee",
+   "gesamtzahl": 3,
+   "eurobox_id": 1,
+   "status": "verfuegbar",
+   "anmerkungen": null,
+   "foerderer_id": 1,
+   "anschaffung": "2025-04-12",
+   "preis": 7.5,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 3,
+   "barcode": "ART-0002",
+   "name": "Wikinger-Schach (Kubb)",
+   "gesamtzahl": 1,
+   "eurobox_id": 1,
+   "status": "verfuegbar",
+   "anmerkungen": null,
+   "foerderer_id": 1,
+   "anschaffung": "2025-04-12",
+   "preis": 39.99,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 4,
+   "barcode": null,
+   "name": "Springseil",
+   "gesamtzahl": 6,
+   "eurobox_id": 1,
+   "status": "verfuegbar",
+   "anmerkungen": null,
+   "foerderer_id": 2,
+   "anschaffung": "2023",
+   "preis": 4.5,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 5,
+   "barcode": null,
+   "name": "Leibchen-Set (rot/blau)",
+   "gesamtzahl": 20,
+   "eurobox_id": 1,
+   "status": "verfuegbar",
+   "anmerkungen": null,
+   "foerderer_id": 1,
+   "anschaffung": "2025-04-12",
+   "preis": 3.2,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 6,
+   "barcode": null,
+   "name": "Schere",
+   "gesamtzahl": 10,
+   "eurobox_id": 2,
+   "status": "verfuegbar",
+   "anmerkungen": null,
+   "foerderer_id": null,
+   "anschaffung": null,
+   "preis": null,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 7,
+   "barcode": null,
+   "name": "Klebestift",
+   "gesamtzahl": 8,
+   "eurobox_id": 2,
+   "status": "verfuegbar",
+   "anmerkungen": null,
+   "foerderer_id": null,
+   "anschaffung": null,
+   "preis": null,
+   "erstellt_am": "2026-12-27 15:02:08",
+   "verbrauch": true,
+   "mindestbestand": 5
+  },
+  {
+   "id": 8,
+   "barcode": null,
+   "name": "Buntstifte-Set",
+   "gesamtzahl": 5,
+   "eurobox_id": 2,
+   "status": "verfuegbar",
+   "anmerkungen": null,
+   "foerderer_id": null,
+   "anschaffung": null,
+   "preis": null,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 9,
+   "barcode": null,
+   "name": "Tonpapier-Pack",
+   "gesamtzahl": 4,
+   "eurobox_id": 2,
+   "status": "verfuegbar",
+   "anmerkungen": null,
+   "foerderer_id": null,
+   "anschaffung": null,
+   "preis": null,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 10,
+   "barcode": "ART-0003",
+   "name": "Bluetooth-Lautsprecher",
+   "gesamtzahl": 1,
+   "eurobox_id": 3,
+   "status": "verfuegbar",
+   "anmerkungen": null,
+   "foerderer_id": 1,
+   "anschaffung": "2025-05-02",
+   "preis": 189,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 11,
+   "barcode": "ART-0004",
+   "name": "Funkmikrofon",
+   "gesamtzahl": 1,
+   "eurobox_id": 3,
+   "status": "verfuegbar",
+   "anmerkungen": null,
+   "foerderer_id": 1,
+   "anschaffung": "2025-05-02",
+   "preis": 129,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 12,
+   "barcode": null,
+   "name": "Verlängerungskabel 5 m",
+   "gesamtzahl": 3,
+   "eurobox_id": 3,
+   "status": "verfuegbar",
+   "anmerkungen": null,
+   "foerderer_id": null,
+   "anschaffung": null,
+   "preis": null,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 13,
+   "barcode": "ART-0005",
+   "name": "Kabeltrommel 25 m",
+   "gesamtzahl": 1,
+   "eurobox_id": 3,
+   "status": "verfuegbar",
+   "anmerkungen": null,
+   "foerderer_id": 2,
+   "anschaffung": "2022",
+   "preis": 59.9,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 14,
+   "barcode": null,
+   "name": "Erste-Hilfe-Koffer",
+   "gesamtzahl": 2,
+   "eurobox_id": 4,
+   "status": "verfuegbar",
+   "anmerkungen": null,
+   "foerderer_id": null,
+   "anschaffung": null,
+   "preis": null,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 15,
+   "barcode": null,
+   "name": "Taschenlampe",
+   "gesamtzahl": 6,
+   "eurobox_id": 4,
+   "status": "verfuegbar",
+   "anmerkungen": null,
+   "foerderer_id": null,
+   "anschaffung": null,
+   "preis": null,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 16,
+   "barcode": null,
+   "name": "Kochtopf groß",
+   "gesamtzahl": 1,
+   "eurobox_id": 4,
+   "status": "verfuegbar",
+   "anmerkungen": null,
+   "foerderer_id": null,
+   "anschaffung": null,
+   "preis": null,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 17,
+   "barcode": "ART-0006",
+   "name": "Pavillon 3×3 m",
+   "gesamtzahl": 1,
+   "eurobox_id": null,
+   "status": "verfuegbar",
+   "anmerkungen": null,
+   "foerderer_id": 1,
+   "anschaffung": "2025-06-20",
+   "preis": 349,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 18,
+   "barcode": "ART-0007",
+   "name": "Bierzeltgarnitur",
+   "gesamtzahl": 4,
+   "eurobox_id": null,
+   "status": "verfuegbar",
+   "anmerkungen": null,
+   "foerderer_id": 1,
+   "anschaffung": "2025-06-20",
+   "preis": 129,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 19,
+   "barcode": "4006381333931",
+   "name": "Eigener Code (Hersteller-Barcode)",
+   "gesamtzahl": 1,
+   "eurobox_id": null,
+   "status": "verfuegbar",
+   "anmerkungen": null,
+   "foerderer_id": null,
+   "lagerort": null,
+   "platz": "O:o1",
+   "anschaffung": null,
+   "preis": null,
+   "erstellt_am": "2026-12-27 15:02:08"
+  }
+ ],
+ "vorgaenge": [
+  {
+   "id": 1,
+   "typ": "ausleihe",
+   "person": "Jugendclub Muster",
+   "datum": "2026-12-27 15:02:08",
+   "status": "teilweise",
+   "bemerkung": null,
+   "defekt": 0,
+   "zustand_rueckgabe": null,
+   "wunsch": null,
+   "ganze_box_id": null,
+   "ganze_box_ids": [],
+   "pakete": [],
+   "schaden_erledigt": 0,
+   "wunsch_erledigt": 0,
+   "erledigt_am": null,
+   "rueckgabe_geplant": null,
+   "fsk_bestaetigt": null,
+   "vormerkung_id": null,
+   "fehlteile_bei_ausleihe": [],
+   "unterschrift": {
+    "am": "2026-12-27 15:02:08",
+    "name": "Jugendclub Muster"
+   }
+  },
+  {
+   "id": 2,
+   "typ": "rueckgabe",
+   "person": "Jugendclub Muster",
+   "datum": "2026-12-27 15:02:08",
+   "status": "abgeschlossen",
+   "bemerkung": null,
+   "defekt": 0,
+   "zustand_rueckgabe": null,
+   "wunsch": null,
+   "ganze_box_id": null,
+   "schaden_erledigt": 0,
+   "wunsch_erledigt": 0,
+   "erledigt_am": null,
+   "meldung_details": []
+  }
+ ],
+ "vorgang_positionen": [
+  {
+   "id": 1,
+   "vorgang_id": 1,
+   "artikel_id": 18,
+   "artikel_name": "Bierzeltgarnitur",
+   "menge": 2,
+   "menge_zurueck": 1,
+   "bezug_position_id": null
+  },
+  {
+   "id": 2,
+   "vorgang_id": 1,
+   "artikel_id": 8,
+   "artikel_name": "Buntstifte-Set",
+   "menge": 2,
+   "menge_zurueck": 0,
+   "bezug_position_id": null
+  },
+  {
+   "id": 3,
+   "vorgang_id": 2,
+   "artikel_id": 18,
+   "artikel_name": "Bierzeltgarnitur",
+   "menge": 1,
+   "menge_zurueck": 0,
+   "bezug_position_id": 1
+  }
+ ],
+ "foerderer": [
+  {
+   "id": 1,
+   "name": "Landkreis Beispiel",
+   "jahr": "2025",
+   "projekt": "Jugendarbeit – Ausstattung",
+   "aktenzeichen": "JA-2025-017",
+   "zweckbindung_bis": null,
+   "ansprechpartner": null,
+   "anmerkungen": null,
+   "erstellt_am": "2026-12-27 15:02:08"
+  },
+  {
+   "id": 2,
+   "name": "Eigenmittel",
+   "jahr": null,
+   "projekt": null,
+   "aktenzeichen": null,
+   "zweckbindung_bis": null,
+   "ansprechpartner": null,
+   "anmerkungen": null,
+   "erstellt_am": "2026-12-27 15:02:08"
+  }
+ ],
+ "vormerkungen": [
+  {
+   "id": 1,
+   "person": "Jugendclub Muster",
+   "von": "2099-05-12",
+   "bis": "2099-05-14",
+   "bemerkung": null,
+   "box_id": null,
+   "positionen": [
+    {
+     "artikel_id": 17,
+     "artikel_name": "Pavillon 3×3 m",
+     "menge": 1
+    }
+   ],
+   "status": "aktiv",
+   "erstellt_am": "2026-12-27 15:02:08",
+   "vorgang_id": null,
+   "abgeholt_am": null
+  }
+ ],
+ "pakete": [
+  {
+   "id": 1,
+   "name": "Sommerfest",
+   "barcode": "PAKET-0001",
+   "beschreibung": "Alles für ein Fest im Freien",
+   "erstellt_am": "2026-12-27 15:02:08",
+   "eintraege": [
+    {
+     "typ": "box",
+     "id": 1
+    },
+    {
+     "typ": "box",
+     "id": 3
+    },
+    {
+     "typ": "artikel",
+     "id": 17,
+     "menge": 1
+    },
+    {
+     "typ": "artikel",
+     "id": 18,
+     "menge": 2
+    }
+   ]
+  }
+ ],
+ "inventuren": [
+  {
+   "id": 1,
+   "bereich": "R:A",
+   "mit_inhalt": false,
+   "status": "laufend",
+   "start": "2026-12-27 15:02:08",
+   "ende": null,
+   "funde": [],
+   "ergebnis": null
+  }
+ ],
+ "anleitungen": [
+  {
+   "erstellt_am": "2026-12-27 15:02:08",
+   "id": 1,
+   "titel": "Pavillon aufbauen",
+   "text": "1. Gestänge auslegen\n2. Dach auflegen",
+   "zu": [
+    {
+     "typ": "box",
+     "id": 1
+    }
+   ],
+   "seiten": 1,
+   "geaendert_am": "2026-12-27 15:02:08",
+   "stil": {
+    "farbe": "tuerkis",
+    "gross": false,
+    "strichcode": true,
+    "thema": "",
+    "layout": "liste",
+    "foto": false,
+    "personen": "",
+    "dauer": "",
+    "alter": "",
+    "zeichen": []
+   }
+  }
+ ],
+ "einstellungen": [
+  {
+   "schluessel": "lager",
+   "wert": "{\"regale\":[{\"id\":\"A\",\"name\":\"Regal A\",\"ebenen\":5},{\"id\":\"B\",\"name\":\"Regal B\",\"ebenen\":5},{\"id\":\"K2\",\"name\":\"Kellerregal\",\"ebenen\":3}],\"orte\":[{\"id\":\"o1\",\"name\":\"Garage\"},{\"id\":\"o2\",\"name\":\"Küchentisch\"}],\"ebene1\":\"unten\",\"farbe\":\"blau\"}"
+  },
+  {
+   "schluessel": "raumplan",
+   "wert": "{\"raeume\":[{\"id\":\"r1\",\"name\":\"Raum\",\"x\":0,\"y\":0,\"b\":600,\"t\":500},{\"id\":\"r2\",\"name\":\"Küche\",\"x\":600,\"y\":0,\"b\":400,\"t\":250},{\"id\":\"r3\",\"name\":\"Lager\",\"x\":600,\"y\":250,\"b\":250,\"t\":250},{\"id\":\"r4\",\"name\":\"Klo\",\"x\":850,\"y\":250,\"b\":150,\"t\":250}],\"dinge\":[{\"id\":\"d1\",\"art\":\"regal\",\"bezug\":\"A\",\"name\":\"Regal A\",\"x\":620,\"y\":270,\"b\":200,\"t\":50},{\"id\":\"d2\",\"art\":\"regal\",\"bezug\":\"B\",\"name\":\"Regal B\",\"x\":620,\"y\":430,\"b\":200,\"t\":50},{\"id\":\"d3\",\"art\":\"regal\",\"bezug\":\"K2\",\"name\":\"Kellerregal\",\"x\":20,\"y\":20,\"b\":50,\"t\":200},{\"id\":\"d4\",\"art\":\"ort\",\"bezug\":\"o1\",\"name\":\"Garage\",\"x\":300,\"y\":20,\"b\":120,\"t\":60},{\"id\":\"d5\",\"art\":\"tuer\",\"bezug\":null,\"name\":\"Tür\",\"x\":600,\"y\":100,\"b\":10,\"t\":90},{\"id\":\"d6\",\"art\":\"tablet\",\"bezug\":null,\"name\":\"Tablet\",\"x\":560,\"y\":200,\"b\":40,\"t\":40}]}"
+  },
+  {
+   "schluessel": "wunsch:my5z8m50-rp2dde",
+   "wert": "{\"zeit\":\"2026-12-27 15:02:08\",\"art\":\"sonst\",\"text\":\"Mehr Spiele für draußen\",\"stimmen\":1,\"status\":\"offen\",\"hex\":null}"
+  }
+ ],
+ "fotos": [
+  {
+   "id": "artikel:1",
+   "data": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/2wBDAQMDAwQDBAgEBAgQCwkLEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBD/wAARCAAIAAgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAn/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AJVAA//Z"
+  },
+  {
+   "id": "anleitung:1:0",
+   "data": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/2wBDAQMDAwQDBAgEBAgQCwkLEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBD/wAARCAAIAAgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAn/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AJVAA//Z"
+  },
+  {
+   "id": "unterschrift:1",
+   "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAIklEQVR4AdyKMQ0AAAyDyPx73lYBrYAmcMEAm9Tw3dMxHAAAAP//n8zf4QAAAAZJREFUAwCzCQgJB3GDOQAAAABJRU5ErkJggg=="
+  }
+ ]
+}

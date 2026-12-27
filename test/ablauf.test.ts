@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { Page } from 'playwright';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { messen } from '../bausteine/messen.js';
+import { MUSTER, muster, notfallkopie, PAPIER } from '../importieren/hilfe.ts';
 import { umgebung, type Umgebung } from './umgebung.ts';
 
 let u: Umgebung; let laptop: Page; let t1: Page; let t2: Page;
@@ -182,4 +183,59 @@ test('Statusseite zeigt die Tablets, ein gesperrtes fliegt sofort raus', async (
   expect(await t2.getByText('fehlt der Schlüssel').count()).toBe(0);
   await t1.reload();
   await t1.getByText('Was möchtest du tun?').waitFor(); // das andere bleibt angemeldet
+});
+
+const datei = (inhalt: string) => ({ name: 'sicherung.json', mimeType: 'application/json', buffer: Buffer.from(inhalt) });
+test('Daten der bisherigen App übernehmen: ansehen, ersetzen, Tablets haben sofort alles', async () => {
+  await knopf(laptop, 'Daten einlesen').click();
+  const feld = laptop.getByLabel(/Welche Sicherung/);
+  await seite(laptop, 'einlesen-1');
+  await feld.setInputFiles(datei('{"foto":1}'));
+  await knopf(laptop, 'Datei ansehen').click();
+  await laptop.getByText('Das ist keine Sicherung der bisherigen App.').waitFor();
+  // Verschlüsselte Notfall-Kopie mit Auffälligkeiten
+  const d = muster(); d.artikel[1].barcode = 'BOX-0001'; d.zettel = [1]; d.vorgaenge[0].bemerkung = 'Schlüssel liegt bei Kim';
+  await feld.setInputFiles(datei(await notfallkopie(d)));
+  await knopf(laptop, 'Datei ansehen').click();
+  await laptop.getByLabel(/Wiederherstellungsschlüssel/).fill(PAPIER.replace('A', 'B'));
+  await knopf(laptop, 'Datei ansehen').click();
+  await laptop.getByText('passt nicht zu der Kopie').waitFor();
+  await seite(laptop, 'einlesen-2-schluessel', false, true);
+  await laptop.getByLabel(/Wiederherstellungsschlüssel/).fill(PAPIER);
+  await knopf(laptop, 'Datei ansehen').click();
+  await laptop.getByText('1, davon 1 noch offen').waitFor();
+  await laptop.getByText('Frisbee: BOX-0001').waitFor();
+  await seite(laptop, 'einlesen-3-ansehen');
+  // Verbindung weg, während übertragen wird: nichts geändert, danach geht es weiter
+  await laptop.route('**/v1/uebernahme/*', (r) => r.abort());
+  await knopf(laptop, 'Daten ersetzen').click();
+  await seite(laptop, 'einlesen-4-rueckfrage');
+  await laptop.getByRole('dialog').getByRole('button', { name: 'Daten ersetzen' }).click();
+  await laptop.getByText('Es wurde nichts geändert').waitFor({ timeout: 20000 });
+  await laptop.unroute('**/v1/uebernahme/*');
+  // Der letzte Schritt kommt an, die Antwort nicht
+  await laptop.route('**/v1/uebernahme?*', async (r) => { await r.fetch().catch(() => undefined); await r.abort(); });
+  await knopf(laptop, 'Daten ersetzen').click();
+  await laptop.getByRole('dialog').getByRole('button', { name: 'Daten ersetzen' }).click();
+  await laptop.getByText('Es ist noch nicht sicher').waitFor({ timeout: 20000 });
+  await laptop.unroute('**/v1/uebernahme?*');
+  await knopf(laptop, 'Noch einmal versuchen').click();
+  await laptop.getByText('Alles ist übernommen.').waitFor();
+  expect(await laptop.locator('body').textContent()).not.toMatch(/Kim|Jugendclub/);
+  await seite(laptop, 'einlesen-5-fertig');
+  await knopf(laptop, 'Gegenstände ansehen').click();
+  await laptop.getByRole('button', { name: /^Fußball/ }).click();
+  await laptop.locator('.steckbrief').getByText('Regal A · Ebene 1').waitFor();
+  await seite(laptop, 'einlesen-6-gegenstaende');
+  await knopf(t1, /Etwas ausleihen/).click();
+  await t1.getByText('Bierzeltgarnitur').waitFor(); // das Tablet hat die neuen Daten ohne Neuladen
+  await t1.getByText('noch 3 frei', { exact: true }).waitFor();
+  await seite(t1, 'einlesen-7-tablet', true);
+  // Am Smartphone passt es auch
+  await laptop.setViewportSize({ width: 390, height: 844 });
+  await knopf(laptop, 'Daten einlesen').click();
+  await laptop.getByLabel(/Welche Sicherung/).setInputFiles(datei(MUSTER));
+  await knopf(laptop, 'Datei ansehen').click();
+  await laptop.getByText('Nichts aufgefallen.').waitFor();
+  await seite(laptop, 'einlesen-8-handy');
 });

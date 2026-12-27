@@ -60,6 +60,10 @@ export const Feld = ({ name, wert, setzen, art = 'text', hilfe, falsch, platzhal
     </label>
   );
 };
+export const DateiFeld = ({ name, endungen, hilfe, setzen }: { name: string; endungen: string; hilfe?: string; setzen?: (f: File | null) => void }) => {
+  const id = useId();
+  return <label class="feld">{name}<input type="file" accept={endungen} aria-describedby={hilfe ? id : undefined} onChange={(e) => setzen?.(e.currentTarget.files?.[0] ?? null)} />{hilfe && <span class="hilfe" id={id}>{hilfe}</span>}</label>;
+};
 export const Hinweis = ({ art, rechts, children }: Kinder & { art?: 'gut' | 'achtung' | 'gefahr'; rechts?: ComponentChildren }) => (
   <div class={`hinweis ${art ?? ''}`} role={art === 'gefahr' ? 'alert' : 'status'}><Symbol name={art === 'gut' ? 'ok' : 'info'} /><span class="dehnen">{children}</span>{rechts}</div>
 );

@@ -30,7 +30,7 @@ export default defineConfig({
   }],
   test: {
     projects: [
-      { extends: true, test: { name: 'kern', include: ['kern/**/*.test.ts', 'geraet/**/*.test.ts'] } },
+      { extends: true, test: { name: 'kern', include: ['kern/**/*.test.ts', 'geraet/**/*.test.ts', 'importieren/**/*.test.ts'] } },
       { extends: true, test: { name: 'server', include: ['server/test/**/*.test.ts'], testTimeout: 30000, hookTimeout: 30000 } },
       { extends: true, test: { name: 'ablauf', include: ['test/**/*.test.ts'], testTimeout: 90000, hookTimeout: 60000 } },
     ],

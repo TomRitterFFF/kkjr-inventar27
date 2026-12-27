@@ -113,6 +113,7 @@ button.zeile { cursor: pointer; }
 /* Felder und Meldungen */
 .feld { display: flex; flex-direction: column; gap: var(--a2); font-weight: 650; }
 .feld input, .feld textarea, .feld select { width: 100%; min-height: 58px; padding: 14px 16px; border: 2px solid var(--linie); border-radius: var(--r-klein); background: #fff; color: var(--text); font: inherit; font-weight: 400; font-size: 1.05rem; }
+.feld input::file-selector-button { margin-right: var(--a3); padding: 4px 12px; border: 2px solid var(--linie); border-radius: var(--r-klein); background: var(--flaeche-2); color: var(--text); font: inherit; font-weight: 650; cursor: pointer; }
 .feld .hilfe { font-weight: 400; }
 .feld .reihe input { flex: 1; }
 .schluessel { padding: var(--a4); border: 2px dashed #b9c5d6; border-radius: var(--r-klein); font: 700 var(--s-h2)/1.6 ui-monospace, Consolas, monospace; text-align: center; overflow-wrap: anywhere; }

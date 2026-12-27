@@ -16,7 +16,8 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `POST anmelden` | alle | `name, beweis, geraet, version` → `zugang`, Rolle, `schloss`, `tresor` |
 | `GET katalog` | alle, wenn der Katalog offen ist | Ohne Plätze, Codes, Zustand und Namen |
 | `GET fotos/<Nummer>` | alle | Bild. Die Nummer ist sein Prüfwert |
-| `GET bestand` | tablet | Gegenstände und Boxen |
+| `GET bestand` | tablet | Gegenstände und Boxen, dazu `lager` mit Regalen und Orten, wenn neu |
+| `POST nachschlagen` | tablet | `codes` (bis 500) → `treffer`: Platz, Box, Gegenstand oder Packliste, `art: null` = unbekannt |
 | `GET ausleihen` | tablet | Was gerade unterwegs ist |
 | `POST ausleihen` | tablet | `auftrag, positionen: [{ gegenstand, menge }], rueckgabeGeplant, geheim` |
 | `POST rueckgaben` | tablet | `auftrag, positionen` |
@@ -26,6 +27,8 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `PUT gegenstaende/<id>` | team | Ändern, mit `fassung` |
 | `POST fotos` | team | Bild als Inhalt, höchstens 2 MB |
 | `POST probe` | team | Übungsdaten neu anlegen, nur mit `bereich=probe` |
+| `POST uebernahme/<Prüfwert>` | leitung | Ein Teil der Übernahme: JSON-Liste aus `[Tabelle, Werte]`, höchstens 4 MB |
+| `POST uebernahme` | leitung | `auftrag, teile` → ersetzt alles oder nichts. 422 `abweichung`: Nachprüfen fehlgeschlagen, nichts geändert |
 | `GET status` | leitung | Geräte, letzte Sicherung, Fassung |
 | `POST sperren` | leitung | `geraet` |
 | `GET konten`, `POST konten` | leitung | Zugänge ansehen und anlegen |

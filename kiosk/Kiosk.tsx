@@ -20,7 +20,7 @@ export function Kiosk({ sitzung, abmelden }: { sitzung: Sitzung; abmelden: () =>
   if (ort === 'ausleihen') return <Ausleihen sitzung={sitzung} zurStartseite={() => setOrt('start')} />;
   return (
     <Seite start rechts={<Knopf symbol="team" onClick={() => setFrage(true)}>Team</Knopf>}>
-      <div class="reihe"><h1 class="dehnen">Was möchtest du tun?</h1><span class="leise">Zum Üben, mit erfundenen Daten</span><Knopf symbol="geraet" onClick={() => { location.hash = '#/geraeteprobe'; }}>Geräteprobe</Knopf></div>
+      <div class="reihe"><h1 class="dehnen">Was möchtest du tun?</h1><span class="leise">Zum Üben</span><Knopf symbol="geraet" onClick={() => { location.hash = '#/geraeteprobe'; }}>Geräteprobe</Knopf></div>
       <div class="kacheln"><Kachel symbol="hoch" titel="Etwas ausleihen" text="Gegenstand mitnehmen" onClick={() => setOrt('ausleihen')} />
         <Leer symbol="runter" titel="Etwas zurückgeben"><p>Kommt mit Stufe 4.</p></Leer></div>
       {frage && <Rueckfrage titel="Dieses Tablet abmelden?" text="Danach braucht ihr Benutzername und Passwort, um es wieder anzumelden." ok="Tablet abmelden" zu={() => setFrage(false)} ja={abmelden} />}
@@ -92,7 +92,7 @@ function Ausleihen({ sitzung, zurStartseite }: { sitzung: Sitzung; zurStartseite
       {ohneSchluessel && <Hinweis art="gefahr">Diesem Zugang fehlt der Schlüssel für Namen. Bitte meldet das Tablet mit einem anderen Zugang an.</Hinweis>}
       {verbindung === 'weg' && !fehler && <Hinweis art="achtung">Der Server antwortet gerade nicht. Die Liste kann veraltet sein.</Hinweis>}
       {schritt === 1 && <div class="spalten"><Karte><h1>Was nimmst du mit?</h1><div class="liste">{gegenstaende.filter((g) => g.status === 'verfuegbar').map((g) => (
-        <Zeile key={g.id} symbol="teil" titel={g.name} text={[g.frei ? `noch ${g.frei} frei` : 'gerade nichts frei', g.box && boxen.get(g.box)?.name].filter(Boolean).join(' · ')} rechts={<Zaehler was={g.name} wert={wahl[g.id] ?? 0} bis={g.frei} setzen={(n) => waehlen(g.id, n)} />} />))}
+        <Zeile key={g.id} symbol="teil" titel={g.name} text={[g.gesperrt ? 'muss erst geprüft werden' : g.frei ? `noch ${g.frei} frei` : 'gerade nichts frei', g.box && boxen.get(g.box)?.name].filter(Boolean).join(' · ')} rechts={<Zaehler was={g.name} wert={wahl[g.id] ?? 0} bis={g.frei} setzen={(n) => waehlen(g.id, n)} />} />))}
         {!gegenstaende.length && <p class="leise">{verbindung === 'laedt' ? 'Einen Moment …' : 'Hier ist noch nichts. Das Team legt gerade alles an.'}</p>}</div></Karte>
         <Karte><h2>Deine Auswahl</h2><div class="liste">{liste.map((g) => <Zeile key={g.id} symbol="teil" titel={g.name} text={`${wahl[g.id]} Stück`} />)}{!liste.length && <p class="leise">Tippe links auf „+“.</p>}</div></Karte></div>}
       {schritt === 2 && <Karte schmal><h1>Wer leiht aus?</h1><Feld name="Dein Name oder deine Gruppe" wert={name} setzen={(t) => { setFehler(''); setName(t); }} platzhalter="z. B. Jugendclub Nord" />

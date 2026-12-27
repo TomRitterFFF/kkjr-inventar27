@@ -9,9 +9,15 @@ final class Regeln {
   const HOECHSTMENGE = 100000;
 
   /** Verfügbar wird immer berechnet, nie gespeichert */
-  public static function verfuegbar(array $g): int { return $g['status'] === 'verfuegbar' ? max(0, $g['gesamtzahl'] - $g['ausgeliehen']) : 0; }
+  public static function verfuegbar(array $g): int { return $g['status'] === 'verfuegbar' && empty($g['gesperrt']) ? max(0, $g['gesamtzahl'] - $g['ausgeliehen']) : 0; }
 
   private static function noch(int $n): string { return $n === 1 ? 'ist nur noch 1' : "sind nur noch $n"; }
+
+  /** Sperrt eine überfällige Prüfung? $pruefungen: die Termine des Gegenstands und seiner Box */
+  public static function gesperrt(array $pruefungen, string $heute): bool {
+    foreach ($pruefungen as $p) if (is_array($p) && !empty($p['sperren']) && is_string($p['faellig'] ?? null) && $p['faellig'] !== '' && $p['faellig'] < $heute) return true;
+    return false;
+  }
 
   /** Gleiche Gegenstände zusammenzählen. Schlüssel: 'gegenstand' oder 'position' */
   private static function mengen(mixed $positionen, string $schluessel): array {
@@ -34,6 +40,7 @@ final class Regeln {
       $g = $bestand[$id] ?? null;
       if (!$g) nein(404, 'gibt_es_nicht', 'Einen Gegenstand gibt es nicht mehr. Fang bitte noch einmal an.', ['gegenstand' => $id]);
       if ($g['status'] !== 'verfuegbar') nein(409, 'nicht_ausleihbar', "„{$g['name']}“ ist " . ($g['status'] === 'defekt' ? 'gerade kaputt' : 'nicht mehr im Verleih') . '.', ['gegenstand' => $id]);
+      if (!empty($g['gesperrt'])) nein(409, 'nicht_ausleihbar', "„{$g['name']}“ muss erst geprüft werden und bleibt so lange hier.", ['gegenstand' => $id]);
       $frei = self::verfuegbar($g);
       if ($n > $frei) nein(409, 'nicht_frei', $frei ? "Von „{$g['name']}“ " . self::noch($frei) . " Stück frei." : "„{$g['name']}“ ist leider nicht mehr frei.", ['gegenstand' => $id, 'frei' => $frei]);
     }
@@ -80,5 +87,31 @@ final class Regeln {
     $max = 0;
     foreach ($codes as $c) if (preg_match('/^' . $praefix . '-(\d{1,12})$/', self::codeForm((string) $c), $t)) $max = max($max, (int) $t[1]);
     return $praefix . '-' . str_pad((string) ($max + 1), 4, '0', STR_PAD_LEFT);
+  }
+
+  /**
+   * In welchen Schreibweisen ein gescannter Code gesucht wird, in dieser Reihenfolge. Steht der Scanner auf Englisch und das Tablet auf Deutsch,
+   * wird aus „-“ ein „ß“, und Y und Z sind vertauscht
+   */
+  public static function scanFormen(string $code): array {
+    $strich = str_replace('ß', '-', $code);
+    return array_values(array_unique(array_map([self::class, 'codeForm'], [$code, $strich, strtr($code, 'yzYZ', 'zyZY'), strtr($strich, 'yzYZ', 'zyZY')])));
+  }
+  /**
+   * Etikett eines Regalfachs oder Ortes → Platz. $form ist eine Vergleichsform aus codeForm.
+   * „PLATZ-A12“ kann Regal A, Ebene 12 oder Regal A1, Ebene 2 sein: Es gilt das erste passende Regal der Liste, deshalb nie umsortieren
+   * @param array $lager regale: [{ id, name, ebenen }], orte: [{ id, name }]
+   */
+  public static function platzAusCode(string $form, array $lager): ?string {
+    if (!str_starts_with($form, 'PLATZ-')) return null;
+    foreach ($lager['regale'] ?? [] as $r) for ($e = 1; $e <= $r['ebenen']; $e++) if ($form === self::codeForm("PLATZ-{$r['id']}$e")) return "R:{$r['id']}:$e";
+    foreach ($lager['orte'] ?? [] as $o) if ($form === self::codeForm("PLATZ-O-{$o['id']}")) return "O:{$o['id']}";
+    return null;
+  }
+  /** „Regal A · Ebene 3“ oder null, wenn es den Platz nicht gibt */
+  public static function platzText(string $platz, array $lager): ?string {
+    if (preg_match('/^R:([^:]+):(\d{1,3})$/', $platz, $m)) { foreach ($lager['regale'] ?? [] as $r) if ((string) $r['id'] === $m[1]) return $m[2] >= 1 && $m[2] <= $r['ebenen'] ? "{$r['name']} · Ebene " . (int) $m[2] : null; }
+    elseif (str_starts_with($platz, 'O:')) foreach ($lager['orte'] ?? [] as $o) if ("O:{$o['id']}" === $platz) return (string) $o['name'];
+    return null;
   }
 }

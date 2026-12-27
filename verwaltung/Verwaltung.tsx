@@ -3,16 +3,18 @@ import type { Bericht } from '../geraet/laufen.ts';
 import { TEIL_NAMEN, TEILE, type Teil } from '../geraet/merken.ts';
 import { useEffect, useState } from 'preact/hooks';
 import type { Rolle, Sitzung } from '../abgleich/ablage.ts';
-import { auffrischen, useBestand, type Gegenstand } from '../abgleich/bestand.ts';
+import { auffrischen, useBestand, woLiegt, type Gegenstand } from '../abgleich/bestand.ts';
 import { auftragBauen, auftragSenden, lesen, senden, ServerAbsage, zugangSpeichern } from '../abgleich/server.ts';
 import { Chip, Feld, Fenster, Hinweis, Kennzeichen, Knopf, Leer, Rueckfrage, Steckbrief, VerwaltungsSeite, Zeile, type MenuePunkt } from '../bausteine/index.tsx';
 import { MIN_PASSWORT } from '../start/Einrichten.tsx';
+import { Einlesen } from './Einlesen.tsx';
 
 const ROLLEN: Record<Rolle, string> = { leitung: 'Leitung', team: 'Team', tablet: 'Tablet' };
 const PUNKTE: (MenuePunkt & { nurLeitung?: true })[] = [
   { id: 'gegenstaende', name: 'Gegenstände', symbol: 'teil', gruppe: 'Bestand' },
   { id: 'geraete', name: 'Geräte', symbol: 'geraet', gruppe: 'Leitung', nurLeitung: true },
   { id: 'zugaenge', name: 'Zugänge', symbol: 'person', nurLeitung: true },
+  { id: 'einlesen', name: 'Daten einlesen', symbol: 'einlesen', nurLeitung: true },
   { id: 'baukasten', name: 'Baukasten', symbol: 'farbe', gruppe: 'Entwicklung' },
   { id: 'abmelden', name: 'Abmelden', symbol: 'tuer', gruppe: 'Dieses Gerät' },
 ];
@@ -26,12 +28,13 @@ export function Verwaltung({ sitzung, abmelden }: { sitzung: Sitzung; abmelden: 
   const rahmen = { punkte, aktiv: ort, wahl };
   if (ort === 'geraete') return <Geraete rahmen={rahmen} />;
   if (ort === 'zugaenge') return <Zugaenge rahmen={rahmen} ich={sitzung.konto} />;
+  if (ort === 'einlesen') return <Einlesen rahmen={rahmen} sitzung={sitzung} ansehen={() => setOrt('gegenstaende')} />;
   return <Gegenstaende rahmen={rahmen} />;
 }
 interface Rahmen { punkte: MenuePunkt[]; aktiv: string; wahl: (id: string) => void }
 
 function Gegenstaende({ rahmen }: { rahmen: Rahmen }) {
-  const { gegenstaende, boxen, verbindung } = useBestand();
+  const lage = useBestand(); const { gegenstaende, boxen, verbindung } = lage;
   const [suche, setSuche] = useState('');
   const [filter, setFilter] = useState<'alle' | 'unterwegs'>('alle');
   const [offen, setOffen] = useState<Gegenstand | 'neu' | null>(null);
@@ -44,17 +47,17 @@ function Gegenstaende({ rahmen }: { rahmen: Rahmen }) {
   const g = gegenstaende.find((x) => x.id === gewaehlt);
   const uebungNeu = async () => { setLeeren(false); try { await senden('probe', { umfang: 'klein' }); setGewaehlt(null); await auffrischen(); } catch (e) { setFehler((e as Error).message); } };
   return (
-    <VerwaltungsSeite {...rahmen} titel="Gegenstände" text="Zum Üben, mit erfundenen Daten." oben={<><Knopf onClick={() => setLeeren(true)}>Übungsdaten neu anlegen</Knopf><Knopf art="tat" onClick={() => setOffen('neu')}>Neuer Gegenstand</Knopf></>}
+    <VerwaltungsSeite {...rahmen} titel="Gegenstände" text="Zum Üben." oben={<><Knopf onClick={() => setLeeren(true)}>Übungsdaten neu anlegen</Knopf><Knopf art="tat" onClick={() => setOffen('neu')}>Neuer Gegenstand</Knopf></>}
       fenster={<>{offen && <Bearbeiten g={offen} zu={(id) => { setOffen(null); if (id) setGewaehlt(id); }} />}
-        {leeren && <Rueckfrage titel="Übungsdaten neu anlegen?" text="Alles, was beim Üben eingetragen wurde, wird durch die Beispiele ersetzt. Echte Daten sind davon nicht betroffen." ok="Übungsdaten ersetzen" gefahr zu={() => setLeeren(false)} ja={uebungNeu} />}</>}>
+        {leeren && <Rueckfrage titel="Übungsdaten neu anlegen?" text="Alles, was beim Üben eingetragen oder eingelesen wurde, wird durch die Beispiele ersetzt. Echte Daten sind davon nicht betroffen." ok="Übungsdaten ersetzen" gefahr zu={() => setLeeren(false)} ja={uebungNeu} />}</>}>
       {fehler && <Hinweis art="gefahr">{fehler}</Hinweis>}
       {verbindung === 'weg' && <Hinweis art="achtung">Der Server antwortet gerade nicht. Die Liste kann veraltet sein.</Hinweis>}
       {gegenstaende.length ? <>
         <div class="reihe"><Feld name="Gegenstand suchen" ohneTitel art="search" platzhalter="Gegenstand suchen" wert={suche} setzen={setSuche} /><Chip an={filter === 'alle'} onClick={() => setFilter('alle')}>Alle {gegenstaende.length}</Chip><Chip an={filter === 'unterwegs'} onClick={() => setFilter('unterwegs')}>Ausgeliehen {weg.length}</Chip></div>
         <div class="spalten"><div class="liste">{liste.map((x) => <Zeile key={x.id} symbol="teil" titel={x.name} text={[x.code, x.box && boxen.get(x.box)?.name].filter(Boolean).join(' · ')} aktiv={x.id === gewaehlt} onClick={() => setGewaehlt(x.id)}
-          rechts={x.status !== 'verfuegbar' ? <Kennzeichen art="gefahr">{x.status}</Kennzeichen> : x.ausgeliehen ? <Kennzeichen art="achtung">{x.ausgeliehen} ausgeliehen</Kennzeichen> : <Kennzeichen art="gut">alles da</Kennzeichen>} />)}
+          rechts={x.status !== 'verfuegbar' ? <Kennzeichen art="gefahr">{x.status}</Kennzeichen> : x.gesperrt ? <Kennzeichen art="achtung">Prüfung überfällig</Kennzeichen> : x.ausgeliehen ? <Kennzeichen art="achtung">{x.ausgeliehen} ausgeliehen</Kennzeichen> : <Kennzeichen art="gut">alles da</Kennzeichen>} />)}
           {!liste.length && <p class="leise">Dazu passt nichts.</p>}</div>
-          <section class="karte">{g ? <><h2>{g.name}</h2><Steckbrief zeilen={[['Barcode', g.code ?? 'keiner'], ['Box', g.box ? boxen.get(g.box)?.name : 'ohne Box'], ['Gesamt', g.gesamtzahl], ['Ausgeliehen', g.ausgeliehen], ['Frei', g.frei]]} />
+          <section class="karte">{g ? <><h2>{g.name}</h2><Steckbrief zeilen={[['Barcode', g.code ?? 'keiner'], ['Box', g.box ? boxen.get(g.box)?.name : 'ohne Box'], ['Platz', woLiegt(g, lage)], ['Gesamt', g.gesamtzahl], ['Ausgeliehen', g.ausgeliehen], ['Frei', g.frei]]} />
             <div class="reihe unten"><Knopf dehnen onClick={() => setOffen(g)}>Bearbeiten</Knopf></div></> : <p class="leise">Tippt links auf einen Gegenstand.</p>}</section></div>
       </> : <Leer symbol="teil" titel={verbindung === 'laedt' ? 'Einen Moment …' : 'Noch keine Gegenstände'}><p>Legt den ersten Gegenstand an oder startet mit den Übungsdaten.</p></Leer>}
     </VerwaltungsSeite>

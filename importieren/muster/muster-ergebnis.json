@@ -1,0 +1,531 @@
+{
+ "anzahl": {
+  "euroboxen": 5,
+  "artikel": 19,
+  "vorgaenge": 2,
+  "vorgang_positionen": 3,
+  "foerderer": 2,
+  "vormerkungen": 1,
+  "pakete": 1,
+  "inventuren": 1,
+  "anleitungen": 1
+ },
+ "scans": {
+  "BOX-0001": {
+   "typ": "box",
+   "id": 1,
+   "name": "Spielekiste Outdoor"
+  },
+  "BOX-0002": {
+   "typ": "box",
+   "id": 2,
+   "name": "Bastelbox"
+  },
+  "BOX-0003": {
+   "typ": "box",
+   "id": 3,
+   "name": "Technik & Musik"
+  },
+  "BOX-0004": {
+   "typ": "box",
+   "id": 4,
+   "name": "Erste Hilfe & Lager"
+  },
+  "BOX-0117": {
+   "typ": "box",
+   "id": 5,
+   "name": "Kellerkiste"
+  },
+  "ART-0001": {
+   "typ": "artikel",
+   "id": 1,
+   "name": "Fußball"
+  },
+  "ART-0002": {
+   "typ": "artikel",
+   "id": 3,
+   "name": "Wikinger-Schach (Kubb)"
+  },
+  "ART-0003": {
+   "typ": "artikel",
+   "id": 10,
+   "name": "Bluetooth-Lautsprecher"
+  },
+  "ART-0004": {
+   "typ": "artikel",
+   "id": 11,
+   "name": "Funkmikrofon"
+  },
+  "ART-0005": {
+   "typ": "artikel",
+   "id": 13,
+   "name": "Kabeltrommel 25 m"
+  },
+  "ART-0006": {
+   "typ": "artikel",
+   "id": 17,
+   "name": "Pavillon 3×3 m"
+  },
+  "ART-0007": {
+   "typ": "artikel",
+   "id": 18,
+   "name": "Bierzeltgarnitur"
+  },
+  "4006381333931": {
+   "typ": "artikel",
+   "id": 19,
+   "name": "Eigener Code (Hersteller-Barcode)"
+  },
+  "PAKET-0001": {
+   "typ": "paket",
+   "id": 1,
+   "name": "Sommerfest"
+  },
+  "PLATZ-A1": {
+   "typ": "platz",
+   "platz": "R:A:1",
+   "text": "Regal A · Ebene 1"
+  },
+  "PLATZ-A2": {
+   "typ": "platz",
+   "platz": "R:A:2",
+   "text": "Regal A · Ebene 2"
+  },
+  "PLATZ-A3": {
+   "typ": "platz",
+   "platz": "R:A:3",
+   "text": "Regal A · Ebene 3"
+  },
+  "PLATZ-A4": {
+   "typ": "platz",
+   "platz": "R:A:4",
+   "text": "Regal A · Ebene 4"
+  },
+  "PLATZ-A5": {
+   "typ": "platz",
+   "platz": "R:A:5",
+   "text": "Regal A · Ebene 5"
+  },
+  "PLATZ-B1": {
+   "typ": "platz",
+   "platz": "R:B:1",
+   "text": "Regal B · Ebene 1"
+  },
+  "PLATZ-B2": {
+   "typ": "platz",
+   "platz": "R:B:2",
+   "text": "Regal B · Ebene 2"
+  },
+  "PLATZ-B3": {
+   "typ": "platz",
+   "platz": "R:B:3",
+   "text": "Regal B · Ebene 3"
+  },
+  "PLATZ-B4": {
+   "typ": "platz",
+   "platz": "R:B:4",
+   "text": "Regal B · Ebene 4"
+  },
+  "PLATZ-B5": {
+   "typ": "platz",
+   "platz": "R:B:5",
+   "text": "Regal B · Ebene 5"
+  },
+  "PLATZ-K21": {
+   "typ": "platz",
+   "platz": "R:K2:1",
+   "text": "Kellerregal · Ebene 1"
+  },
+  "PLATZ-K22": {
+   "typ": "platz",
+   "platz": "R:K2:2",
+   "text": "Kellerregal · Ebene 2"
+  },
+  "PLATZ-K23": {
+   "typ": "platz",
+   "platz": "R:K2:3",
+   "text": "Kellerregal · Ebene 3"
+  },
+  "PLATZ-O-o1": {
+   "typ": "platz",
+   "platz": "O:o1",
+   "text": "Garage"
+  },
+  "PLATZ-O-o2": {
+   "typ": "platz",
+   "platz": "O:o2",
+   "text": "Küchentisch"
+  },
+  "BOXß0001": {
+   "typ": "box",
+   "id": 1,
+   "name": "Spielekiste Outdoor"
+  },
+  "platz-a3": {
+   "typ": "platz",
+   "platz": "R:A:3",
+   "text": "Regal A · Ebene 3"
+  },
+  "art-0001": {
+   "typ": "artikel",
+   "id": 1,
+   "name": "Fußball"
+  },
+  "BOX-9999": {
+   "fehler": 404
+  }
+ },
+ "lager": {
+  "regale": [
+   {
+    "id": "A",
+    "name": "Regal A",
+    "ebenen": 5
+   },
+   {
+    "id": "B",
+    "name": "Regal B",
+    "ebenen": 5
+   },
+   {
+    "id": "K2",
+    "name": "Kellerregal",
+    "ebenen": 3
+   }
+  ],
+  "orte": [
+   {
+    "id": "o1",
+    "name": "Garage"
+   },
+   {
+    "id": "o2",
+    "name": "Küchentisch"
+   }
+  ],
+  "ebene1": "unten",
+  "farbe": "blau"
+ },
+ "raumplan": {
+  "raeume": [
+   {
+    "id": "r1",
+    "name": "Raum",
+    "x": 0,
+    "y": 0,
+    "b": 600,
+    "t": 500
+   },
+   {
+    "id": "r2",
+    "name": "Küche",
+    "x": 600,
+    "y": 0,
+    "b": 400,
+    "t": 250
+   },
+   {
+    "id": "r3",
+    "name": "Lager",
+    "x": 600,
+    "y": 250,
+    "b": 250,
+    "t": 250
+   },
+   {
+    "id": "r4",
+    "name": "Klo",
+    "x": 850,
+    "y": 250,
+    "b": 150,
+    "t": 250
+   }
+  ],
+  "dinge": [
+   {
+    "id": "d1",
+    "art": "regal",
+    "bezug": "A",
+    "name": "Regal A",
+    "x": 620,
+    "y": 270,
+    "b": 200,
+    "t": 50
+   },
+   {
+    "id": "d2",
+    "art": "regal",
+    "bezug": "B",
+    "name": "Regal B",
+    "x": 620,
+    "y": 430,
+    "b": 200,
+    "t": 50
+   },
+   {
+    "id": "d3",
+    "art": "regal",
+    "bezug": "K2",
+    "name": "Kellerregal",
+    "x": 20,
+    "y": 20,
+    "b": 50,
+    "t": 200
+   },
+   {
+    "id": "d4",
+    "art": "ort",
+    "bezug": "o1",
+    "name": "Garage",
+    "x": 300,
+    "y": 20,
+    "b": 120,
+    "t": 60
+   },
+   {
+    "id": "d5",
+    "art": "tuer",
+    "bezug": null,
+    "name": "Tür",
+    "x": 600,
+    "y": 100,
+    "b": 10,
+    "t": 90
+   },
+   {
+    "id": "d6",
+    "art": "tablet",
+    "bezug": null,
+    "name": "Tablet",
+    "x": 560,
+    "y": 200,
+    "b": 40,
+    "t": 40
+   }
+  ]
+ },
+ "plaetze": [
+  [
+   "box:1",
+   "R:A:1"
+  ],
+  [
+   "box:2",
+   "R:A:2"
+  ],
+  [
+   "box:3",
+   "R:B:3"
+  ],
+  [
+   "box:4",
+   "R:B:1"
+  ],
+  [
+   "box:5",
+   "R:K2:3"
+  ],
+  [
+   "artikel:1",
+   null
+  ],
+  [
+   "artikel:2",
+   null
+  ],
+  [
+   "artikel:3",
+   null
+  ],
+  [
+   "artikel:4",
+   null
+  ],
+  [
+   "artikel:5",
+   null
+  ],
+  [
+   "artikel:6",
+   null
+  ],
+  [
+   "artikel:7",
+   null
+  ],
+  [
+   "artikel:8",
+   null
+  ],
+  [
+   "artikel:9",
+   null
+  ],
+  [
+   "artikel:10",
+   null
+  ],
+  [
+   "artikel:11",
+   null
+  ],
+  [
+   "artikel:12",
+   null
+  ],
+  [
+   "artikel:13",
+   null
+  ],
+  [
+   "artikel:14",
+   null
+  ],
+  [
+   "artikel:15",
+   null
+  ],
+  [
+   "artikel:16",
+   null
+  ],
+  [
+   "artikel:17",
+   null
+  ],
+  [
+   "artikel:18",
+   null
+  ],
+  [
+   "artikel:19",
+   "O:o1"
+  ]
+ ],
+ "bestand": [
+  {
+   "id": 18,
+   "gesamt": 4,
+   "ausgeliehen": 1,
+   "verfuegbar": 3
+  },
+  {
+   "id": 10,
+   "gesamt": 1,
+   "ausgeliehen": 0,
+   "verfuegbar": 1
+  },
+  {
+   "id": 8,
+   "gesamt": 5,
+   "ausgeliehen": 2,
+   "verfuegbar": 3
+  },
+  {
+   "id": 19,
+   "gesamt": 1,
+   "ausgeliehen": 0,
+   "verfuegbar": 1
+  },
+  {
+   "id": 14,
+   "gesamt": 2,
+   "ausgeliehen": 0,
+   "verfuegbar": 2
+  },
+  {
+   "id": 2,
+   "gesamt": 3,
+   "ausgeliehen": 0,
+   "verfuegbar": 3
+  },
+  {
+   "id": 11,
+   "gesamt": 1,
+   "ausgeliehen": 0,
+   "verfuegbar": 1
+  },
+  {
+   "id": 1,
+   "gesamt": 2,
+   "ausgeliehen": 0,
+   "verfuegbar": 2
+  },
+  {
+   "id": 13,
+   "gesamt": 1,
+   "ausgeliehen": 0,
+   "verfuegbar": 1
+  },
+  {
+   "id": 7,
+   "gesamt": 8,
+   "ausgeliehen": 0,
+   "verfuegbar": 8
+  },
+  {
+   "id": 16,
+   "gesamt": 1,
+   "ausgeliehen": 0,
+   "verfuegbar": 1
+  },
+  {
+   "id": 5,
+   "gesamt": 20,
+   "ausgeliehen": 0,
+   "verfuegbar": 20
+  },
+  {
+   "id": 17,
+   "gesamt": 1,
+   "ausgeliehen": 0,
+   "verfuegbar": 1
+  },
+  {
+   "id": 6,
+   "gesamt": 10,
+   "ausgeliehen": 0,
+   "verfuegbar": 10
+  },
+  {
+   "id": 4,
+   "gesamt": 6,
+   "ausgeliehen": 0,
+   "verfuegbar": 6
+  },
+  {
+   "id": 15,
+   "gesamt": 6,
+   "ausgeliehen": 0,
+   "verfuegbar": 6
+  },
+  {
+   "id": 9,
+   "gesamt": 4,
+   "ausgeliehen": 0,
+   "verfuegbar": 4
+  },
+  {
+   "id": 12,
+   "gesamt": 3,
+   "ausgeliehen": 0,
+   "verfuegbar": 3
+  },
+  {
+   "id": 3,
+   "gesamt": 1,
+   "ausgeliehen": 0,
+   "verfuegbar": 1
+  }
+ ],
+ "fotos": [
+  "anleitung:1:0",
+  "artikel:1",
+  "unterschrift:1"
+ ],
+ "naechste_codes": {
+  "box": "BOX-0118",
+  "artikel": "ART-0008",
+  "paket": "PAKET-0002"
+ }
+}

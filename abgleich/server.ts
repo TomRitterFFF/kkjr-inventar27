@@ -15,11 +15,11 @@ let sitzung: Sitzung | undefined;
 let abgemeldet: (grund: string) => void = () => {};
 export const sitzungSetzen = (s: Sitzung | undefined, beiAbmeldung: (grund: string) => void) => { sitzung = s; abgemeldet = beiAbmeldung; };
 
-async function rufen<T>(weg: string, inhalt?: string): Promise<T> {
+async function rufen<T>(weg: string, inhalt?: string | Uint8Array<ArrayBuffer>, warten = WARTEN): Promise<T> {
   const [methode, pfad] = weg.split(' ') as [string, string];
   let r: Response; let t: string;
   try {
-    r = await fetch(`${__SERVER__}/v1/${pfad}`, { method: methode, headers: { ...(sitzung ? { Authorization: `Bearer ${sitzung.zugang}` } : {}) }, ...(inhalt === undefined ? {} : { body: inhalt }), signal: AbortSignal.timeout(WARTEN), cache: 'no-store', credentials: 'omit' });
+    r = await fetch(`${__SERVER__}/v1/${pfad}`, { method: methode, headers: { ...(sitzung ? { Authorization: `Bearer ${sitzung.zugang}` } : {}) }, ...(inhalt === undefined ? {} : { body: inhalt }), signal: AbortSignal.timeout(warten), cache: 'no-store', credentials: 'omit' });
     t = await r.text();
   } catch { throw new KeineVerbindung(); }
   let d: any;
@@ -41,9 +41,12 @@ export async function auftragBauen(weg: string, bauen: (nummer: string) => Promi
   const nummer = crypto.randomUUID();
   return { weg: `${m} ${bereich(p)}`, nummer, inhalt: JSON.stringify({ auftrag: nummer, ...(await bauen(nummer)) }) };
 }
-export async function auftragSenden<T>(a: Auftrag, pausen = [500, 1500, 3000]): Promise<T> {
+export const auftragSenden = <T>(a: Auftrag, warten = WARTEN): Promise<T> => mehrmals(() => rufen<T>(a.weg, a.inhalt, warten));
+/** Für Fotos und Teile einer Übernahme. Darf ankommen, so oft es will: Die Nummer ist der Prüfwert des Inhalts */
+export const hochladen = <T>(pfad: string, inhalt: Uint8Array): Promise<T> => mehrmals(() => rufen<T>(`POST ${bereich(pfad)}`, inhalt as Uint8Array<ArrayBuffer>, 60000));
+async function mehrmals<T>(tun: () => Promise<T>, pausen = [500, 1500, 3000]): Promise<T> {
   for (let i = 0; ; i++) {
-    try { return await rufen<T>(a.weg, a.inhalt); } catch (e) {
+    try { return await tun(); } catch (e) {
       if (!(e instanceof KeineVerbindung) || i >= pausen.length) throw e;
       await new Promise((r) => setTimeout(r, pausen[i]));
     }
