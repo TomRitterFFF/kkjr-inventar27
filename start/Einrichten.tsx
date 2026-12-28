@@ -36,7 +36,7 @@ export function Einrichten({ fertig }: { fertig: () => void }) {
       <Knopf art="haupt" aus={laeuft} symbolRechts="weiter" onClick={weiter}>{schritt === 2 ? 'Server einrichten' : 'Weiter'}</Knopf></>}>
       <Karte schmal>
         {schritt === 1 && <><h1>Euer Einrichtungscode</h1><p>Er liegt auf eurem Webspace in der Datei <b>daten/EINRICHTUNGSCODE.txt</b>. Damit zeigt ihr, dass der Server euch gehört.</p>
-          {fehler && <Hinweis art="gefahr">{fehler}</Hinweis>}<Feld name="Einrichtungscode" wert={code} setzen={setCode} platzhalter="XXXX-XXXX-XXXX-XXXX-XXXX" /></>}
+          {fehler && <Hinweis art="gefahr">{fehler}</Hinweis>}<Feld name="Einrichtungscode" wert={code} setzen={setCode} platzhalter="XXXX-XXXX-XXXX-XXXX-XXXX (liegt in daten/EINRICHTUNGSCODE.txt, 20 Zeichen, a-z0-9)" /></>}
         {schritt === 2 && <><h1>Zugang für die Leitung</h1>
           {fehler && <Hinweis art="gefahr">{fehler}</Hinweis>}
           <Feld name="Benutzername" wert={name} setzen={setName} ausfuellen="username" aus={laeuft} />
