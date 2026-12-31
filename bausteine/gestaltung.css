@@ -312,10 +312,13 @@ button.zeile { flex: none; }
   .knopf { padding: 0 14px; }
   .knopf.haupt { padding: 0 16px; }
   .fuss .leise { font-size: var(--s-klein); }
-  .leiste { grid-template-columns: auto 1fr; gap: var(--a2); padding: 10px 12px; }
+  .leiste { grid-template-columns: auto 1fr auto; gap: var(--a2); padding: 10px 12px; }
   .leiste > .rechts { gap: var(--a2); }
   .leiste .marke { gap: var(--a2); font-size: 1rem; }
   .knopf.frage { width: 48px; }
+  .verwaltung .inhalt > .reihe:first-child { position: relative; }
+  .verwaltung .inhalt > .reihe:first-child > .dehnen { padding-right: 56px; }
+  .verwaltung .inhalt > .reihe:first-child > .frage { position: absolute; top: 0; right: 0; }
   .leiste > .schritte li:not(.aktiv) { display: none; }
   .leiste > span:empty { display: none; }
   .paar { grid-template-columns: minmax(0, 1fr); }
