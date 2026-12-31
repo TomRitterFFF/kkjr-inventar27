@@ -2,7 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { fett, zerlegen } from './anleitung.ts';
-import { auswerten, imBereich } from './inventur.ts';
+import { altBericht, amPlatz, auswerten, berichtszeile, imBereich, kuerzen, lagWoanders, urteil } from './inventur.ts';
+import { summen } from './inventarliste.ts';
 import { buchSuchen, dosen, dosenSuchen, doseZuCode, filmSuchen, isbn } from './medien.ts';
 import { alsTabelle } from './tabelle.ts';
 
@@ -44,6 +45,26 @@ test('Inventur: Ausgeliehenes fehlt nicht', () => {
   const r = auswerten(d, new Map([[1, 3], [4, 2]]));
   expect([r.gezaehlt, r.richtig, r.verliehen, r.offen.map((x) => x.id), r.abweichungen]).toEqual([2, 1, 3, [3], [{ id: 4, name: 'Netz', soll: 3, ist: 2 }]]);
   expect([imBereich('R:A', 'R:A:3', null), imBereich('R:A', 'R:A1:3', null), imBereich('R:A:3', 'R:A:3', null), imBereich('box:5', 'R:A:3', 5), imBereich('alle', null, null)]).toEqual([true, false, true, true, true]);
+});
+test('Inventur: Wo lag es? Etiketten für die ganze Ebene und für ein Fach passen zusammen', () => {
+  expect([amPlatz(['R:G:3:5'], 'R:G:3'), amPlatz(['R:G:3'], 'R:G:3:5'), amPlatz(['R:G:1:1', 'R:G:3:5'], 'R:G:3:5'), amPlatz(['R:G:3:5'], 'R:G:3:4'), amPlatz(['R:A:1'], 'R:A:10'), amPlatz([], 'R:A:1')]).toEqual([true, true, true, false, false, false]);
+  const d = [{ id: 1, box: null, soll: ['R:A:1'] }, { id: 2, box: 7, soll: ['R:A:1'] }, { id: 3, box: 7, soll: ['R:A:1'] }, { id: 4, box: null, soll: [] }, { id: 5, box: null, soll: ['R:A:1'] }];
+  // Box 7 stand auf Ebene 2: Ihr Inhalt ist damit richtig. Nummer 3 lag aber einzeln auf Ebene 3
+  expect(lagWoanders(d, new Map([[1, 'R:A:1'], [2, 'R:A:2'], [3, 'R:A:3'], [4, 'R:A:1']]), new Map([[7, 'R:A:2']])).map((g) => g.id)).toEqual([3, 4]);
+});
+test('Inventurbericht: Urteil je Zeile, auch aus der bisherigen App', () => {
+  const t = { id: 1, name: 'Ball' };
+  expect([{ ...t, soll: 4, ist: 4 }, { ...t, soll: 4, ist: 3 }, { ...t, soll: 4, ist: 1 }, { ...t, soll: 1, ist: 3 }, { ...t, soll: 2 }, { ...t, soll: 0, weg: 2 }, { ...t, ist: 2 }, { ...t, soll: 1, ist: 1, platz: 'A', fund: 'B' }, { ...t, soll: 1, ist: 1, fund: 'B' }, { ...t, art: 'box' as const, platz: 'A', fund: 'B' }].map(urteil))
+    .toEqual(['stimmt', 'es fehlt 1', 'es fehlen 3', '2 mehr als erwartet', 'nicht gezählt', 'ausgeliehen', 'gezählt', 'stimmt, lag woanders', 'stimmt, hatte keinen Platz', 'stand woanders']);
+  expect(berichtszeile({ ...t, soll: 0, ist: 0 })).toMatchObject({ soll: '0', ist: '0', gut: true });
+  const viele = [...Array(2500)].map((_, id) => ({ id, name: 'x', soll: 1, ist: id === 2400 ? 0 : 1 })); expect(kuerzen(viele)).toHaveLength(2000); expect(kuerzen(viele)[0]!.id).toBe(2400);
+  expect(altBericht({ funde: [{ typ: 'artikel', id: 3, menge: 2 }], ergebnis: { zeilen: [{ typ: 'artikel', id: 3, name: 'Seil', barcode: 'ART-0003', soll_text: 'Regal A', ist_text: 'Regal B', status: 'falsch', info: 'nur 2 von 3 Stück gezählt' }, { typ: 'box', id: 1, name: 'Kiste', status: 'ok' }] } }))
+    .toEqual([{ name: 'Seil', code: 'ART-0003', platz: 'Regal A', fund: 'Regal B', soll: '', ist: '2', ergebnis: 'lag woanders · nur 2 von 3 Stück gezählt', gut: false }, { name: 'Kiste', code: '', platz: '', fund: '', soll: '', ist: '', ergebnis: 'gefunden', gut: true }]);
+  expect([altBericht(undefined), altBericht({ ergebnis: null }), altBericht({ ergebnis: {} })]).toEqual([null, null, null]);
+});
+test('Inventarliste: Summen in Cent, Boxen ohne Preis', () => {
+  const p = { code: '', name: 'x', platz: '', zustand: '' };
+  expect(summen([{ ...p, box: true, anzahl: 1 }, { ...p, anzahl: 3, preis: 0.1 }, { ...p, anzahl: 2, preis: 19.99, weg: true }, { ...p, anzahl: 5 }])).toEqual({ stueck: 10, wert: 40.28, ohnePreis: 1, weg: 2 });
 });
 test('Tabelle: Namen werden nie zu Rechnungen', () => {
   expect(alsTabelle(['Name', 'Preis'], [['=1+1', 9.5], ['-Kiste; "groß"', null], ['Ball', true]])).toBe('\uFEFFName;Preis\r\n\'=1+1;9,5\r\n"\'-Kiste; ""groß""";\r\nBall;ja\r\n');

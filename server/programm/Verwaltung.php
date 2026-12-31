@@ -19,7 +19,7 @@ final class Verwaltung {
       return $immer + ['unterwegs' => $unterwegs,
         'gegenstaende' => $alle("SELECT id, mehr, geheim, COALESCE(zu, 'gegenstand:' || id) AS zu, fassung FROM gegenstaende WHERE geloescht = 0"),
         'boxen' => $alle("SELECT id, mehr, geheim, COALESCE(zu, 'box:' || id) AS zu, fassung FROM boxen WHERE geloescht = 0"),
-        'eintraege' => $alle("SELECT art, id, inhalt, geheim, zu, fassung FROM eintraege WHERE geloescht = 0 AND art NOT IN ('klaerung', 'rest', 'vormerkung', 'verlauf') ORDER BY art, id"),
+        'eintraege' => $alle("SELECT art, id, CASE art WHEN 'inventur' THEN json_remove(inhalt, '$.bericht') ELSE inhalt END AS inhalt, geheim, zu, fassung FROM eintraege WHERE geloescht = 0 AND art NOT IN ('klaerung', 'rest', 'vormerkung', 'verlauf') ORDER BY art, id"),
         'einstellungen' => $alle("SELECT name, inhalt, geheim, fassung FROM einstellungen WHERE name IN ('lager', 'raumplan', 'etiketten', 'vertrag')"),
         'meldungen' => $this->vorgaenge("v.status = 'meldung_offen'", [], 500),
         'ausleihen' => $this->b->offene(),
@@ -326,11 +326,33 @@ final class Verwaltung {
       return ['id' => $id, 'fassung' => ($alt['fassung'] ?? 0) + 1];
     });
   }
-  /** Gemeinsam zählen: nur die eigenen Zahlen schicken. vorher ist die Zahl, die das Gerät kannte. Hat inzwischen jemand etwas anderes gezählt, bleibt dessen Zahl und kommt unter „anders“ zurück */
+  /** Der Bericht einer abgeschlossenen Inventur. In der großen Liste fehlt er, weil er lang ist und selten gebraucht wird */
+  public function inventurbericht(): array { return ['bericht' => json_decode($this->eintrag('inventur', (int) ($_GET['id'] ?? 0))['inhalt'])->bericht ?? null]; }
+  /** Mehreren Boxen und Gegenständen auf einmal einen Mittelgeber geben. mittelgeber null: Zuordnung entfernen */
+  public function zuordnen(array $d, array $ich): array {
+    if (!array_key_exists('mittelgeber', $d)) nein(400, 'angabe', 'Sagt bitte, welcher Mittelgeber es sein soll.');
+    $boxen = Bestand::nummern($d['boxen'] ?? null); $dinge = Bestand::nummern($d['gegenstaende'] ?? null);
+    if (!$boxen && !$dinge) nein(400, 'leer', 'Es ist noch nichts ausgewählt.');
+    return $this->b->auftrag($d, $ich, function (string $nr, int $stand) use ($d, $boxen, $dinge) {
+      $m = $d['mittelgeber'] === null ? null : zahl($d['mittelgeber']) ?? 0;
+      $name = $m === null ? 'keiner' : json_decode($this->eintrag('mittelgeber', $m)['inhalt'])->name ?? '';
+      $n = 0;
+      foreach (['box' => $boxen, 'gegenstand' => $dinge] as $art => $ids) foreach ($ids as $id) {
+        $tabelle = $art === 'box' ? 'boxen' : 'gegenstaende';
+        $mehr = $art === 'box' ? $this->box($id)['mehr'] : frage($this->db, 'SELECT mehr FROM gegenstaende WHERE id = ?', [$this->b->gegenstand($id)['id']])->fetchColumn();
+        if ((json_decode($mehr ?: '{}')->foerderer_id ?? null) === $m) continue;
+        frage($this->db, "UPDATE $tabelle SET mehr = ?, stand = ?, fassung = fassung + 1 WHERE id = ?", [self::ergaenzt($mehr, ['foerderer_id' => $m]), $stand, $id]);
+        $this->vermerken($art, $id, ["Mittelgeber: $name"]); $n++;
+      }
+      return ['anzahl' => $n];
+    });
+  }
+  /** Gemeinsam zählen: nur die eigenen Zahlen schicken. vorher ist die Zahl, die das Gerät kannte. Hat inzwischen jemand etwas anderes gezählt, bleibt dessen Zahl und kommt unter „anders“ zurück. platz: wo es lag, falls jemand den Platz gescannt hat. boxen: an welchem Platz eine Box stand */
   public function zaehlen(array $d, array $ich): array {
-    $id = zahl($d['inventur'] ?? null) ?? 0; $neu = $d['gezaehlt'] ?? null;
-    if (!is_array($neu) || !$neu || !array_is_list($neu) || count($neu) > 2000) nein(400, 'angabe', 'Eine Angabe ist nicht lesbar.');
-    return $this->b->auftrag($d, $ich, function (string $nr, int $stand) use ($id, $neu) {
+    $id = zahl($d['inventur'] ?? null) ?? 0; $neu = $d['gezaehlt'] ?? []; $boxen = $d['boxen'] ?? [];
+    foreach ([$neu, $boxen] as $l) if (!is_array($l) || !array_is_list($l) || count($l) > 2000 || array_filter($l, fn ($x) => !is_array($x))) nein(400, 'angabe', 'Eine Angabe ist nicht lesbar.');
+    if (!$neu && !$boxen) nein(400, 'angabe', 'Eine Angabe ist nicht lesbar.');
+    return $this->b->auftrag($d, $ich, function (string $nr, int $stand) use ($id, $neu, $boxen) {
       $e = $this->eintrag('inventur', $id); $o = json_decode($e['inhalt']);
       if (($o->status ?? '') !== 'laeuft') nein(409, 'abgeschlossen', 'Diese Inventur hat inzwischen jemand abgeschlossen.');
       $da = []; foreach ($o->gezaehlt ?? [] as $x) $da[$x->id] = $x;
@@ -339,11 +361,13 @@ final class Verwaltung {
         $g = zahl($x['id'] ?? null); $menge = zahl($x['menge'] ?? null); $vorher = $x['vorher'] ?? null;
         if (!$g || $menge === null || ($vorher !== null && zahl($vorher) === null)) nein(400, 'angabe', 'Eine Angabe ist nicht lesbar.');
         $ist = $da[$g]->menge ?? null;
-        if ($ist === $menge) continue;
-        if ($ist !== $vorher) { $anders[] = ['id' => $g, 'menge' => $ist]; continue; }
+        if ($ist !== $menge && $ist !== $vorher) { $anders[] = ['id' => $g, 'menge' => $ist]; continue; }
         if (isset($da[$g])) $da[$g]->menge = $menge; else $da[$g] = (object) ['id' => $g, 'menge' => $menge];
+        if (array_key_exists('platz', $x)) { $p = $this->platz($x['platz']); if ($p === null) unset($da[$g]->platz); else $da[$g]->platz = $p; }
       }
-      frage($this->db, 'UPDATE eintraege SET inhalt = ?, stand = ?, fassung = fassung + 1 WHERE art = ? AND id = ?', [self::ergaenzt($e['inhalt'], ['gezaehlt' => array_values($da)]), $stand, 'inventur', $id]);
+      $kisten = []; foreach ($o->boxen ?? [] as $x) $kisten[$x->id] = $x;
+      foreach ($boxen as $x) $kisten[$b = $this->box(zahl($x['id'] ?? null) ?? 0)['id']] = (object) ['id' => $b, 'platz' => $this->platz($x['platz'] ?? null) ?? nein(400, 'angabe', 'Eine Angabe ist nicht lesbar.')];
+      frage($this->db, 'UPDATE eintraege SET inhalt = ?, stand = ?, fassung = fassung + 1 WHERE art = ? AND id = ?', [self::ergaenzt($e['inhalt'], ['gezaehlt' => array_values($da), 'boxen' => array_values($kisten) ?: null]), $stand, 'inventur', $id]);
       return ['fassung' => $e['fassung'] + 1, 'anders' => $anders];
     });
   }
