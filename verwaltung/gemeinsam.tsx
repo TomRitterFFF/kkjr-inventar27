@@ -2,16 +2,17 @@
 import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import type { Sitzung } from '../abgleich/ablage.ts';
-import { platzVon, type Fund, type Gegenstand } from '../abgleich/bestand.ts';
+import { plaetzeVon, platzVon, type Fund, type Gegenstand } from '../abgleich/bestand.ts';
 import { auftragBauen, auftragSenden, hochladen, KeineVerbindung, ServerAbsage, type Auftrag } from '../abgleich/server.ts';
 import { allesNachladen, type Verwaltungslage } from '../abgleich/verwaltung.ts';
 import { Hinweis, Karte, Knopf, VerwaltungsSeite, type MenuePunkt, type Wahl } from '../bausteine/index.tsx';
-import { plaetze, platzText } from '../kern/regeln.ts';
+import { gleiche } from '../kern/farben.ts';
+import { codeForm, fachVon, plaetze, platzText, scanFormen } from '../kern/regeln.ts';
 import { verschliessen } from '../kern/schluessel.ts';
 import { einsetzen, gleich, zusammenfuehren, type Strittig } from '../kern/zusammen.ts';
 import { tag } from '../kiosk/gemeinsam.tsx';
 
-export type Ziel = { art: 'box' | 'gegenstand' | 'packliste' | 'reiter' | 'etikett'; id: number | string };
+export type Ziel = { art: 'box' | 'gegenstand' | 'packliste' | 'reiter' | 'etikett' | 'neu'; id: number | string };
 /** amTablet: hinter der PIN. Was nur die Leitung darf, geht dort nicht */
 export interface Rahmen { punkte: MenuePunkt[]; aktiv: string; wahl: (id: string, ziel?: Ziel) => void; sitzung: Sitzung; amTablet: boolean; v: Verwaltungslage; ziel?: Ziel; /** öffnet die Kamera, fehlt am Tablet */ scannen?: () => void }
 
@@ -71,14 +72,18 @@ export const euro = (n: number) => n.toLocaleString('de-DE', { style: 'currency'
 export const nameVon = (m: Map<string, { name?: string }>, zu: string, sitzung: Sitzung) => (sitzung.schluessel ? m.get(zu)?.name?.trim() || 'ohne Namen' : 'Name nicht sichtbar');
 export const Tippt = ({ was }: { was: string }) => <Karte><p class="leise">Tippt in der Liste auf {was}.</p></Karte>;
 
-export const platzWahl = (v: Verwaltungslage): Wahl[] => plaetze(v.lage.lager).map((p) => ({ wert: p.platz, name: platzText(p.platz, v.lage.lager)!, gruppe: p.platz.startsWith('R:') ? 'Regale' : 'Sonstige Orte' }));
+export const platzWahl = (v: Verwaltungslage): Wahl[] => plaetze(v.lage.lager).map((p) => ({ wert: p.platz, name: platzText(p.platz, v.lage.lager)!, gruppe: p.platz.startsWith('R:') ? (fachVon(p.platz) ? v.lage.lager.regale.find((x) => x.id === fachVon(p.platz)!.regal)!.name : 'Regale') : 'Sonstige Orte' }));
 export const boxWahl = (v: Verwaltungslage): Wahl[] => v.boxen.map((b) => ({ wert: `B:${b.id}`, name: b.name, gruppe: 'In einer Box' }));
+/** Der Strichcode des Herstellers steht auf jeder Dose einer Farbe. Hat ein Eintrag davon noch kein Fach, ist beim Einräumen der gemeint */
+export const gemeint = (v: Verwaltungslage, g: Gegenstand, code: string): Gegenstand => (scanFormen(code).includes(codeForm(g.code ?? '')) || !fachVon(g.platz) ? g : gleiche(g, v.lage.gegenstaende).find((x) => !fachVon(x.platz)) ?? g);
 export const ohnePlatz = (v: Verwaltungslage) => ({ boxen: v.boxen.filter((b) => !b.platz), dinge: v.gegenstaende.filter((g) => !g.box && !g.platz && g.status !== 'ausgemustert') });
-export const imRegal = (v: Verwaltungslage, platz: string) => ({ boxen: v.boxen.filter((b) => b.platz === platz), dinge: v.gegenstaende.filter((g) => !g.box && g.platz === platz) });
+export const imRegal = (v: Verwaltungslage, platz: string) => ({ boxen: v.boxen.filter((b) => b.platz === platz), dinge: v.gegenstaende.filter((g) => !g.box && plaetzeVon(g, v.lage).includes(platz)) });
 export const faelligBis = tag(30);
 /** Prüftermine aller Boxen und Gegenstände, der dringendste zuerst */
 export const pruefungen = (v: Verwaltungslage) => [...v.boxen.map((x) => ({ art: 'box' as const, x })), ...v.gegenstaende.filter((g) => g.status !== 'ausgemustert').map((x) => ({ art: 'gegenstand' as const, x }))]
   .flatMap(({ art, x }) => (x.mehr.pruefungen ?? []).filter((p) => p.faellig).map((p) => ({ art, id: x.id, name: x.name, p }))).sort((a, b) => a.p.faellig!.localeCompare(b.p.faellig!));
+/** Alles, wovon weniger da ist, als das Team haben möchte */
+export const nachkaufen = (v: Verwaltungslage) => v.gegenstaende.filter((g) => g.mehr.mindestbestand && g.status !== 'ausgemustert' && g.gesamtzahl < g.mehr.mindestbestand);
 export const ding = (v: Verwaltungslage, id: number | null) => v.gegenstaende.find((g) => g.id === id);
 export const zielAus = (f: Fund): [string, Ziel] | null => (f?.art === 'box' ? ['boxen', { art: 'box', id: f.box.id }] : f?.art === 'gegenstand' ? ['gegenstaende', { art: 'gegenstand', id: f.gegenstand.id }] : f?.art === 'packliste' ? ['packlisten', { art: 'packliste', id: f.packliste.id }] : null);
 export const liegt = (g: Gegenstand, v: Verwaltungslage) => platzVon(g, v.lage);

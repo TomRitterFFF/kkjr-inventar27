@@ -1,14 +1,15 @@
 /* Wie die Daten vom Server aussehen. Beschreibung: docs/schnittstelle.md */
-import type { Lager, Status } from '../kern/regeln.ts';
+import type { Dosenangabe } from '../kern/farben.ts';
+import type { Fehlteil, Lager, Status } from '../kern/regeln.ts';
 
 export interface Gegenstand {
-  id: number; code: string | null; name: string; gesamtzahl: number; ausgeliehen: number; frei: number; box: number | null; platz: string | null; status: Status; beschreibung: string | null; foto: string | null;
-  unterwegs: boolean; gesperrt: boolean; verbrauch: boolean; art: string | null; fsk: number; hex: string | null; autoren: string | null; fassung: number; geloescht: boolean;
+  id: number; code: string | null; name: string; gesamtzahl: number; ausgeliehen: number; frei: number; box: number | null; platz: string | null; /** Weitere Fächer, in denen dasselbe steht. Wie viel in welchem Fach steht, führt die App nicht */ auch?: string[]; status: Status; beschreibung: string | null; foto: string | null;
+  unterwegs: boolean; gesperrt: boolean; verbrauch: boolean; art: string | null; fsk: number; hex: string | null; /** Nur bei Spraydosen: Marke, Linie, Farbnummer, Farbname */ dose?: Dosenangabe | null; autoren: string | null; fassung: number; geloescht: boolean;
 }
 export interface Box { id: number; code: string; name: string; platz: string | null; foto: string | null; fassung: number; geloescht: boolean }
 export interface Position { id: number; gegenstand: number | null; name: string; menge: number; menge_zurueck: number }
-/** Nummern unter 0: von diesem Gerät, noch nicht übertragen */
-export interface Ausleihe { id: number; auftrag: string; datum: string; status: string; rueckgabe_geplant: string | null; geheim: string | null; positionen: Position[] }
+/** Nummern unter 0: von diesem Gerät, noch nicht übertragen. boxen: ganze Boxen, nicht_dabei: was darin schon beim Ausleihen fehlte */
+export interface Ausleihe { id: number; auftrag: string; datum: string; status: string; rueckgabe_geplant: string | null; geheim: string | null; positionen: Position[]; boxen?: number[]; nicht_dabei?: Fehlteil[] }
 export interface Eintrag { art: 'packliste' | 'anleitung' | 'vormerkung' | 'klaerung'; id: number; inhalt: string; geheim: string | null; zu: string | null; fassung: number; geloescht: boolean }
 export type Verweis = { typ: 'box' | 'artikel'; id: number; menge?: number };
 export interface Packliste { id: number; name: string; barcode?: string; beschreibung?: string; eintraege: Verweis[] }

@@ -3,7 +3,8 @@
  * sich das Tablet, damit es auch ohne Internet weitergeht (Notbetrieb).
  */
 import { useEffect, useState } from 'preact/hooks';
-import { platzAusCode, platzText, scanFormen, codeForm, type Lager } from '../kern/regeln.ts';
+import { gleiche, istDose } from '../kern/farben.ts';
+import { fachVon, platzAusCode, platzText, scanFormen, codeForm, type Lager } from '../kern/regeln.ts';
 import { oeffnen, type Schluessel } from '../kern/schluessel.ts';
 import { standLesen, standMerken, standVergessen } from './ablage.ts';
 import type { Anleitung, Ausleihe, Bestandsantwort, Box, Eintrag, Gegenstand, Klaerung, Packliste, Plan, Vormerkung } from './arten.ts';
@@ -97,7 +98,22 @@ export function useBestand(): Lage {
 // ---------- Nachsehen, auch ohne Internet ----------
 /** Der Platz eines Gegenstands. In einer Box gilt der Platz der Box */
 export const platzVon = (g: Pick<Gegenstand, 'box' | 'platz'>, l: Lage): string | null => (g.box ? l.boxen.get(g.box)?.platz : g.platz) ?? null;
-export const woLiegt = (g: Pick<Gegenstand, 'box' | 'platz'>, l: Lage): string => { const p = platzVon(g, l); return (p && platzText(p, l.lager)) || 'kein Platz eingetragen'; };
+/** Alle Plätze eines Gegenstands. Mehrere gibt es nur in Regalen mit Fächern */
+export const plaetzeVon = (g: Pick<Gegenstand, 'box' | 'platz' | 'auch'>, l: Lage): string[] => [platzVon(g, l), ...(g.box ? [] : g.auch ?? [])].filter((p): p is string => !!p);
+const nachPlatz = (a: string, b: string) => a.localeCompare(b, 'de', { numeric: true });
+/** Wo steht diese Farbe überall? Auch die Fächer anderer Einträge derselben Marke und Farbnummer zählen. frei: nur, wo noch eine Dose da ist */
+export function faecherVon(g: Gegenstand, l: Lage, frei = false): string[] {
+  if (g.box || !istDose(g) || !fachVon(g.platz)) return plaetzeVon(g, l);
+  return [...new Set(gleiche(g, l.gegenstaende).filter((x) => x.id === g.id || (!x.box && fachVon(x.platz) && x.status !== 'ausgemustert' && (!frei || x.frei))).flatMap((x) => plaetzeVon(x, l)))].sort(nachPlatz);
+}
+/** „Graffitiregal · Ebene 1, Fach 2 oder Ebene 3, Fach 5“. Ein Regal steht nur beim ersten seiner Fächer */
+export function orteText(plaetze: string[], l: Lage, wort = 'oder', hoechstens = 3): string {
+  let davor = ''; const alle = [...plaetze].sort(nachPlatz); const kurz = alle.length > hoechstens ? alle.slice(0, hoechstens - 1) : alle;
+  const t = kurz.map((p) => { const f = fachVon(p); const text = platzText(p, l.lager); const ohne = f && f.regal === davor; davor = f?.regal ?? ''; return text && ohne ? text.slice(text.lastIndexOf(' · ') + 3) : text; }).filter(Boolean);
+  if (alle.length > kurz.length) return `${t.join(', ')} ${wort} ${alle.length - kurz.length} weitere Fächer`;
+  return t.length ? [t.slice(0, -1).join(', '), t.at(-1)].filter(Boolean).join(` ${wort} `) : 'kein Platz eingetragen';
+}
+export const woLiegt = (g: Pick<Gegenstand, 'box' | 'platz' | 'auch'>, l: Lage, wort = 'oder'): string => orteText(plaetzeVon(g, l), l, wort);
 export type Fund = { art: 'platz'; platz: string } | { art: 'box'; box: Box } | { art: 'gegenstand'; gegenstand: Gegenstand } | { art: 'packliste'; packliste: Packliste } | null;
 /** Was steckt hinter dem gescannten Code? Dieselbe Reihenfolge wie auf dem Server: Ein Platz geht vor */
 export function finden(code: string, l: Lage): Fund {

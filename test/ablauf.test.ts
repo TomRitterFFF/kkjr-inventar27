@@ -102,7 +102,7 @@ test('Zwei Tablets wollen gleichzeitig den einzigen Beamer: genau eines bekommt 
     await seite(p, 'kiosk-start', true);
   }
   await Promise.all([bisPruefen(t1, 'Beamer', 'Jugendclub Nord'), bisPruefen(t2, 'Beamer', 'Pfadfinder Süd')]);
-  await Promise.all([t1, t2].map((p) => knopf(p, 'Ausleihe abschließen').click()));
+  await Promise.all([t1, t2].map(async (p) => { await knopf(p, 'Ausleihe abschließen').click(); await knopf(p, 'Ja, alles dabei').click(); }));
   const ausgang = await Promise.all([t1, t2].map((p) => Promise.race([
     p.getByText('Viel Spaß damit!').waitFor().then(() => 'bekommen'), p.getByText('„Beamer“ ist leider nicht mehr frei.').waitFor().then(() => 'zu spät'),
   ])));
@@ -124,7 +124,7 @@ test('Internet weg mitten in der Buchung: sie wird nachgetragen und zählt nur e
   // Die Buchung kommt an, aber die Antwort nie
   let gesendet = 0;
   await p.route('**/v1/ausleihen?*', async (r) => { if (r.request().method() === 'POST') { gesendet++; await r.fetch().catch(() => undefined); await r.abort(); } else await r.continue(); });
-  await knopf(p, 'Ausleihe abschließen').click();
+  await knopf(p, 'Ausleihe abschließen').click(); await knopf(p, 'Ja, alles dabei').click();
   await p.getByText('Viel Spaß damit!').waitFor();
   await p.getByText('wird von selbst nachgetragen').waitFor(); // nicht so tun, als wäre es schon beim Server
   expect(gesendet).toBeGreaterThanOrEqual(2);
@@ -210,6 +210,9 @@ test('Daten der bisherigen App übernehmen: ansehen, ersetzen, Tablets haben sof
   await laptop.getByText('Das ist keine Sicherung der bisherigen App.').waitFor();
   // Verschlüsselte Notfall-Kopie mit Auffälligkeiten
   const d = muster(); d.artikel[1].barcode = 'BOX-0001'; d.zettel = [1]; d.vorgaenge[0].bemerkung = 'Schlüssel liegt bei Kim';
+  // Eine offene Schadensmeldung und Reparaturen, wie die bisherige App sie speichert
+  const ball = d.artikel.find((x: any) => x.name === 'Fußball'); ball.historie = [{ id: 'h1', datum: '2025-03-01T10:00:00.000Z', typ: 'repariert', text: 'Schlauch getauscht von Kim' }];
+  Object.assign(d.vorgaenge.find((x: any) => x.typ === 'rueckgabe'), { status: 'meldung_offen', defekt: 1, zustand_rueckgabe: 'Fußball: Naht offen', meldung_details: [{ typ: 'artikel', id: ball.id, name: 'Fußball', kaputt: 'Naht offen', fehlt: [] }] });
   await feld.setInputFiles(datei(await notfallkopie(d)));
   await knopf(laptop, 'Datei ansehen').click();
   await laptop.getByLabel(/Wiederherstellungsschlüssel/).fill(PAPIER.replace('A', 'B'));
@@ -254,6 +257,9 @@ test('Daten der bisherigen App übernehmen: ansehen, ersetzen, Tablets haben sof
     await laptop.waitForTimeout(150); expect(await laptop.locator('.hinweis.gefahr').count(), name).toBe(0); await seite(laptop, `alte-daten-${name.split(' ')[0]!.toLowerCase()}`);
   }
   await laptop.locator('h1').click(); await laptop.keyboard.type(`${alt}\n`); await laptop.locator('.steckbrief').getByText(alt, { exact: true }).waitFor(); await laptop.getByRole('heading', { name: 'Fußball' }).waitFor();
+  await knopf(laptop, 'Verlauf').click(); await laptop.locator('.zeile', { hasText: 'Schlauch getauscht von Kim' }).getByText('Repariert').waitFor(); await seite(laptop, 'alte-daten-verlauf'); await knopf(laptop, 'Schließen').click();
+  await laptop.locator('.menue').getByRole('button', { name: /^Schäden/ }).click(); await laptop.getByRole('tab', { name: 'Schäden' }).click(); await laptop.getByRole('button', { name: /^Fußball: kaputt – Naht offen/ }).click(); await laptop.locator('.karte .zeile', { hasText: 'kaputt gemeldet' }).waitFor(); await seite(laptop, 'alte-daten-schaden');
+  await laptop.getByLabel('Was wurde gemacht?').fill('Genäht'); await knopf(laptop, 'Erledigt').click(); await laptop.getByText('Keine offenen Schäden').waitFor();
   // Am Smartphone passt es auch
   await laptop.setViewportSize({ width: 390, height: 844 });
   await laptop.getByRole('button', { name: /^Menü/ }).click(); await knopf(laptop, 'Daten einlesen').click();

@@ -5,6 +5,8 @@ import type { Sitzung } from '../abgleich/ablage.ts';
 import { finden, type Ausleihe, type Fund, type Gegenstand, type Lage } from '../abgleich/bestand.ts';
 import { BEREICH } from '../abgleich/server.ts';
 import { Hinweis, Knopf, type SymbolName } from '../bausteine/index.tsx';
+import { istDose } from '../kern/farben.ts';
+import { doseImBestand, dosenLaden, eanGut } from '../kern/medien.ts';
 import { oeffnen } from '../kern/schluessel.ts';
 
 export const ZEITEN = { fertig: 10, fertigMitCode: 30, nochDa: 5 * 60, nochDaFrage: 25 };
@@ -22,10 +24,15 @@ export const kaputt = (g: Gegenstand) => (g.gesperrt ? 'muss erst geprüft werde
 export interface KioskAngaben { sitzung: Sitzung; lage: Lage; zurStartseite: () => void }
 
 // ---------- Scannen: Es gilt immer die Seite, die gerade zu sehen ist ----------
-const hoerer: { tun: (f: Fund, code: string) => void }[] = [];
-export const gescannt = (code: string, lage: Lage) => hoerer.at(-1)?.tun(finden(code, lage), code);
-export function useScan(tun: (f: Fund, code: string) => void): void {
-  const r = useRef({ tun }); r.current.tun = tun;
+const hoerer: { tun: (f: Fund, code: string) => void; farbe: boolean }[] = [];
+export function gescannt(code: string, lage: Lage): void {
+  const f = finden(code, lage); const h = hoerer.at(-1);
+  if (f || !h?.farbe || !eanGut(code.trim()) || !lage.gegenstaende.some(istDose)) return h?.tun(f, code);
+  void dosenLaden().then((alle) => doseImBestand(alle, code, lage.gegenstaende), () => []).then((l) => { const g = l.find((x) => x.ausgeliehen) ?? l.find((x) => x.frei) ?? l[0]; (hoerer.includes(h) ? h : hoerer.at(-1))?.tun(g ? { art: 'gegenstand', gegenstand: g } : null, code); });
+}
+/** farbe: Auf jeder Spraydose steht der Strichcode des Herstellers. Mit true meint er eine Dose dieser Farbe, egal aus welcher Box */
+export function useScan(tun: (f: Fund, code: string) => void, farbe = false): void {
+  const r = useRef({ tun, farbe }); r.current.tun = tun;
   useLayoutEffect(() => { const h = r.current; hoerer.push(h); return () => { hoerer.splice(hoerer.indexOf(h), 1); }; }, []);
 }
 export const unbekannt = (code: string) => `Den Code „${code.slice(0, 30)}“ kenne ich nicht. Such den Gegenstand bitte über seinen Namen.`;

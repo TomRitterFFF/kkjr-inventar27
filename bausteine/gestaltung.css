@@ -106,6 +106,7 @@ html, body { height: 100%; }
 button.zeile { cursor: pointer; }
 .zeile.aktiv { border-color: var(--akzent); background: var(--akzent-zart); }
 .zeile small { display: block; color: var(--leise); font-size: var(--s-klein); }
+.zeile.aktiv small { color: var(--text); }
 .bild { width: 48px; height: 48px; display: grid; place-items: center; flex: none; border-radius: 12px; background: var(--akzent-zart); color: var(--akzent); }
 button.zeile { flex: none; }
 .bild img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
@@ -114,6 +115,9 @@ button.zeile { flex: none; }
 /* Katalog */
 .raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); align-content: start; gap: var(--a3); }
 .stueck { display: flex; flex-direction: column; gap: var(--a1); padding: var(--a3); border: 0; border-radius: var(--r-karte); background: var(--flaeche); box-shadow: var(--schatten); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.raster.klein { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--a2); }
+.raster.klein .stueck { padding: var(--a2); }
+.raster.klein .stueck .bild { height: 56px; }
 .grossbild { flex: none; }
 .stueck .bild { width: 100%; height: 130px; }
 .stueck .bild .ic { width: 56px; height: 56px; }
@@ -168,6 +172,10 @@ button.zeile { flex: none; }
 .marke-klein.achtung { background: var(--achtung-zart); color: var(--achtung); }
 .marke-klein.gefahr { background: var(--gefahr-zart); color: var(--gefahr); }
 .chip { flex: none; white-space: nowrap; min-height: var(--t-min); padding: 0 var(--a4); border: 2px solid var(--linie); border-radius: var(--r-rund); background: var(--flaeche); color: var(--text); font: inherit; font-weight: 650; cursor: pointer; }
+.farbwahl { display: flex; flex-wrap: wrap; gap: var(--a1); }
+.farbwahl button { display: flex; align-items: center; gap: var(--a2); min-width: var(--t-min); min-height: var(--t-min); padding: 6px; border: 2px solid transparent; border-radius: var(--r-rund); background: none; color: var(--text); font: inherit; font-weight: 650; white-space: nowrap; cursor: pointer; }
+.farbwahl i { width: 32px; height: 32px; flex: none; border: 1px solid var(--linie); border-radius: 50%; }
+.farbwahl button[aria-pressed="true"] { padding-right: var(--a3); border-color: var(--text); background: var(--flaeche); }
 .chip[aria-pressed="true"] { background: var(--leiste); border-color: var(--leiste); color: #fff; }
 .reiter { display: flex; flex-wrap: wrap; gap: var(--a1); padding: var(--a1); border-radius: var(--r-klein); background: #e3e9f2; }
 .reiter button { min-height: var(--t-min); padding: 0 var(--a4); border: 0; border-radius: 10px; background: none; color: #4b5a70; font: inherit; font-weight: 700; cursor: pointer; }
@@ -300,6 +308,8 @@ button.zeile { flex: none; }
   .paar { grid-template-columns: minmax(0, 1fr); }
   .zahlen { grid-template-columns: 1fr 1fr; }
   .plan-flaeche { min-height: 320px; }
+  .wegweiser { grid-auto-flow: row; height: auto; }
+  .wegweiser .plan { height: 260px; }
   .verwaltung { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .menue { padding: 6px 10px; }
   .menue button { min-height: 48px; }
@@ -352,4 +362,21 @@ button.zeile { flex: none; }
   .blatt .anleitung img { max-height: 70mm; }
   .blatt .hinweis { border: .5mm solid #000; background: none; }
 }
-.wegweiser { height: min(460px, 55vh); }
+.wegweiser { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--a5); height: min(460px, 55vh); }
+.wegweiser > div:not(.regalbild) { display: flex; flex-direction: column; gap: var(--a2); min-height: 0; }
+.mit-knopf { display: flex; flex: none; flex-direction: column; gap: var(--a1); }
+/* Regal von vorn: eine Zeile je Ebene, ein Kasten je Fach, ein Punkt je Farbe */
+.regalbild { display: grid; grid-auto-rows: minmax(0, 1fr); flex: 1; min-height: 0; gap: var(--a1); align-items: center; padding: var(--a2); border-radius: var(--r-klein); background: var(--flaeche-2); }
+.regalbild > .leise { padding-right: var(--a1); font-size: var(--s-klein); white-space: nowrap; }
+.regalbild > .mitte { padding: 0; text-align: center; }
+.regalbild button, .regalbild .fach { display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%; height: 100%; min-width: 0; min-height: 26px; padding: 2px; overflow: hidden; border: 2px solid var(--linie); border-radius: 8px; background: var(--flaeche); }
+.regalbild .ziel { border-color: var(--text); border-width: 3px; }
+.regalbild i { flex: 0 1 26px; min-width: 6px; aspect-ratio: 1; border: 1px solid var(--linie); border-radius: 50%; }
+.regalbild .mehrere { display: grid; grid-template-columns: repeat(2, minmax(0, 14px)); align-content: center; justify-items: center; }
+.regalbild .mehrere i { width: 100%; }
+.regalbild .mehrere b { font-size: var(--s-klein); letter-spacing: -.04em; line-height: 1; }
+.regalbild .ohne { background: var(--leise); }
+.regalbild.waehlbar { grid-auto-rows: auto; flex: none; }
+.wegweiser h3 { margin: 0; }
+.regalbild button { min-height: var(--t-min); cursor: pointer; }
+.regalbild button[aria-pressed="true"] { border-color: var(--akzent); border-width: 3px; background: var(--akzent-zart); }

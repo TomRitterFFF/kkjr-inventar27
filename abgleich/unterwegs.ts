@@ -1,11 +1,12 @@
 /* Was der Server jemandem zeigt, der nur den Link hat. Ohne Anmeldung, ohne Namen, ohne Plätze */
 import { useEffect, useState } from 'preact/hooks';
+import type { Dosenangabe } from '../kern/farben.ts';
 import { freiImZeitraum, type Belegt, type Vorgemerkt } from '../kern/regeln.ts';
 import { codeKennwert, pruefwert, verschliessen, zeichenNeu } from '../kern/schluessel.ts';
 import { auftragBauen, auftragSenden, lesen, senden, ServerAbsage, type Auftrag } from './server.ts';
 
 export { codeKennwert };
-export interface Katalogding { id: number; name: string; beschreibung: string | null; foto: string | null; gesamtzahl: number; frei: number; art: string | null; fsk: number; hex: string | null; autoren: string | null; box: number | null; /** gerade gesperrt */ pause: boolean; weg: Belegt[]; vor: Vorgemerkt[] }
+export interface Katalogding { id: number; name: string; beschreibung: string | null; foto: string | null; gesamtzahl: number; frei: number; art: string | null; fsk: number; hex: string | null; dose?: Dosenangabe | null; autoren: string | null; box: number | null; /** gerade gesperrt */ pause: boolean; weg: Belegt[]; vor: Vorgemerkt[] }
 export interface Katalogbox { id: number; name: string; foto: string | null }
 export interface Katalog { stand: string; kontakt: string; gegenstaende: Katalogding[]; boxen: Katalogbox[] }
 export interface Kataloglage { katalog: Katalog | null; lage: 'laedt' | 'da' | 'weg' | 'zu'; zuletzt: Date | null; nachladen: () => Promise<void> }

@@ -41,6 +41,21 @@ describe('Bestand verwalten', () => {
     expect((await team.ruf('POST v1/nachschlagen', { codes: ['BOX-0001'] })).o.treffer[0].art).toBe(null);
     expect((await team.ruf(`GET v1/historie?art=gegenstand&id=${g.id}`)).o.historie.map((h: any) => h.was)).toEqual(['Umgeräumt: → Garage', 'Angelegt']);
   });
+  test('Eine Farbe in mehreren Fächern: derselbe Code, eine Gesamtzahl', async () => {
+    const lager = async (faecher: number) => { const l = (await verwaltung()).einstellungen.find((e: any) => e.name === 'lager'); const fassung = l.fassung; const inhalt = JSON.parse(l.inhalt); return tu(team, 'PUT v1/einstellungen', { name: 'lager', fassung, inhalt: { ...inhalt, regale: [...inhalt.regale.filter((x: any) => x.id !== 'G'), { id: 'G', name: 'Graffitiregal', ebenen: 7, faecher }] } }); };
+    expect((await lager(8)).s).toBe(200);
+    const { id } = (await tu(team, 'POST v1/gegenstaende', { name: 'Dose Rot', code: 'neu', gesamtzahl: 9, platz: 'R:G:1:1', mehr: { art: 'spray', mindestbestand: 2 } })).o.gegenstand; const raeumen = (platz: string, wie?: string) => tu(team, 'POST v1/umraeumen', { platz, gegenstaende: [id], ...(wie ? { wie } : {}) });
+    const jetzt = async () => { const g = (await bestand()).gegenstaende.find((x: any) => x.id === id); return [g.platz, ...g.auch]; };
+    expect((await raeumen('R:G:3:8', 'dazu')).s).toBe(200); await raeumen('R:G:2:4', 'dazu'); await raeumen('R:G:3:8', 'dazu'); expect(await jetzt()).toEqual(['R:G:1:1', 'R:G:3:8', 'R:G:2:4']);
+    expect(await lager(7)).toMatchObject({ s: 409, o: { fehler: expect.stringContaining('Ebene 3, Fach 8') } }); // auch ein weiteres Fach ist belegt
+    const { fassung } = (await bestand()).gegenstaende.find((x: any) => x.id === id); expect((await tu(team, `PUT v1/gegenstaende/${id}`, { fassung, name: 'Dose Rot 2', platz: 'R:G:1:1', mehr: { mindestbestand: 3 } })).s).toBe(200); expect(await jetzt()).toHaveLength(3); // andere Angaben ändern lässt die Fächer stehen
+    expect(await tu(team, `PUT v1/gegenstaende/${id}`, { fassung: fassung + 1, mehr: { weitere_plaetze: ['R:X:1'] } })).toMatchObject({ s: 400 });
+    await raeumen('R:G:1:1', 'weg'); expect(await jetzt()).toEqual(['R:G:3:8', 'R:G:2:4']); await raeumen('R:G:2:4', 'weg'); expect(await raeumen('R:G:3:8', 'weg')).toMatchObject({ s: 409, o: { art: 'letztes_fach' } });
+    expect(await raeumen('O:o1', 'dazu')).toMatchObject({ s: 400, o: { art: 'kein_fach' } }); expect(await raeumen('R:G:1:1', 'quer')).toMatchObject({ s: 400 });
+    await raeumen('R:G:1:2', 'dazu'); await raeumen('O:o1'); expect(await jetzt()).toEqual(['O:o1']); // umräumen heißt: nur noch dort
+    await raeumen('R:G:1:2', 'dazu'); expect(await jetzt()).toEqual(['R:G:1:2']); expect((await team.ruf(`GET v1/historie?art=gegenstand&id=${id}`)).o.historie.map((h: any) => h.was)).toContain('Steht jetzt auch hier: Graffitiregal · Ebene 3, Fach 8');
+    expect((await tu(team, 'POST v1/loeschen', { art: 'gegenstand', id, fassung: (await bestand()).gegenstaende.find((x: any) => x.id === id).fassung })).s).toBe(200);
+  });
   test('Weitere Angaben: nur bekannte, Notizen nur verschlüsselt', async () => {
     const nr = auftrag();
     const r = await team.ruf('POST v1/gegenstaende', { auftrag: nr, name: 'Roman', code: '9783161484100', mehr: { art: 'buch', buch: { isbn: '9783161484100', autoren: 'Beispiel', seiten: 12 }, preis: 9.5, mindestbestand: 2 }, geheim: await S.verschliessen({ anmerkungen: 'von Frau Muster geschenkt' }, schloss, nr) });

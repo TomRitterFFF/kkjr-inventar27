@@ -1,40 +1,47 @@
 /* Stöbern: Katalog mit Wünschen und der Kalender für die nächsten 14 Tage */
 import { useMemo, useState } from 'preact/hooks';
-import { woLiegt, type Gegenstand, type Lage } from '../abgleich/bestand.ts';
+import { orteText, plaetzeVon, type Gegenstand, type Lage } from '../abgleich/bestand.ts';
 import { auftragBauen, auftragSenden, KeineVerbindung, type Auftrag } from '../abgleich/server.ts';
-import { Bild, Chip, Feld, Fenster, FensterFertig, Hinweis, Karte, Knopf, Leer, Seite, Steckbrief, Stueck, Zeile } from '../bausteine/index.tsx';
+import { Bild, Chip, Farbwahl, Feld, Fenster, FensterFertig, Hinweis, Karte, Knopf, Leer, Seite, Steckbrief, Stueck, Zeile } from '../bausteine/index.tsx';
 import { Anleitungstext } from '../bausteine/Anleitungstext.tsx';
-import { imPlan, Wegweiser } from '../bausteine/Raumbild.tsx';
-import { platzVon } from '../abgleich/bestand.ts';
+import { wegZu, Wegweiser } from '../bausteine/Raumbild.tsx';
+import { aehnliche, dosenKurz, enthaelt, familie, familienVon, farblich, farbworte, gleiche, istDose, zusammen } from '../kern/farben.ts';
 import { freiImZeitraum } from '../kern/regeln.ts';
 import { verschliessen } from '../kern/schluessel.ts';
 import { foto, kaputt, kurz, Notbetrieb, stueck, symbolVon, tag, unbekannt, useScan, type KioskAngaben } from './gemeinsam.tsx';
 
-const ARTEN: [string, string][] = [['', 'Ausstattung'], ['buch', 'Bücher'], ['film', 'Filme'], ['spray', 'Farben']];
+const ARTEN: [string, string][] = [['', 'Ausstattung'], ['buch', 'Bücher'], ['film', 'Filme'], ['spray', 'Spraydosen']];
 const artVon = (g: Gegenstand) => (ARTEN.some(([a]) => a && a === g.art) ? g.art! : '');
-const freiText = (g: Gegenstand) => kaputt(g) ?? (g.frei ? `${g.frei} frei` : 'gerade ausgeliehen');
+const freie = (l: Gegenstand[]) => l.reduce((n, g) => n + g.frei, 0);
+const freiText = (l: Gegenstand[]) => (freie(l) ? `${freie(l)} frei` : l.map(kaputt).find(Boolean) ?? (l.every((g) => !g.gesamtzahl) ? 'gerade leer' : 'gerade ausgeliehen'));
 
 export function Katalog({ sitzung, lage, zurStartseite, ausleihen }: KioskAngaben & { ausleihen: (g: Gegenstand) => void }) {
   const [art, setArt] = useState<string | null>(null);
   const [nurFrei, setNurFrei] = useState(false);
+  const [farbe, setFarbe] = useState<string | null>(null);
   const [suche, setSuche] = useState('');
   const [offen, setOffen] = useState<number | null>(null);
   const [wunsch, setWunsch] = useState(false);
   const [fehler, setFehler] = useState(''); const [weg, setWeg] = useState(false);
-  useScan((f, code) => { setFehler(''); if (f?.art === 'gegenstand') setOffen(f.gegenstand.id); else if (f?.art === 'box') setSuche(f.box.name); else setFehler(f ? 'Scanne bitte den Code auf der Box oder dem Gegenstand.' : unbekannt(code)); });
-  const t = suche.trim().toLowerCase();
-  const liste = lage.gegenstaende.filter((g) => (art === null || artVon(g) === art) && (!nurFrei || g.frei) && (!t || [g.name, g.code, g.beschreibung, g.autoren, g.box ? lage.boxen.get(g.box)?.name : null].some((x) => x?.toLowerCase().includes(t))));
+  useScan((f, code) => { setFehler(''); if (f?.art === 'gegenstand') setOffen(f.gegenstand.id); else if (f?.art === 'box') setSuche(f.box.name); else setFehler(f ? 'Scanne bitte den Code auf der Box oder dem Gegenstand.' : unbekannt(code)); }, true);
+  const dosen = lage.gegenstaende.filter(istDose);
+  const passend = lage.gegenstaende.filter((g) => (art === null || artVon(g) === art) && (!nurFrei || g.frei) && (art !== 'spray' || !farbe || familie(g.hex) === farbe) && enthaelt(suche, g.name, g.code, g.beschreibung, g.autoren, g.box ? lage.boxen.get(g.box)?.name : null, farbworte(g)));
+  const liste = zusammen(art === 'spray' ? farblich(passend) : passend);
   const g = lage.gegenstaende.find((x) => x.id === offen);
-  const ziele = g ? imPlan(lage.plan, [platzVon(g, lage)]) : [];
+  const alle = g ? gleiche(g, lage.gegenstaende) : []; const zuerst = alle.find((x) => x.frei) ?? g; const boxen = [...new Set(alle.map((x) => x.box && lage.boxen.get(x.box)?.name).filter(Boolean))].join(', '); // dieselbe Farbe kann in mehreren Boxen liegen
+  const aehnlich = g && istDose(g) ? aehnliche(g, dosen.filter((x) => x.frei)) : [];
+  const dorthin = g ? wegZu(lage.plan, lage.lager, alle.filter((x) => x.frei || alle.length === 1).flatMap((x) => plaetzeVon(x, lage).map((platz) => ({ platz, name: x.name, hex: x.hex })))) : null;
   const anleitungen = g ? lage.anleitungen.filter((a) => a.zu?.some((z) => (z.typ === 'artikel' ? z.id === g.id : z.id === g.box))) : [];
   return <Seite bereich="stoebern" links={<Knopf symbol="zurueck" onClick={zurStartseite}>Zurück</Knopf>} mitte={<b class="gross">Katalog</b>} rechts={<Knopf aus={lage.verbindung !== 'da' || !sitzung.schluessel} onClick={() => setWunsch(true)}>Etwas wünschen</Knopf>}>
     {fehler ? <Hinweis art="gefahr">{fehler}</Hinweis> : <Notbetrieb lage={lage} />}
     <div class="reihe"><Feld name="Im Katalog suchen" ohneTitel art="search" platzhalter="Suchen" wert={suche} setzen={setSuche} /><Chip an={art === null} onClick={() => setArt(null)}>Alles</Chip>{ARTEN.filter(([a]) => lage.gegenstaende.some((x) => artVon(x) === a)).map(([a, n]) => <Chip key={a} an={art === a} onClick={() => setArt(a)}>{n}</Chip>)}<Chip an={nurFrei} onClick={() => setNurFrei(!nurFrei)}>Gerade frei</Chip></div>
-    {liste.length ? <div class="liste raster">{liste.map((x) => <Stueck key={x.id} symbol={symbolVon(x)} foto={foto(x.foto)} farbe={x.hex} titel={x.name} text={freiText(x)} onClick={() => setOffen(x.id)} />)}</div> : <Leer symbol="lupe" titel="Dazu passt nichts"><p>Versuch es mit einem anderen Wort.</p></Leer>}
-    {g && <Fenster titel={g.name} fuss={<><Knopf onClick={() => setOffen(null)}>Schließen</Knopf>{!!ziele.length && <Knopf symbol="plan" onClick={() => setWeg(true)}>Wo ist das?</Knopf>}<Knopf art="tat" symbol="hoch" aus={!g.frei} onClick={() => ausleihen(g)}>Ausleihen</Knopf></>}><div class="felder">{g.foto && <div class="grossbild"><Bild symbol={symbolVon(g)} foto={foto(g.foto)} /></div>}{g.beschreibung && <p class="absatz">{g.beschreibung}</p>}
-      <Steckbrief zeilen={[['Frei', kaputt(g) ?? `${g.frei} von ${g.gesamtzahl}`], ...(g.autoren ? [['Von', g.autoren] as [string, string]] : []), ...(g.fsk ? [['Ab', `${g.fsk} Jahren`] as [string, string]] : []), ...(g.box ? [['Box', lage.boxen.get(g.box)?.name] as [string, string]] : []), ['Platz', woLiegt(g, lage)]]} />
+    {art === 'spray' && <Farbwahl farben={familienVon(dosen)} aktiv={farbe} wahl={setFarbe} />}
+    {liste.length ? <div class="liste raster">{liste.map((l) => ({ l, x: l[0]! })).map(({ l, x }) => <Stueck key={x.id} symbol={symbolVon(x)} foto={foto(x.foto)} farbe={x.hex} titel={x.name} text={freiText(l)} onClick={() => setOffen(x.id)} />)}</div> : <Leer symbol="lupe" titel="Dazu passt nichts"><p>Versuch es mit einem anderen Wort.</p></Leer>}
+    {g && <Fenster titel={g.name} fuss={<><Knopf onClick={() => setOffen(null)}>Schließen</Knopf>{dorthin && <Knopf symbol="plan" onClick={() => setWeg(true)}>Wo ist das?</Knopf>}<Knopf art="tat" symbol="hoch" aus={!freie(alle)} onClick={() => ausleihen(zuerst!)}>Ausleihen</Knopf></>}><div class="felder">{g.foto && <div class="grossbild"><Bild symbol={symbolVon(g)} foto={foto(g.foto)} /></div>}{g.beschreibung && <p class="absatz">{g.beschreibung}</p>}
+      <Steckbrief zeilen={[['Frei', !freie(alle) && kaputt(g) || `${freie(alle)} von ${alle.reduce((n, x) => n + x.gesamtzahl, 0)}`], ...(g.autoren ? [['Von', g.autoren] as [string, string]] : []), ...(g.fsk ? [['Ab', `${g.fsk} Jahren`] as [string, string]] : []), ...(boxen ? [['Box', boxen] as [string, string]] : []), ['Platz', orteText([...new Set(alle.flatMap((x) => plaetzeVon(x, lage)))], lage)]]} />
+      {!!aehnlich.length && <><h3>Ähnliche Farben, die da sind</h3><div class="raster klein">{aehnlich.map((x) => <Stueck key={x.id} symbol="farbe" farbe={x.hex} titel={dosenKurz(x)} text={freiText(gleiche(x, dosen))} onClick={() => setOffen(x.id)} />)}</div></>}
       {anleitungen.map((a) => <div key={a.id}><h3>{a.titel}</h3>{Object.entries(lage.bilder).filter(([n]) => n.startsWith(`anleitung:${a.id}:`)).map(([n, f]) => <div class="grossbild" key={n}><Bild symbol="info" foto={foto(f)} /></div>)}<Anleitungstext text={a.text ?? ''} bild={(k) => foto(lage.bilder[`anbild:${k}`])} farbe={a.stil?.farbe} /></div>)}</div></Fenster>}
-    {g && weg && lage.plan && <Wegweiser plan={lage.plan} ziele={ziele} zu={() => setWeg(false)} />}
+    {dorthin && weg && <Wegweiser weg={dorthin} zu={() => setWeg(false)} />}
     {wunsch && <Wunsch schloss={sitzung.schluessel!.schloss} zu={() => setWunsch(false)} />}
   </Seite>;
 }
@@ -62,8 +69,11 @@ export function belegung(lage: Lage, tage: string[], heute: string) {
 export function Kalender({ lage, zurStartseite, vormerken, abholen }: KioskAngaben & { vormerken: () => void; abholen: (id: number) => void }) {
   const [alle, setAlle] = useState(false); const [suche, setSuche] = useState('');
   const heute = tag(0); const tage = useMemo(() => Array.from({ length: TAGE }, (_, i) => tag(i)), [heute]);
-  const zeilen = useMemo(() => belegung(lage, tage, heute), [lage.gegenstaende, lage.ausleihen, lage.vormerkungen, heute]);
-  const t = suche.trim().toLowerCase(); const liste = zeilen.filter((z) => (alle || t || z.belegt) && (!t || z.g.name.toLowerCase().includes(t))).slice(0, 200);
+  const zeilen = useMemo(() => { // gleiche Spraydosen aus mehreren Boxen sind eine Zeile
+    const je = new Map(belegung(lage, tage, heute).map((z) => [z.g.id, z]));
+    return zusammen(lage.gegenstaende).map((l) => { const z = l.map((g) => je.get(g.id)!); return z.length === 1 ? z[0]! : { g: { ...z[0]!.g, gesamtzahl: l.reduce((n, g) => n + g.gesamtzahl, 0) }, belegt: z.some((x) => x.belegt), frei: tage.map((_, i) => z.reduce((n, x) => n + x.frei[i]!, 0)) }; });
+  }, [lage.gegenstaende, lage.ausleihen, lage.vormerkungen, heute]);
+  const t = suche.trim(); const liste = zeilen.filter((z) => (alle || t || z.belegt) && enthaelt(t, z.g.name, farbworte(z.g))).slice(0, 200);
   const bald = lage.vormerkungen.filter((v) => v.bis >= heute).sort((a, b) => a.von.localeCompare(b.von));
   const da = lage.verbindung === 'da';
   return <Seite bereich="stoebern" links={<Knopf symbol="zurueck" onClick={zurStartseite}>Zurück</Knopf>} mitte={<b class="gross">Was ist gerade frei?</b>} rechts={<Knopf symbol="kalender" aus={!da} onClick={vormerken}>Etwas vormerken</Knopf>}>

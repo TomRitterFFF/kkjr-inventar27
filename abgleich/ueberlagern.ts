@@ -1,10 +1,11 @@
 /* Notbetrieb: Der letzte Stand vom Server, dazu alles, was dieses Gerät noch nicht übertragen konnte. Reine Rechnung, ohne Speicher und Netz */
 import { verfuegbar } from '../kern/regeln.ts';
+import type { Fehlteil } from '../kern/regeln.ts';
 import type { Ausleihe, Gegenstand } from './arten.ts';
 
 /** Was eine wartende Buchung am Bestand ändert */
 export type Wirkung =
-  | { art: 'ausleihe'; bis: string | null; geheim: string; positionen: { gegenstand: number; name: string; menge: number }[] }
+  | { art: 'ausleihe'; bis: string | null; geheim: string; boxen?: number[]; nicht_dabei?: Fehlteil[]; positionen: { gegenstand: number; name: string; menge: number }[] }
   | { art: 'rueckgabe'; positionen: { position: number; ausleihe: string; gegenstand: number | null; menge: number; verbraucht: number }[] };
 export interface Wartend { nr: number; nummer: string; zeit: string; wirkung: Wirkung }
 
@@ -16,7 +17,7 @@ export function ueberlagern(gegenstaende: Gegenstand[], ausleihen: Ausleihe[], w
   for (const w of [...wartend].sort((a, b) => a.nr - b.nr)) {
     if (w.wirkung.art === 'ausleihe') {
       if (liste.some((a) => a.auftrag === w.nummer)) continue; // ist doch angekommen
-      liste.push({ id: -w.nr, auftrag: w.nummer, datum: w.zeit, status: 'offen', rueckgabe_geplant: w.wirkung.bis, geheim: w.wirkung.geheim, positionen: w.wirkung.positionen.map((p, i) => ({ id: -(w.nr * 1000 + i), ...p, menge_zurueck: 0 })) });
+      liste.push({ id: -w.nr, auftrag: w.nummer, datum: w.zeit, status: 'offen', rueckgabe_geplant: w.wirkung.bis, geheim: w.wirkung.geheim, boxen: w.wirkung.boxen ?? [], nicht_dabei: w.wirkung.nicht_dabei ?? [], positionen: w.wirkung.positionen.map((p, i) => ({ id: -(w.nr * 1000 + i), ...p, menge_zurueck: 0 })) });
       for (const p of w.wirkung.positionen) dazu(weg, p.gegenstand, p.menge);
     } else for (const p of w.wirkung.positionen) {
       const ziel = liste.find((a) => a.auftrag === p.ausleihe)?.positionen.find((x) => x.id === p.position || (p.position < 0 && x.gegenstand === p.gegenstand));

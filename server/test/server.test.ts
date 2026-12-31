@@ -158,6 +158,16 @@ describe('Rückgabe mit Verbrauch und Meldung, Vormerken, Wünschen', () => {
     expect(await g(15)).toMatchObject({ gesamtzahl: 9, frei: 9, fassung: 2 });
     expect((await t2.ruf(`POST v1/rueckgaben?${P}`, { auftrag: auftrag(), positionen: [], kaputt: true, geheim: 'Deckel fehlt' })).o.art).toBe('geheim');
   });
+  test('Ganze Box: Was fehlt, steht mit Grund bei der Ausleihe. Alles aufgebraucht schließt sie ab, Bitten und Schäden stehen je Gegenstand dabei', async () => {
+    const leihen = async (positionen: object[], boxen: number[]) => { const nr = auftrag(); const r = await t1.ruf(`POST v1/ausleihen?${P}`, { auftrag: nr, positionen, boxen, geheim: await geheim(nr) }); expect(r.s).toBe(201); return (await t1.ruf(`GET v1/ausleihen?${P}`)).o.ausleihen.find((x: any) => x.auftrag === nr); };
+    const a = await leihen([{ gegenstand: 2, menge: 1 }], []); const b = await leihen([{ gegenstand: 2, menge: 3 }, { gegenstand: 3, menge: 5 }], [1, 2]); // aus Box 2 geht doch nichts mit
+    expect(a).toMatchObject({ boxen: [], nicht_dabei: [] }); expect(b.boxen).toEqual([1]);
+    expect(b.nicht_dabei).toEqual([{ gegenstand: 2, name: 'Fußball', menge: 1, grund: 'verliehen' }, { gegenstand: 3, name: 'Frisbee', menge: 1, grund: 'weggelassen' }]);
+    const k = await leihen([{ gegenstand: 15, menge: 2 }], []); const vorher = (await g(15)).gesamtzahl; const pos = (x: any, menge: number, verbraucht = 0) => ({ position: x.id, menge, verbraucht });
+    const zu = auftrag(); const r = await t2.ruf(`POST v1/rueckgaben?${P}`, { auftrag: zu, positionen: [pos(a.positionen[0], 1), pos(b.positionen[0], 3), pos(b.positionen[1], 5), pos(k.positionen[0], 0, 2)], gemeldet: [{ gegenstand: 2, kaputt: true }, { gegenstand: 2, fehlt: true }, { gegenstand: 1, kaputt: true }, 'x'], bitten: ['reinigen', 'Freitext'], geheim: await S.verschliessen({ name: 'x' }, schloss, zu) });
+    expect(r.o).toMatchObject({ stueck: 9, verbraucht: 2, ausleihen: { [a.id]: 'abgeschlossen', [b.id]: 'abgeschlossen', [k.id]: 'abgeschlossen' } }); expect((await g(15)).gesamtzahl).toBe(vorher - 2);
+    const m = (await team.ruf(`GET v1/verwaltung?${P}`)).o.meldungen.find((x: any) => x.auftrag === zu); expect(JSON.parse(m.mehr)).toEqual({ defekt: 1, gemeldet: [{ gegenstand: 2, kaputt: true, fehlt: true }], bitten: ['reinigen'] });
+  });
   test('Vormerken zählt mit, was in der Zeit schon weg ist', async () => {
     const tag = (n: number) => new Date(Date.now() + n * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
     const vor = async (d: object) => { const nr = auftrag(); return t1.ruf(`POST v1/vormerkungen?${P}`, { auftrag: nr, geheim: await geheim(nr, 'Kim'), ...d }); };
@@ -238,12 +248,13 @@ describe('Üben', () => {
     expect((await t1.ruf('POST v1/probe?bereich=probe', { umfang: 'klein' })).s).toBe(403);
     expect((await team.ruf('POST v1/probe', { umfang: 'klein' })).s).toBe(403); // echte Daten lassen sich so nie leeren
     const vorher = (await t1.ruf('GET v1/bestand')).o;
-    expect((await team.ruf('POST v1/probe?bereich=probe', { umfang: 'klein' })).o).toEqual({ gegenstaende: 18 });
+    expect((await team.ruf('POST v1/probe?bereich=probe', { umfang: 'klein' })).o).toEqual({ gegenstaende: 28 });
     const nr = auftrag();
     expect((await t1.ruf('POST v1/ausleihen?bereich=probe', { auftrag: nr, positionen: [{ gegenstand: 1, menge: 1 }], geheim: await geheim(nr) })).s).toBe(201);
     expect((await t1.ruf('GET v1/bestand')).o).toEqual(vorher);
     const k = await ruf(php.adresse, 'GET v1/katalog?bereich=probe');
-    expect(k.o.gegenstaende[0]).toEqual({ id: 1, name: 'Beamer', beschreibung: 'Für Filmabende, mit HDMI-Kabel.', foto: null, gesamtzahl: 1, frei: 0, art: null, fsk: 0, hex: null, autoren: null, box: null, pause: false, weg: [{ menge: 1, bis: null }], vor: [] });
+    expect(k.o.gegenstaende[0]).toEqual({ id: 1, name: 'Beamer', beschreibung: 'Für Filmabende, mit HDMI-Kabel.', foto: null, gesamtzahl: 1, frei: 0, art: null, fsk: 0, hex: null, dose: null, autoren: null, box: null, pause: false, weg: [{ menge: 1, bis: null }], vor: [] });
+    expect(k.o.gegenstaende.find((g: { id: number }) => g.id === 19)).toMatchObject({ name: 'Montana GOLD G5020 Baby Blue', hex: '#6fc8e6', dose: { marke: 'montana', linie: 'Montana GOLD 400ml - Colors', code: 'G5020', name: 'Baby Blue' } });
     expect((await ruf(php.adresse, 'GET v1/katalog')).s).toBe(404); // der echte ist noch nicht freigegeben
   });
 });

@@ -2,6 +2,8 @@
  * Bücher, Filme und Sprühdosen erkennen und nachschlagen. An fremde Dienste geht nur die ISBN oder der Filmtitel, sonst nichts,
  * und nur, wenn jemand in der Verwaltung auf „Nachschlagen“ tippt.
  */
+import { istDose, type Dosenangabe, type Dosending } from './farben.ts';
+
 export interface Buch { isbn?: string; autoren?: string; verlag?: string; jahr?: string; seiten?: number; sprache?: string; beschreibung?: string }
 export interface Film { jahr?: string; fsk?: number; medium?: string; dauer?: number; regie?: string; genres?: string; beschreibung?: string; serie?: boolean; wikidata?: string }
 export interface Farbe { marke?: string; linie?: string; code?: string; name?: string; hex?: string; deckkraft?: string; effekt?: string }
@@ -87,7 +89,7 @@ export async function filmBeschreibung(f: FilmFund, h: Holen = holen): Promise<s
 export const MARKEN: Record<string, string> = { montana: 'Montana', loop: 'Loop', molotow: 'Molotow', andere: 'Andere Marke' };
 interface Tabelle { stand: string; montana: string[][]; loop: (string | number)[][]; molotow: string[][] }
 export interface Dose extends Farbe { ean: string; kurz: string }
-const linieKurz = (l: string) => { const ml = /(\d+)\s?ml/i.exec(l)?.[1]; const s = l.replace(/\s*\d+\s?ml\b/i, ' ').replace(/\s+-\s+/, ' ').replace(/\b(Colors|Effect)\b/gi, ' ').replace(/\s+/g, ' ').trim(); return ml && ml !== '400' ? `${s} ${ml}ml` : s; };
+export const linieKurz = (l: string) => { const ml = /(\d+)\s?ml/i.exec(l)?.[1]; const s = l.replace(/\s*\d+\s?ml\b/i, ' ').replace(/\s+-\s+/, ' ').replace(/\b(Colors|Effect)\b/gi, ' ').replace(/\s+/g, ' ').trim(); return ml && ml !== '400' ? `${s} ${ml}ml` : s; };
 const effekt = (t: string) => (/fluo|neon|flash|infra/i.test(t) ? 'neon' : /transparent|candy/i.test(t) ? 'transparent' : /chrome|metal|glitter|silver|copper/i.test(t) ? 'metallic' : /marble|crackle|granit|concrete|rust|chalk|nightglow|varnish/i.test(t) ? 'effekt' : undefined);
 const DECK: Record<string, string> = { opaque: 'deckend', 'semi-opaque': 'halbdeckend', transparent: 'transparent' };
 export function dosen(t: Tabelle): Dose[] {
@@ -107,6 +109,19 @@ const suchform = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowe
 export function dosenSuchen(alle: Dose[], suche: string, hoechstens = 40): Dose[] {
   const w = suche.split(/\s+/).map(suchform).filter(Boolean); if (!w.length) return [];
   return alle.filter((d) => { const t = suchform(`${d.marke} ${d.linie} ${d.code ?? ''} ${d.name}`); return w.every((x) => t.includes(x)); }).slice(0, hoechstens);
+}
+/** Welche Dosen im Bestand meint der Strichcode des Herstellers? Marke und Farbnummer müssen stimmen, dieselbe Linie geht vor */
+export function doseImBestand<T extends Dosending>(alle: Dose[], code: string, bestand: T[]): T[] {
+  const d = doseZuCode(alle, code); if (!d?.code) return [];
+  const l = bestand.filter((g) => istDose(g) && g.dose?.marke === d.marke && suchform(g.dose?.code ?? '') === suchform(d.code!)); const genau = l.filter((g) => suchform(g.dose?.linie ?? '') === suchform(d.linie!));
+  return genau.length ? genau : l;
+}
+/** Für die Nachkaufliste: Strichcode und Artikelnummer des Herstellers, soweit bekannt */
+export function bestellnummer(alle: Dose[], f: Farbe | Dosenangabe, code: string | null): { ean: string; nummer: string } {
+  const passt = alle.filter((d) => f.code && d.marke === f.marke && suchform(d.code ?? '') === suchform(f.code)); const d = passt.find((x) => suchform(x.linie!) === suchform(f.linie ?? '')) ?? (passt.length === 1 ? passt[0] : undefined);
+  const lp = f.marke === 'loop' ? /^LP\D*(\d{3})$/i.exec(f.code ?? '')?.[1] : undefined; const roh = lp && `80210250${/MAXI/i.test(f.linie ?? '') ? 8 : 0}${lp}`;
+  const ean = d?.ean || (roh ? roh + pruefziffer(roh) : eanGut(code ?? '') ? code! : '');
+  return { ean, nummer: f.marke === 'montana' && ean.startsWith('4048500') ? ean.slice(7) : '' };
 }
 let tabelle: Promise<Dose[]> | undefined;
 export const dosenLaden = (): Promise<Dose[]> => (tabelle ??= fetch('./farbtabellen.json').then((r) => r.json()).then(dosen).catch(() => { tabelle = undefined; throw new Error('Die Farbtabelle lässt sich gerade nicht laden.'); }));

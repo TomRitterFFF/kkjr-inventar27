@@ -19,12 +19,12 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `POST reservierungen` | alle mit Gruppen-Code | `auftrag, code, von, bis, positionen, geheim, schein`. `schein` ist der Prüfwert des Zeichens aus dem eigenen Link. Gebremst je Anschluss |
 | `POST reservierung`, `POST reservierung-absagen` | wer den eigenen Link hat | `zeichen` · `auftrag, zeichen`. Antwortet ohne Namen |
 | `GET fotos/<Nummer>` | alle | Bild. Die Nummer ist sein Prüfwert |
-| `GET bestand` | tablet | Gegenstände, Boxen, `eintraege` (Packlisten, Anleitungen, Vormerkungen, Klärungen; `inhalt` ist JSON als Text), Fotos der Anleitungen, verschlüsselter Leihvertrag, `lager`, wenn neu |
+| `GET bestand` | tablet | Gegenstände, Boxen, `eintraege` (Packlisten, Anleitungen, Vormerkungen, Klärungen; `inhalt` ist JSON als Text), Fotos der Anleitungen, verschlüsselter Leihvertrag, `lager`, wenn neu. Bei Spraydosen steht in `dose` Marke, Linie, Farbnummer und Farbname, in `hex` der Farbton; im Katalog ebenso. Gleiche Farben fasst erst die App zusammen (`kern/farben.ts`) |
 | `POST nachschlagen` | tablet | `codes` (bis 500) → `treffer`: Platz, Box, Gegenstand oder Packliste, `art: null` = unbekannt |
-| `GET ausleihen` | tablet | Was gerade unterwegs ist, mit `seit` nur, wenn sich etwas geändert hat |
+| `GET ausleihen` | tablet | Was gerade unterwegs ist, mit `seit` nur, wenn sich etwas geändert hat. `boxen`: ganze Boxen, `nicht_dabei`: was darin schon beim Ausleihen fehlte (`gegenstand, name, menge, grund`: verliehen, defekt oder weggelassen) |
 | `GET namen` | tablet | Verschlüsselte Namen der letzten 400 Ausleihen, für Vorschläge ab zwei Buchstaben |
 | `POST ausleihen` | tablet | `auftrag, positionen: [{ gegenstand, menge }], rueckgabeGeplant, geheim`, dazu `zeit, boxen, packlisten, vormerkung, fsk, unterschrift` (verschlüsselt) |
-| `POST rueckgaben` | tablet | `auftrag, positionen: [{ position, menge, verbraucht }]`, dazu `zeit, kaputt, geheim`. Statt `position` geht `ausleihe` (Auftragsnummer) mit `gegenstand` |
+| `POST rueckgaben` | tablet | `auftrag, positionen: [{ position, menge, verbraucht }]`, dazu `zeit, geheim`, `gemeldet: [{ gegenstand, kaputt, fehlt }]`, `bitten` (auffuellen, reinigen, neu, sonst) und `kaputt` (ältere Geräte). Der Wortlaut steht nur in `geheim`. Eine Rückgabe darf mehrere Ausleihen umfassen, `menge: 0` mit `verbraucht` heißt: alles aufgebraucht. Statt `position` geht `ausleihe` (Auftragsnummer) mit `gegenstand` |
 | `POST vormerkungen` | tablet | `auftrag, von, bis, positionen, geheim`, dazu `box` |
 | `POST wuensche` | tablet | `auftrag, geheim` |
 | `POST geklaert/<id>` | team | Punkt unter „Zu klären“ ist erledigt |
@@ -33,16 +33,19 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `GET sicherung` | tablet | Alles für eine Kopie, Namen verschlüsselt. Fotos einzeln |
 | `POST freigabe`, `POST freigabe-ende` | tablet | `pin` → `freigabe`. Nach fünf falschen Versuchen 15 Minuten Pause |
 | `GET verwaltung` | team | Zusätze zum Bestand, Packlisten, Mittelgeber, Inventuren, Wünsche, Meldungen, offene Ausleihen, Einstellungen |
-| `GET verlauf`, `GET historie`, `GET statistik`, `GET unterschrift` | team | `vor, gegenstand` · `art, id` · `von, bis` · `vorgang` |
-| `POST`/`PUT boxen`, `gegenstaende`, `eintraege` | team | Anlegen und ändern, Ändern mit `/<id>` und `fassung`. Den Barcode vergibt der Server, wenn keiner angegeben ist |
+| `GET verlauf`, `GET historie`, `GET statistik`, `GET unterschrift` | team | `vor, gegenstand` · `art, id`, liefert Änderungen, Einträge des Teams und Meldungen bei Rückgaben · `von, bis` · `vorgang` |
+| `GET verbrauch` | team | Was in den letzten 180 Tagen aufgebraucht wurde, je Gegenstand `menge, mal, seit` |
+| `POST notieren` | team | Eintrag im Verlauf: `typ` (repariert, schaden, pruefung, notiz), `ziele: [{art, id}]`, `geheim: {text}`. Löschen mit `POST loeschen`, `art: verlauf` |
+| `POST auffuellen` | team | `gegenstaende: [{id, dazu}]`. Kommt zur Anzahl dazu, deshalb ohne `fassung` |
+| `POST`/`PUT boxen`, `gegenstaende`, `eintraege` | team | Anlegen und ändern, Ändern mit `/<id>` und `fassung`. Den Barcode vergibt der Server, wenn keiner angegeben ist. `gezaehlt: true` heißt: Die neue Anzahl kommt aus einer Inventur |
 | `POST zaehlen` | team | `inventur, gezaehlt: [{id, menge, vorher}]`, nur die eigenen Zahlen. `vorher` ist die Zahl, die das Gerät kannte (`null` = keine). Steht inzwischen eine andere da, bleibt sie und kommt unter `anders` zurück |
 | `POST loeschen` | team | `art, id, fassung`. Geht nur, wenn nichts mehr daran hängt |
 | `POST umraeumen`, `POST etikettiert` | team | `boxen, gegenstaende` und `platz` oder `box` · `boxen, gegenstaende, packlisten` |
-| `POST verlaengern`, `POST absagen`, `POST erledigt` | team | `vorgang, bis` · `vormerkung`, dazu `grund` (gebraucht, kaputt, melden) · `art, id, offen` |
+| `POST verlaengern`, `POST absagen`, `POST erledigt` | team | `vorgang, bis` · `vormerkung`, dazu `grund` (gebraucht, kaputt, melden) · `art, id, offen`, bei Meldungen dazu `ziele, geheim: {text}` für „Was wurde gemacht?“ |
 | `PUT vormerkungen/<id>` | team | `fassung, von, bis, positionen`. Menge 0 nimmt etwas heraus |
 | `POST`/`PUT gruppen` | team | Neu: `kennwert, geheim`. Ändern mit `/<id>` und `fassung`: `geheim` oder `gesperrt`. Der Server kennt vom Code nur den Prüfwert |
 | `POST katalog` | leitung | `fassung, offen, kontakt` |
-| `PUT einstellungen` | team | `name` (lager, raumplan, etiketten, vertrag), `fassung, inhalt` oder `geheim` |
+| `PUT einstellungen` | team | `name` (lager, raumplan, etiketten, vertrag), `fassung, inhalt` oder `geheim`. Im Lager hat ein Regal `id, name, ebenen` und, wenn die Ebenen unterteilt sind, `faecher` (2 bis 30). Plätze heißen `R:G:3` (Ebene) oder `R:G:3:5` (Ebene 3, Fach 5; unten und links beginnt es mit 1), das Etikett dazu `PLATZ-G3` oder `PLATZ-G3-5`. Ein Gegenstand kann in mehreren Fächern stehen: `platz` ist das erste, `auch` im Bestand sind die übrigen. Ändern nur über `POST umraeumen` mit `wie`: `dazu` (steht auch hier), `weg` (steht nicht mehr hier), ohne Angabe nur noch dort. Wie viel in welchem Fach steht, führt der Server nicht |
 | `POST bilder` | team | `name, foto`: Bilder in Anleitungen |
 | `POST pin` | leitung | PIN fürs Tablet |
 | `GET`/`POST benachrichtigung`, `POST benachrichtigung-probe` | leitung | `an` (höchstens 5), `was`. Mails enthalten nie Namen |

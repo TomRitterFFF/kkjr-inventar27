@@ -1,5 +1,6 @@
-/* Zeichnung des Raumplans. Am Kiosk als Wegweiser, in der Verwaltung auch zum Zeichnen */
+/* Zeichnung des Raumplans und eines Regals mit Fächern. Am Kiosk als Wegweiser, in der Verwaltung auch zum Zeichnen und Einräumen */
 import type { Ding, Plan, Raum } from '../abgleich/arten.ts';
+import { fachVon, type Lager, type Regal } from '../kern/regeln.ts';
 import { Fenster, Knopf } from './index.tsx';
 
 const RAND = 30;
@@ -24,4 +25,28 @@ export function Raumbild({ plan, ziele = [], aktiv, runter, griff, flaeche }: { 
 /** „R:A:3“ → „R:A“: Der Plan zeigt ganze Regale */
 export const zielVon = (platz: string | null): string => (platz ?? '').split(':').slice(0, 2).join(':');
 export const imPlan = (plan: Plan | null, plaetze: (string | null)[]): string[] => { const z = new Set(plaetze.map(zielVon)); return plan ? plan.dinge.filter((d) => d.art === 'regal' || d.art === 'ort').map((d) => `${d.art === 'regal' ? 'R' : 'O'}:${d.bezug}`).filter((x) => z.has(x)) : []; };
-export const Wegweiser = ({ plan, ziele, zu }: { plan: Plan; ziele: string[]; zu: () => void }) => <Fenster breit titel="Hier findest du es" fuss={<Knopf art="tat" onClick={zu}>Schließen</Knopf>}><div class="wegweiser"><Raumbild plan={plan} ziele={ziele} /></div></Fenster>;
+
+/** Was in einem Fach steht oder gesucht wird. hex: Farbton, wenn es Spraydosen sind */
+export interface Inhalt { platz: string | null; name: string; hex?: string | null }
+/** Ein Regal mit Fächern von vorn: Ebene 1 unten, Fach 1 links. In einem Fach können mehrere Farben stehen. Ohne „wahl“ ist jedes gefüllte Fach ein Ziel */
+export function Regalbild({ regal, inhalt, aktiv, wahl }: { regal: Regal; inhalt: Inhalt[]; aktiv?: string; wahl?: (platz: string) => void }) {
+  const je = new Map<string, Inhalt[]>(); for (const x of inhalt) if (x.platz) je.set(x.platz, [...(je.get(x.platz) ?? []), x]);
+  const spalten = Array.from({ length: regal.faecher ?? 1 }, (_, i) => i + 1);
+  return <div class={wahl ? 'regalbild waehlbar' : 'regalbild'} role="group" aria-label={regal.name} style={{ gridTemplateColumns: `auto repeat(${spalten.length}, minmax(0, 1fr))` }}>
+    {Array.from({ length: regal.ebenen }, (_, i) => regal.ebenen - i).map((e) => <>
+      <span class="leise">Ebene {e}</span>
+      {spalten.map((f) => { const platz = `R:${regal.id}:${e}:${f}`; const l = je.get(platz) ?? []; const name = `Ebene ${e}, Fach ${f}: ${l.map((x) => x.name).join(', ') || 'leer'}`;
+        const punkte = [...l.slice(0, l.length > 4 ? 3 : 4).map((x, i) => <i key={i} class={x.hex ? '' : 'ohne'} style={x.hex ? { background: x.hex } : undefined} />), l.length > 4 && <b key="mehr">+{l.length - 3}</b>];
+        return wahl ? <button key={platz} class={l.length > 1 ? 'mehrere' : ''} type="button" aria-label={name} aria-pressed={platz === aktiv} title={name} onClick={() => wahl(platz)}>{punkte}</button> : <span key={platz} class={`fach${l.length ? ' ziel' : ''}${l.length > 1 ? ' mehrere' : ''}`} {...(l.length ? { role: 'img', 'aria-label': name } : {})}>{punkte}</span>; })}</>)}
+    <span class="leise">Fach</span>{spalten.map((f) => <span key={f} class="leise mitte">{f}</span>)}
+  </div>;
+}
+
+/** Wo die Sachen liegen: Regale im Raumplan und einzelne Fächer. null, wenn die App nichts davon zeigen kann */
+export interface Weg { plan: Plan | null; ziele: string[]; regale: { regal: Regal; inhalt: Inhalt[] }[] }
+export function wegZu(plan: Plan | null, lager: Lager, sachen: Inhalt[]): Weg | null {
+  const ziele = imPlan(plan, sachen.map((x) => x.platz)); const regale = lager.regale.map((regal) => ({ regal, inhalt: sachen.filter((x) => fachVon(x.platz)?.regal === regal.id) })).filter((x) => x.regal.faecher && x.inhalt.length);
+  return ziele.length || regale.length ? { plan: ziele.length ? plan : null, ziele, regale } : null;
+}
+export const Wegweiser = ({ weg: { plan, ziele, regale }, zu }: { weg: Weg; zu: () => void }) => <Fenster breit titel="Hier findest du es" fuss={<Knopf art="tat" onClick={zu}>Schließen</Knopf>}>
+  <div class="wegweiser">{plan && <Raumbild plan={plan} ziele={ziele} />}{regale.map(({ regal, inhalt }) => <div key={regal.id}><h3>{regal.name}</h3><Regalbild regal={regal} inhalt={inhalt} /></div>)}</div></Fenster>;

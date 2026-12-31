@@ -49,7 +49,7 @@ final class Unterwegs {
         WHERE p.gegenstand IS NOT NULL AND p.menge > p.menge_zurueck GROUP BY 1, 2 ORDER BY 1, 2", [$heute]) as $z) $weg[$z['gegenstand']][] = ['menge' => $z['menge'], 'bis' => $z['bis']];
       foreach (frage($this->db, "SELECT json_extract(p.value, '$.artikel_id') AS id, json_extract(e.inhalt, '$.von') AS von, json_extract(e.inhalt, '$.bis') AS bis, SUM(json_extract(p.value, '$.menge')) AS menge FROM eintraege e, json_each(e.inhalt, '$.positionen') p
         WHERE e.art = 'vormerkung' AND e.geloescht = 0 AND json_extract(e.inhalt, '$.status') = 'aktiv' AND json_extract(e.inhalt, '$.bis') >= ? GROUP BY 1, 2, 3 ORDER BY 1, 2, 3", [$heute]) as $z) $vor[$z['id']][] = ['menge' => $z['menge'], 'von' => $z['von'], 'bis' => $z['bis']];
-      $dinge = array_map(fn ($g) => ['id' => $g['id'], 'name' => $g['name'], 'beschreibung' => $g['beschreibung'], 'foto' => $g['foto'], 'gesamtzahl' => $g['gesamtzahl'], 'frei' => $g['frei'], 'art' => $g['art'], 'fsk' => $g['fsk'], 'hex' => $g['hex'], 'autoren' => $g['autoren'],
+      $dinge = array_map(fn ($g) => ['id' => $g['id'], 'name' => $g['name'], 'beschreibung' => $g['beschreibung'], 'foto' => $g['foto'], 'gesamtzahl' => $g['gesamtzahl'], 'frei' => $g['frei'], 'art' => $g['art'], 'fsk' => $g['fsk'], 'hex' => $g['hex'], 'dose' => $g['dose'], 'autoren' => $g['autoren'],
         'box' => $g['box'], 'pause' => $g['gesperrt'], 'weg' => $weg[$g['id']] ?? [], 'vor' => $vor[$g['id']] ?? []], $this->b->gegenstaende("g.geloescht = 0 AND g.unterwegs = 1 AND g.status = 'verfuegbar'"));
       $boxen = array_flip(array_filter(array_column($dinge, 'box'))); // eine Box, aus der nichts zu sehen ist, taucht nicht auf
       return ['stand' => $stand, 'kontakt' => merker($this->db, 'katalog_kontakt') ?? '', 'gegenstaende' => $dinge,
@@ -66,7 +66,7 @@ final class Unterwegs {
     $schein = text($d, 'schein', 64);
     if (!preg_match(self::PRUEFWERT, $schein)) nein(400, 'schein', 'Die Anfrage ist nicht vollständig.');
     $kennwert = self::kennwert(text($d, 'code', 40));
-    try { $geheim = $this->b->verschlossen(text($d, 'geheim', 20000)); } catch (Nein $e) { throw $e->art === 'schloss_alt' ? new Nein(409, 'schloss_alt', 'Reservieren geht gerade nicht. Sag bitte dem Team Bescheid.') : $e; }
+    try { $geheim = $this->b->verschlossen($d['geheim'] ?? null); } catch (Nein $e) { throw $e->art === 'schloss_alt' ? new Nein(409, 'schloss_alt', 'Reservieren geht gerade nicht. Sag bitte dem Team Bescheid.') : $e; }
     return $this->b->auftrag($d, self::VON_AUSSEN, function (string $nr, int $stand) use ($d, $von, $bis, $schein, $kennwert, $geheim) {
       $g = frage($this->db, 'SELECT id, gesperrt FROM gruppen WHERE kennwert = ?', [$kennwert])->fetch();
       if (!$g || $g['gesperrt']) nein(403, 'code_falsch', 'Diesen Gruppen-Code gibt es nicht. Schau bitte noch einmal nach oder frag das Team.');
@@ -100,7 +100,7 @@ final class Unterwegs {
   // ---------- Gruppen-Codes ----------
   /** Neu: kennwert und geheim. Umbenennen: geheim. Sperren und freigeben: gesperrt */
   public function gruppeSpeichern(?int $id, array $d, array $ich): array {
-    $geheim = isset($d['geheim']) ? $this->b->verschlossen(text($d, 'geheim', 20000)) : null;
+    $geheim = isset($d['geheim']) ? $this->b->verschlossen($d['geheim']) : null;
     return $this->b->auftrag($d, $ich, function (string $nr) use ($id, $d, $geheim) {
       if ($id === null) {
         if (!$geheim || !preg_match(self::PRUEFWERT, text($d, 'kennwert', 64))) nein(400, 'angabe', 'Eine Angabe ist nicht lesbar.');
