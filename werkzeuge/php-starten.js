@@ -1,6 +1,6 @@
 /* Startet den gepackten Server mit dem in PHP eingebauten Webserver, für Entwicklung und Tests. */
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { serverBauen } from './server-bauen.js';
@@ -21,6 +21,12 @@ export async function phpStarten({ port, app, daten, arbeiter = 6, version, mail
   if (!da) throw new Error(`PHP startet nicht:\n${protokoll}`);
   return {
     adresse, ordner, daten: daten ?? path.join(ordner, 'daten'),
+    /** Nur für Tests: direkt in die Datenbank sehen oder die Zeit vorstellen. art: Anfang des Dateinamens */
+    db: async (art, sql) => {
+      const { DatabaseSync } = await import('node:sqlite'); const o = daten ?? path.join(ordner, 'daten');
+      const db = new DatabaseSync(path.join(o, readdirSync(o).find((d) => d.startsWith(`${art}-`) && d.endsWith('.sqlite')))); db.exec('PRAGMA busy_timeout = 5000');
+      try { return db.prepare(sql).all().map((z) => ({ ...z })); } finally { db.close(); }
+    },
     probleme: () => protokoll.split('\n').filter((z) => /Verleih:|PHP (Warning|Fatal|Notice|Deprecated)/.test(z)),
     ende: () => { try { process.kill(-kind.pid, 'SIGTERM'); } catch { /* schon weg */ } rmSync(ordner, { recursive: true, force: true }); },
   };

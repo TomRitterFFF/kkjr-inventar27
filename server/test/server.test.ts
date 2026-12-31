@@ -243,7 +243,7 @@ describe('Üben', () => {
     expect((await t1.ruf('POST v1/ausleihen?bereich=probe', { auftrag: nr, positionen: [{ gegenstand: 1, menge: 1 }], geheim: await geheim(nr) })).s).toBe(201);
     expect((await t1.ruf('GET v1/bestand')).o).toEqual(vorher);
     const k = await ruf(php.adresse, 'GET v1/katalog?bereich=probe');
-    expect(k.o.gegenstaende[0]).toEqual({ id: 1, name: 'Beamer', beschreibung: 'Für Filmabende, mit HDMI-Kabel.', foto: null, gesamtzahl: 1, frei: 0 });
+    expect(k.o.gegenstaende[0]).toEqual({ id: 1, name: 'Beamer', beschreibung: 'Für Filmabende, mit HDMI-Kabel.', foto: null, gesamtzahl: 1, frei: 0, art: null, fsk: 0, hex: null, autoren: null, box: null, pause: false, weg: [{ menge: 1, bis: null }], vor: [] });
     expect((await ruf(php.adresse, 'GET v1/katalog')).s).toBe(404); // der echte ist noch nicht freigegeben
   });
 });

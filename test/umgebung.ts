@@ -6,9 +6,13 @@ import path from 'node:path';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright';
 import { build } from 'vite';
 import { phpStarten } from '../werkzeuge/php-starten.js';
+import { APP } from '../server/test/hilfe.ts';
 
 const ARTEN: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
-export async function umgebung(portApp: number, portServer: number, thema = 'kkjr', film?: string) {
+export async function umgebung(portApp: number, portServer: number, thema = 'kkjr', film?: string, vorher?: (php: Awaited<ReturnType<typeof phpStarten>>) => Promise<string>) {
+  const adresse = `http://localhost:${portApp}`;
+  const php = await phpStarten({ port: portServer, app: vorher ? [adresse, APP] : adresse, version: 'test' });
+  process.env.SCHLOSS = vorher ? await vorher(php) : ''; // richtet den Server ein und liefert den öffentlichen Schlüssel, der in die App kommt
   const aus = mkdtempSync(path.join(os.tmpdir(), 'verleih-app-'));
   process.env.SERVER_ADRESSE = `http://localhost:${portServer}`;
   process.env.THEMA = thema;
@@ -21,8 +25,6 @@ export async function umgebung(portApp: number, portServer: number, thema = 'kkj
     createReadStream(p).pipe(r);
   });
   await new Promise<void>((ok) => { app.listen(portApp, 'localhost', ok); });
-  const adresse = `http://localhost:${portApp}`;
-  const php = await phpStarten({ port: portServer, app: adresse, version: 'test' });
   const browser: Browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...(film ? [`--use-file-for-fake-video-capture=${film}`] : [])] }); // nachgebildete Kamera
   const probleme: string[] = [];
   const geraet = async (breite = 1280, hoehe = 800, mehr: BrowserContextOptions = {}): Promise<Page> => {

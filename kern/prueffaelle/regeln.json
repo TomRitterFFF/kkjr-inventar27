@@ -133,5 +133,19 @@
   {"fall": "Kennung mit Sonderzeichen", "alt": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 5}, {"id": "B", "name": "Regal B", "ebenen": 3}], "orte": [{"id": "o1", "name": "Garage"}]}, "belegt": [], "neu": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 5}, {"id": "B", "name": "Regal B", "ebenen": 3}, {"id": "C-1", "name": "Regal C", "ebenen": 2}], "orte": [{"id": "o1", "name": "Garage"}]}, "absage": "kennung"},
   {"fall": "Ohne Namen", "alt": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 5}, {"id": "B", "name": "Regal B", "ebenen": 3}], "orte": [{"id": "o1", "name": "Garage"}]}, "belegt": [], "neu": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 5}, {"id": "B", "name": "Regal B", "ebenen": 3}], "orte": [{"id": "o1", "name": "Garage"}, {"id": "o2", "name": " "}]}, "absage": "name"},
   {"fall": "Zu viele Ebenen", "alt": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 5}, {"id": "B", "name": "Regal B", "ebenen": 3}], "orte": [{"id": "o1", "name": "Garage"}]}, "belegt": [], "neu": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 60}, {"id": "B", "name": "Regal B", "ebenen": 3}], "orte": [{"id": "o1", "name": "Garage"}]}, "absage": "ebenen"}
- ]
+ ],
+  "reservierung": [
+    {"fall": "Ein Wochenende", "heute": "2030-05-10", "von": "2030-05-17", "bis": "2030-05-19", "mengen": [2, 1], "ergebnis": 3},
+    {"fall": "Heute für heute", "heute": "2030-05-10", "von": "2030-05-10", "bis": "2030-05-10", "mengen": [1], "ergebnis": 1},
+    {"fall": "Ende vor Anfang", "heute": "2030-05-10", "von": "2030-05-19", "bis": "2030-05-17", "mengen": [1], "absage": "datum"},
+    {"fall": "Schon vorbei", "heute": "2030-05-10", "von": "2030-05-09", "bis": "2030-05-12", "mengen": [1], "absage": "datum_vorbei"},
+    {"fall": "Genau vier Wochen", "heute": "2030-05-10", "von": "2030-05-10", "bis": "2030-06-06", "mengen": [1], "ergebnis": 28},
+    {"fall": "Länger als vier Wochen", "heute": "2030-05-10", "von": "2030-05-10", "bis": "2030-06-07", "mengen": [1], "absage": "zu_lang"},
+    {"fall": "Über die Zeitumstellung", "heute": "2030-03-20", "von": "2030-03-30", "bis": "2030-04-01", "mengen": [1], "ergebnis": 3},
+    {"fall": "Ein halbes Jahr voraus", "heute": "2030-05-10", "von": "2030-11-06", "bis": "2030-11-06", "mengen": [1], "ergebnis": 1},
+    {"fall": "Weiter voraus geht nicht", "heute": "2030-05-10", "von": "2030-11-07", "bis": "2030-11-07", "mengen": [1], "absage": "zu_frueh"},
+    {"fall": "100 Stück", "heute": "2030-05-10", "von": "2030-05-10", "bis": "2030-05-10", "mengen": [60, 40], "ergebnis": 1},
+    {"fall": "Mehr als 100 Stück", "heute": "2030-05-10", "von": "2030-05-10", "bis": "2030-05-10", "mengen": [60, 41], "absage": "zu_viele"},
+    {"fall": "Mehr als 20 verschiedene", "heute": "2030-05-10", "von": "2030-05-10", "bis": "2030-05-10", "mengen": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "absage": "zu_viele"}
+  ]
 }

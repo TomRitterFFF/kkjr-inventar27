@@ -119,6 +119,20 @@ export function freiImZeitraum(g: Pick<Bestandszahl, 'gesamtzahl' | 'status' | '
   return Math.max(0, g.gesamtzahl - weg - vorgemerkt);
 }
 
+/** Grenzen für Reservierungen von unterwegs, damit niemand das ganze Lager auf Monate belegt */
+export const UNTERWEGS = { tage: 28, voraus: 180, stueck: 100, verschiedene: 20 };
+/** Liefert die Zahl der Tage. Ob etwas frei ist, prüft freiImZeitraum */
+export function reservierung(von: string, bis: string, mengen: number[], heute: string): number {
+  const tag = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86400000;
+  if (bis < von) throw new Absage('datum', 'Der letzte Tag liegt vor dem ersten. Schau bitte noch einmal nach.');
+  if (von < heute) throw new Absage('datum_vorbei', 'Dieser Tag ist schon vorbei. Nimm bitte einen späteren.');
+  if (tag(von) - tag(heute) > UNTERWEGS.voraus) throw new Absage('zu_frueh', 'So weit im Voraus geht es noch nicht. Möglich ist ein halbes Jahr.');
+  const tage = tag(bis) - tag(von) + 1;
+  if (tage > UNTERWEGS.tage) throw new Absage('zu_lang', 'Das ist zu lang. Von unterwegs gehen höchstens vier Wochen, für länger frag bitte das Team.');
+  if (mengen.length > UNTERWEGS.verschiedene || mengen.reduce((a, b) => a + b, 0) > UNTERWEGS.stueck) throw new Absage('zu_viele', `Das ist zu viel auf einmal. Von unterwegs gehen höchstens ${UNTERWEGS.verschiedene} verschiedene Gegenstände und ${UNTERWEGS.stueck} Stück.`);
+  return tage;
+}
+
 /** Die Gesamtzahl darf nicht unter die ausgeliehene Menge fallen */
 export function gesamtzahl(neu: unknown, ausgeliehen: number): number {
   const n = zahl(neu);

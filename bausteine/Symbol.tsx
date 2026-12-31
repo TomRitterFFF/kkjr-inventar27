@@ -6,6 +6,7 @@ const WEGE = {
   regal: 'M4 3v18M20 3v18M4 8h16M4 14h16M4 20h16', haus: 'M4 11l8-7 8 7v9H4z', druck: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z', geraet: 'M4 5h16v12H4zM9 21h6M12 17v4',
   person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6', tuer: 'M5 21V3h10v18M3 21h18M15 12h6M18 9l3 3-3 3', farbe: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   liste: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01', zahlen: 'M5 20V11M10 20V5M15 20v-7M20 20V8', schild: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z', werkzeug: 'M14.5 6.5a4 4 0 0 0-5.3 5.3L4 17l3 3 5.2-5.2a4 4 0 0 0 5.3-5.3L15 12l-3-3z', plan: 'M4 4h16v16H4zM4 12h7M14 4v9M14 17v3', regler: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  welt: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c4 4 4 14 0 18M12 3c-4 4-4 14 0 18',
   menue: 'M4 6h16M4 12h16M4 18h16', einlesen: 'M12 3v11M7 10l5 5 5-5M4 16v4h16v-4', code: 'M4 5v14M8 5v14M11 5v14M15 5v14M20 5v14M17.5 5v14', tasten: 'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M18 10h.01M8 14h8', kamera: 'M3 7h5l2-3h4l2 3h5v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', neu: 'M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5',
 } as const;
 export type SymbolName = keyof typeof WEGE;

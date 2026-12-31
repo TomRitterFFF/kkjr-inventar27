@@ -43,6 +43,8 @@ final class Bestand {
      ALTER TABLE gegenstaende ADD COLUMN zu TEXT;
      CREATE TABLE aenderungen (id INTEGER PRIMARY KEY AUTOINCREMENT, art TEXT NOT NULL, ziel INTEGER NOT NULL, zeit TEXT NOT NULL, was TEXT NOT NULL);
      CREATE INDEX aenderungen_ziel ON aenderungen (art, ziel)",
+    // Gruppen-Codes für Reservierungen von unterwegs. Der Server kennt nur den Prüfwert des Codes, Name und Code stehen verschlüsselt in geheim
+    "CREATE TABLE gruppen (id INTEGER PRIMARY KEY AUTOINCREMENT, kennwert TEXT NOT NULL UNIQUE, geheim TEXT NOT NULL, zu TEXT NOT NULL, gesperrt INTEGER NOT NULL DEFAULT 0, seit TEXT NOT NULL, fassung INTEGER NOT NULL DEFAULT 1)",
   ];
   /** Alles, was Übungsdaten und Übernahme ersetzen. Reihenfolge zum Leeren: Verweise zuerst */
   const INHALT = ['positionen', 'vorgaenge', 'gegenstaende', 'boxen', 'codes', 'eintraege', 'einstellungen', 'bilder', 'aenderungen'];
@@ -59,7 +61,7 @@ final class Bestand {
   }
 
   // ---------- Stand ----------
-  private function neuerStand(): int { return (int) $this->db->query("UPDATE merker SET wert = wert + 1 WHERE name = 'stand' RETURNING wert")->fetchColumn(); }
+  public function neuerStand(): int { return (int) $this->db->query("UPDATE merker SET wert = wert + 1 WHERE name = 'stand' RETURNING wert")->fetchColumn(); }
   /**
    * Reihe wechselt, wenn alles ersetzt oder eine Sicherung zurückgeholt wird. Dann holen die Geräte alles neu, statt Änderungen zu verpassen.
    * Das Datum gehört dazu, weil über Nacht eine Prüfung überfällig werden kann, ohne dass jemand etwas ändert
@@ -112,17 +114,6 @@ final class Bestand {
         + (!$ab || frage($this->db, "SELECT 1 FROM einstellungen WHERE name = 'lager' AND stand > ?", [$ab])->fetchColumn() ? ['lager' => $this->lager()] : [])
         + (!$ab || frage($this->db, "SELECT 1 FROM einstellungen WHERE name = 'raumplan' AND stand > ?", [$ab])->fetchColumn() ? ['raumplan' => frage($this->db, "SELECT inhalt FROM einstellungen WHERE name = 'raumplan'")->fetchColumn() ?: null] : [])
         + ($ab && ($v = frage($this->db, "SELECT geheim FROM einstellungen WHERE name = 'vertrag' AND stand > ?", [$ab])->fetchColumn()) ? ['vertrag' => $v] : []);
-    });
-  }
-  /** Für alle mit dem Link: ohne Plätze, Codes, Preise, Zustand und Namen */
-  public function katalog(string $seit): array {
-    // Übungsdaten sind frei. Nach einer Übernahme bleibt der Katalog zu, bis ihn jemand freigibt
-    if ((merker($this->db, 'katalog') ?? ($this->bereich === 'probe' ? 'offen' : 'zu')) !== 'offen') nein(404, 'katalog_zu', 'Der Katalog ist noch nicht freigegeben.');
-    return lesend($this->db, function () use ($seit) {
-      $stand = $this->standText();
-      if ($seit === $stand) return ['stand' => $stand, 'unveraendert' => true];
-      return ['stand' => $stand, 'gegenstaende' => array_map(fn ($g) => ['id' => $g['id'], 'name' => $g['name'], 'beschreibung' => $g['beschreibung'], 'foto' => $g['foto'], 'gesamtzahl' => $g['gesamtzahl'], 'frei' => $g['frei']],
-        $this->gegenstaende("g.geloescht = 0 AND g.unterwegs = 1 AND g.status = 'verfuegbar'"))];
     });
   }
   public function offeneAusleihen(string $seit = ''): array {
@@ -278,17 +269,28 @@ final class Bestand {
     if ($von < heute()) nein(400, 'datum_vorbei', 'Dieser Tag ist schon vorbei. Nimm bitte einen späteren.');
     if ($bis > date('Y-m-d', strtotime('+2 years'))) nein(400, 'datum', 'So weit im Voraus geht es noch nicht.');
     return $this->auftrag($d, $ich, function (string $nr, int $stand) use ($d, $geheim, $von, $bis) {
-      $bestand = $this->genannte($d['positionen'] ?? null);
-      $mengen = Regeln::ausleihe($d['positionen'] ?? null, array_map(fn ($g) => ['gesamtzahl' => Regeln::HOECHSTMENGE * 10, 'ausgeliehen' => 0] + $g, $bestand)); // wie viel frei ist, hängt vom Zeitraum ab
-      foreach ($mengen as $id => $n) {
-        $weg = frage($this->db, "SELECT p.menge - p.menge_zurueck AS menge, v.rueckgabe_geplant AS bis FROM positionen p JOIN vorgaenge v ON v.id = p.vorgang AND v.art = 'ausleihe' WHERE p.gegenstand = ? AND p.menge > p.menge_zurueck", [$id])->fetchAll();
-        $vorgemerkt = frage($this->db, "SELECT json_extract(p.value, '$.menge') AS menge, json_extract(e.inhalt, '$.von') AS von, json_extract(e.inhalt, '$.bis') AS bis FROM eintraege e, json_each(e.inhalt, '$.positionen') p WHERE e.art = 'vormerkung' AND e.geloescht = 0 AND json_extract(e.inhalt, '$.status') = 'aktiv' AND json_extract(p.value, '$.artikel_id') = CAST(? AS INTEGER)", [$id])->fetchAll();
-        $frei = Regeln::freiImZeitraum($bestand[$id], $weg, $vorgemerkt, $von, $bis, heute());
-        if ($n > $frei) nein(409, 'nicht_frei', $frei ? "Von „{$bestand[$id]['name']}“ sind in der Zeit nur $frei Stück frei." : "„{$bestand[$id]['name']}“ ist in der Zeit nicht frei.", ['gegenstand' => $id, 'frei' => $frei]);
-      }
+      [$mengen, $bestand] = $this->belegbar($d['positionen'] ?? null, $von, $bis);
       $box = zahl($d['box'] ?? null);
-      return ['vormerkung' => $this->eintragNeu('vormerkung', ['von' => $von, 'bis' => $bis, 'status' => 'aktiv', 'erstellt_am' => jetzt()] + ($box ? ['box_id' => $box] : []) + ['positionen' => array_map(fn ($id, $n) => ['artikel_id' => $id, 'artikel_name' => $bestand[$id]['name'], 'menge' => $n], array_keys($mengen), $mengen)], $geheim, $nr, $stand)];
+      return ['vormerkung' => $this->eintragNeu('vormerkung', ['von' => $von, 'bis' => $bis, 'status' => 'aktiv', 'erstellt_am' => jetzt()] + ($box ? ['box_id' => $box] : []) + ['positionen' => self::vorgemerkt($mengen, $bestand)], $geheim, $nr, $stand)];
     });
+  }
+  /** So stehen Mengen in einer Vormerkung */
+  public static function vorgemerkt(array $mengen, array $bestand): array { return array_map(fn ($id, $n) => ['artikel_id' => $id, 'artikel_name' => $bestand[$id]['name'], 'menge' => $n], array_keys($mengen), $mengen); }
+  /**
+   * Ist das alles in diesem Zeitraum frei? Nur innerhalb eines Auftrags aufrufen: Dort ist immer nur einer dran, deshalb bekommt das letzte Stück genau einer.
+   * $ohne: diese Vormerkung zählt nicht mit, weil sie gerade geändert wird. $unterwegs: nur, was im Katalog steht
+   */
+  public function belegbar(mixed $positionen, string $von, string $bis, int $ohne = 0, bool $unterwegs = false): array {
+    $bestand = $this->genannte($positionen);
+    if ($unterwegs) $bestand = array_filter($bestand, fn ($g) => $g['unterwegs']);
+    $mengen = Regeln::ausleihe($positionen, array_map(fn ($g) => ['gesamtzahl' => Regeln::HOECHSTMENGE * 10, 'ausgeliehen' => 0] + $g, $bestand)); // wie viel frei ist, hängt vom Zeitraum ab
+    foreach ($mengen as $id => $n) {
+      $weg = frage($this->db, "SELECT p.menge - p.menge_zurueck AS menge, v.rueckgabe_geplant AS bis FROM positionen p JOIN vorgaenge v ON v.id = p.vorgang AND v.art = 'ausleihe' WHERE p.gegenstand = ? AND p.menge > p.menge_zurueck", [$id])->fetchAll();
+      $vor = frage($this->db, "SELECT json_extract(p.value, '$.menge') AS menge, json_extract(e.inhalt, '$.von') AS von, json_extract(e.inhalt, '$.bis') AS bis FROM eintraege e, json_each(e.inhalt, '$.positionen') p WHERE e.art = 'vormerkung' AND e.id != ? AND e.geloescht = 0 AND json_extract(e.inhalt, '$.status') = 'aktiv' AND json_extract(p.value, '$.artikel_id') = CAST(? AS INTEGER)", [$ohne, $id])->fetchAll();
+      $frei = Regeln::freiImZeitraum($bestand[$id], $weg, $vor, $von, $bis, heute());
+      if ($n > $frei) nein(409, 'nicht_frei', $frei ? "Von „{$bestand[$id]['name']}“ sind in der Zeit nur $frei Stück frei." : "„{$bestand[$id]['name']}“ ist in der Zeit nicht frei.", ['gegenstand' => $id, 'frei' => $frei]);
+    }
+    return [$mengen, $bestand];
   }
   public function wuenschen(array $d, array $ich): array {
     $geheim = $this->geheim($d);

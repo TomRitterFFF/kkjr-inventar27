@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Adressen. Einen Wecker hat der Webspace nicht: Angestoßen wird das alle paar Minuten, wenn sich ein Gerät meldet.
  */
 final class Post {
-  const ARTEN = ['meldung', 'wunsch', 'taeglich'];
+  const ARTEN = ['meldung', 'wunsch', 'reservierung', 'taeglich'];
   const HOECHSTENS = 5;
   public function __construct(private Zugang $z, private array $einst) {}
 
@@ -48,11 +48,14 @@ final class Post {
       $neu = [
         'meldung' => (int) $b->db->query("SELECT COALESCE(MAX(id), 0) FROM vorgaenge WHERE art = 'rueckgabe' AND geheim IS NOT NULL")->fetchColumn(),
         'wunsch' => (int) $b->db->query("SELECT COALESCE(MAX(id), 0) FROM eintraege WHERE art = 'wunsch'")->fetchColumn(),
+        'reservierung' => (int) $b->db->query("SELECT COALESCE(MAX(id), 0) FROM eintraege WHERE art = 'vormerkung'")->fetchColumn(),
       ];
       $reihe = merker($b->db, 'reihe');
       if (($bis['reihe'] ?? null) !== $reihe) $bis = ['reihe' => $reihe, 'tag' => $bis['tag'] ?? ''] + $neu; // Daten wurden ersetzt: Altes nicht noch einmal melden
-      foreach (['meldung' => ['neue Meldung über etwas Kaputtes oder Fehlendes', 'neue Meldungen über Kaputtes oder Fehlendes'], 'wunsch' => ['neuer Wunsch', 'neue Wünsche']] as $art => $worte) {
-        $n = $neu[$art] > $bis[$art] ? (int) frage($b->db, $art === 'meldung' ? "SELECT COUNT(*) FROM vorgaenge WHERE art = 'rueckgabe' AND geheim IS NOT NULL AND id > ?" : "SELECT COUNT(*) FROM eintraege WHERE art = 'wunsch' AND id > ?", [$bis[$art]])->fetchColumn() : 0;
+      foreach (['meldung' => ['neue Meldung über etwas Kaputtes oder Fehlendes', 'neue Meldungen über Kaputtes oder Fehlendes'], 'wunsch' => ['neuer Wunsch', 'neue Wünsche'], 'reservierung' => ['neue Reservierung von unterwegs', 'neue Reservierungen von unterwegs']] as $art => $worte) {
+        $bis[$art] ??= $neu[$art]; // diese Art gibt es erst seit einer neueren Fassung
+        $n = $neu[$art] > $bis[$art] ? (int) frage($b->db, ['meldung' => "SELECT COUNT(*) FROM vorgaenge WHERE art = 'rueckgabe' AND geheim IS NOT NULL AND id > ?", 'wunsch' => "SELECT COUNT(*) FROM eintraege WHERE art = 'wunsch' AND id > ?",
+          'reservierung' => "SELECT COUNT(*) FROM eintraege WHERE art = 'vormerkung' AND geloescht = 0 AND json_extract(inhalt, '$.schein') IS NOT NULL AND id > ?"][$art], [$bis[$art]])->fetchColumn() : 0;
         if ($n && in_array($art, $e['was'], true)) $zeilen[] = "$n " . $worte[$n === 1 ? 0 : 1];
         $bis[$art] = $neu[$art];
       }

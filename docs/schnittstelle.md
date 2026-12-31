@@ -15,7 +15,9 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `GET v1` | alle | Fassung, `bereit`, `salz` |
 | `POST einrichten` | mit Einrichtungscode, nur einmal | `code, name, beweis, schloss, tresor, notTresor` |
 | `POST anmelden` | alle | `name, beweis, geraet, version` → `zugang`, Rolle, `schloss`, `tresor` |
-| `GET katalog` | alle, wenn der Katalog offen ist | Ohne Plätze, Codes, Zustand und Namen |
+| `GET katalog` | alle, wenn der Katalog offen ist | Gegenstände, Boxen und wann wie viel weg ist (`weg`, `vor`). Ohne Plätze, Codes, Preise, Schäden und Namen. Überfälliges steht nur als „weg“ da |
+| `POST reservierungen` | alle mit Gruppen-Code | `auftrag, code, von, bis, positionen, geheim, schein`. `schein` ist der Prüfwert des Zeichens aus dem eigenen Link. Gebremst je Anschluss |
+| `POST reservierung`, `POST reservierung-absagen` | wer den eigenen Link hat | `zeichen` · `auftrag, zeichen`. Antwortet ohne Namen |
 | `GET fotos/<Nummer>` | alle | Bild. Die Nummer ist sein Prüfwert |
 | `GET bestand` | tablet | Gegenstände, Boxen, `eintraege` (Packlisten, Anleitungen, Vormerkungen, Klärungen; `inhalt` ist JSON als Text), Fotos der Anleitungen, verschlüsselter Leihvertrag, `lager`, wenn neu |
 | `POST nachschlagen` | tablet | `codes` (bis 500) → `treffer`: Platz, Box, Gegenstand oder Packliste, `art: null` = unbekannt |
@@ -36,7 +38,10 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `POST zaehlen` | team | `inventur, gezaehlt: [{id, menge, vorher}]`, nur die eigenen Zahlen. `vorher` ist die Zahl, die das Gerät kannte (`null` = keine). Steht inzwischen eine andere da, bleibt sie und kommt unter `anders` zurück |
 | `POST loeschen` | team | `art, id, fassung`. Geht nur, wenn nichts mehr daran hängt |
 | `POST umraeumen`, `POST etikettiert` | team | `boxen, gegenstaende` und `platz` oder `box` · `boxen, gegenstaende, packlisten` |
-| `POST verlaengern`, `POST absagen`, `POST erledigt` | team | `vorgang, bis` · `vormerkung` · `art, id, offen` |
+| `POST verlaengern`, `POST absagen`, `POST erledigt` | team | `vorgang, bis` · `vormerkung`, dazu `grund` (gebraucht, kaputt, melden) · `art, id, offen` |
+| `PUT vormerkungen/<id>` | team | `fassung, von, bis, positionen`. Menge 0 nimmt etwas heraus |
+| `POST`/`PUT gruppen` | team | Neu: `kennwert, geheim`. Ändern mit `/<id>` und `fassung`: `geheim` oder `gesperrt`. Der Server kennt vom Code nur den Prüfwert |
+| `POST katalog` | leitung | `fassung, offen, kontakt` |
 | `PUT einstellungen` | team | `name` (lager, raumplan, etiketten, vertrag), `fassung, inhalt` oder `geheim` |
 | `POST bilder` | team | `name, foto`: Bilder in Anleitungen |
 | `POST pin` | leitung | PIN fürs Tablet |

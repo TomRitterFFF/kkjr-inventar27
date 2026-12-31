@@ -12,6 +12,7 @@ echo json_encode([
   'ausleiheNachtrag' => array_map(fn ($x) => antwort(function () use ($x) { $r = Regeln::ausleiheNachtrag($x['positionen'], $x['bestand']); return ['mengen' => (object) $r['mengen'], 'klaeren' => $r['klaeren']]; }), $f['ausleiheNachtrag']),
   'rueckgabeNachtrag' => array_map(fn ($x) => antwort(function () use ($x) { $r = Regeln::rueckgabeNachtrag($x['positionen'], $x['offen']); return zurueck($r) + ['klaeren' => $r['klaeren']]; }), $f['rueckgabeNachtrag']),
   'freiImZeitraum' => array_map(fn ($x) => antwort(fn () => Regeln::freiImZeitraum($x['gegenstand'], $x['ausleihen'], $x['vormerkungen'], $x['von'], $x['bis'], $x['heute'])), $f['freiImZeitraum']),
+  'reservierung' => array_map(fn ($x) => antwort(fn () => Regeln::reservierung($x['von'], $x['bis'], $x['mengen'], $x['heute'])), $f['reservierung']),
   'gesamtzahl' => array_map(fn ($x) => antwort(fn () => Regeln::gesamtzahl($x['neu'], $x['ausgeliehen'])), $f['gesamtzahl']),
   'code' => array_map(fn ($x) => antwort(fn () => ['code' => Regeln::code($x['code']), 'form' => Regeln::codeForm($x['code'])]), $f['code']),
   'gesperrt' => array_map(fn ($x) => antwort(fn () => Regeln::gesperrt($x['pruefungen'], $x['heute'])), $f['gesperrt']),

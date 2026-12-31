@@ -10,13 +10,13 @@ final class Verwaltung {
 
   // ---------- Lesen ----------
   /** Was der Kiosk nicht braucht: Notizen, Preise, Prüftermine, Meldungen, Mittelgeber … */
-  public function lesen(string $seit, array $sicherung): array {
-    return lesend($this->db, function () use ($seit, $sicherung) {
+  public function lesen(string $seit, array $sicherung, array $unterwegs): array {
+    return lesend($this->db, function () use ($seit, $sicherung, $unterwegs) {
       $stand = $this->b->standText();
       $immer = ['stand' => $stand, 'sicherung' => $sicherung];
       if ($seit === $stand) return $immer + ['unveraendert' => true];
       $alle = fn (string $sql): array => $this->db->query($sql)->fetchAll();
-      return $immer + [
+      return $immer + ['unterwegs' => $unterwegs,
         'gegenstaende' => $alle("SELECT id, mehr, geheim, COALESCE(zu, 'gegenstand:' || id) AS zu, fassung FROM gegenstaende WHERE geloescht = 0"),
         'boxen' => $alle("SELECT id, mehr, geheim, COALESCE(zu, 'box:' || id) AS zu, fassung FROM boxen WHERE geloescht = 0"),
         'eintraege' => $alle("SELECT art, id, inhalt, geheim, zu, fassung FROM eintraege WHERE geloescht = 0 AND art NOT IN ('klaerung', 'rest', 'vormerkung') ORDER BY art, id"),
@@ -294,11 +294,33 @@ final class Verwaltung {
   }
 
   // ---------- Eingriffe in den Verleih ----------
+  /** Warum das Team absagt. Eine feste Liste statt Freitext: Der Text steht unverschlüsselt da und wird unter dem eigenen Link gezeigt */
+  const GRUENDE = ['kaputt', 'gebraucht', 'melden'];
+  /** Zeitraum und Mengen ändern. Menge 0 nimmt etwas heraus. Die Grenzen für unterwegs gelten fürs Team nicht, frei sein muss es trotzdem */
+  public function vormerkungAendern(int $id, array $d, array $ich): array {
+    $von = datum($d['von'] ?? null) ?? nein(400, 'datum', 'Sagt bitte, ab wann.');
+    $bis = datum($d['bis'] ?? null) ?? $von;
+    if ($bis < $von) nein(400, 'datum', 'Der letzte Tag liegt vor dem ersten.');
+    if ($bis < heute()) nein(400, 'datum_vorbei', 'Dieser Tag ist schon vorbei. Nehmt bitte einen späteren.');
+    return $this->b->auftrag($d, $ich, function (string $nr, int $stand) use ($id, $d, $von, $bis) {
+      $x = $this->eintrag('vormerkung', $id); $o = json_decode($x['inhalt'], true);
+      if (($o['status'] ?? '') !== 'aktiv') nein(409, 'schon_erledigt', 'Diese Vormerkung ist schon abgeholt oder abgesagt.');
+      $this->fassung($d, $x['fassung']);
+      if ($von !== $o['von'] && $von < heute()) nein(400, 'datum_vorbei', 'Dieser Tag ist schon vorbei. Nehmt bitte einen späteren.');
+      $neu = array_values(array_filter(is_array($d['positionen'] ?? null) ? $d['positionen'] : [], fn ($p) => ($p['menge'] ?? null) !== 0));
+      if (!$neu) nein(400, 'leer', 'Es bliebe nichts übrig. Sagt die Vormerkung dann lieber ab.');
+      [$mengen, $bestand] = $this->b->belegbar($neu, $von, $bis, $id);
+      $alt = array_column($o['positionen'], 'menge', 'artikel_id');
+      $was = [...($von !== $o['von'] || $bis !== $o['bis'] ? ['zeit'] : []), ...($mengen != $alt ? ['menge'] : [])];
+      if ($was) $this->b->eintragErgaenzen('vormerkung', $id, ['von' => $von, 'bis' => $bis, 'positionen' => Bestand::vorgemerkt($mengen, $bestand), 'geaendert_am' => jetzt(), 'geaendert' => array_values(array_unique([...($o['geaendert'] ?? []), ...$was]))], $stand);
+      return ['fassung' => $x['fassung'] + ($was ? 1 : 0)];
+    });
+  }
   public function absagen(array $d, array $ich): array {
     return $this->b->auftrag($d, $ich, function (string $nr, int $stand) use ($d) {
       $x = $this->eintrag('vormerkung', $id = zahl($d['vormerkung'] ?? null) ?? 0);
       if ((json_decode($x['inhalt'])->status ?? '') !== 'aktiv') nein(409, 'schon_erledigt', 'Diese Vormerkung ist schon abgeholt oder abgesagt.');
-      $this->b->eintragErgaenzen('vormerkung', $id, ['status' => 'storniert', 'storniert_am' => jetzt()], $stand);
+      $this->b->eintragErgaenzen('vormerkung', $id, ['status' => 'storniert', 'storniert_am' => jetzt()] + (in_array($d['grund'] ?? null, self::GRUENDE, true) ? ['grund' => $d['grund']] : []), $stand);
       return ['ok' => true];
     });
   }

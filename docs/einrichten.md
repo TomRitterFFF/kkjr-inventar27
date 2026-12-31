@@ -32,6 +32,7 @@ Im Projekt: *Settings → Pages*
 | Variables | `APP_ADRESSE` | `https://verleih.example.org` |
 | Variables | `SERVER_ADRESSE` | `https://verleih-server.example.org` |
 | Variables | `THEMA` | `neutral` oder ein eigenes |
+| Variables | `SCHLOSS` | erst nach Schritt 5, siehe „Von unterwegs reservieren“ |
 | Secrets | `FTP_SERVER` | Name des FTP-Servers, ohne `ftp://` |
 | Secrets | `FTP_BENUTZER` | der Benutzer aus Schritt 2 |
 | Secrets | `FTP_PASSWORT` | sein Passwort |
@@ -46,6 +47,16 @@ Empfohlen: Unter *Settings → Rules* den Zweig `main` schützen und unter *Sett
 2. Die App-Adresse am Laptop öffnen. Sie fragt nach dem **Einrichtungscode**. Er liegt auf dem Webspace in `daten/EINRICHTUNGSCODE.txt` (in der Dateiverwaltung des Webspace öffnen).
 3. Zugang der Leitung anlegen und den **Wiederherstellungsschlüssel** auf Papier schreiben. Er wird nur einmal gezeigt.
 4. Unter *Zugänge* je einen Zugang für Tablet und Team anlegen.
+
+## Von unterwegs reservieren
+
+Ansehen lässt sich der Katalog auch ohne diesen Schritt. Zum Reservieren braucht die App euren **öffentlichen Schlüssel**: Damit verschlüsseln fremde Handys die Namen, lesen könnt sie nur ihr. Er ist nicht geheim, steckt aber fest in der App, damit ihn auf dem Webspace niemand austauschen kann.
+
+1. In der App als Leitung *Von unterwegs → Freigabe* öffnen und auf „Schlüssel kopieren“ tippen.
+2. Bei GitHub unter *Variables* als `SCHLOSS` eintragen und einmal *Veröffentlichen* starten.
+3. Unter *Gruppen-Codes* je Gruppe einen Code anlegen und den Link weitergeben. Nach einer Übernahme ist der Katalog geschlossen, bis ihn die Leitung freigibt.
+
+Gruppen-Codes stehen nicht in den Kopien. Zieht ihr auf einen neuen Server um, legt ihr sie dort neu an, und auch `SCHLOSS` ändert sich.
 
 ## 6. Lasttest
 

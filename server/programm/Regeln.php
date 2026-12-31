@@ -124,6 +124,21 @@ final class Regeln {
     return max(0, $g['gesamtzahl'] - $weg);
   }
 
+  /** Grenzen für Reservierungen von unterwegs, damit niemand das ganze Lager auf Monate belegt */
+  const UNTERWEGS = ['tage' => 28, 'voraus' => 180, 'stueck' => 100, 'verschiedene' => 20];
+  /** Liefert die Zahl der Tage. Ob etwas frei ist, prüft freiImZeitraum */
+  public static function reservierung(string $von, string $bis, array $mengen, string $heute): int {
+    $tag = fn (string $d): int => intdiv((int) (new DateTimeImmutable("$d 00:00:00", new DateTimeZone('UTC')))->getTimestamp(), 86400);
+    $u = self::UNTERWEGS;
+    if ($bis < $von) nein(400, 'datum', 'Der letzte Tag liegt vor dem ersten. Schau bitte noch einmal nach.');
+    if ($von < $heute) nein(400, 'datum_vorbei', 'Dieser Tag ist schon vorbei. Nimm bitte einen späteren.');
+    if ($tag($von) - $tag($heute) > $u['voraus']) nein(400, 'zu_frueh', 'So weit im Voraus geht es noch nicht. Möglich ist ein halbes Jahr.');
+    $tage = $tag($bis) - $tag($von) + 1;
+    if ($tage > $u['tage']) nein(400, 'zu_lang', 'Das ist zu lang. Von unterwegs gehen höchstens vier Wochen, für länger frag bitte das Team.');
+    if (count($mengen) > $u['verschiedene'] || array_sum($mengen) > $u['stueck']) nein(400, 'zu_viele', "Das ist zu viel auf einmal. Von unterwegs gehen höchstens $u[verschiedene] verschiedene Gegenstände und $u[stueck] Stück.");
+    return $tage;
+  }
+
   /** Die Gesamtzahl darf nicht unter die ausgeliehene Menge fallen */
   public static function gesamtzahl(mixed $neu, int $ausgeliehen): int {
     $n = zahl($neu);
