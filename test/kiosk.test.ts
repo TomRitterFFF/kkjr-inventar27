@@ -154,6 +154,13 @@ test('Katalog, Wunsch, Kalender und Vormerken', async () => {
   await netz(t2, false); await t2.getByText('Vormerken geht wieder').waitFor({ timeout: 20000 }); expect(await knopf(t2, 'Etwas vormerken').isDisabled()).toBe(true); await seite(t2, 'kalender-ausfall'); await netz(t2, true);
 });
 
+test('Gleich nach dem Ausleihen zurückgeben: Die App sieht erst nach, bevor sie „gar nicht ausgeliehen“ sagt', async () => {
+  const seil = await code('Springseil'); await scannen(t1, seil); await t1.getByText('„Springseil“ ist dabei.').waitFor(); await angebenUndAbschliessen(t1, 'Hort Mitte');
+  await knopf(t2, 'Zurück').click(); await t2.route('**/v1/bestand*', async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); }); // das andere Tablet hängt hinterher
+  await knopf(t2, /Etwas zurückgeben/).click(); await scannen(t2, seil); await t2.getByText('Was ist dabei?').waitFor(); await knopf(t2, 'Weiter').click(); await knopf(t2, 'Rückgabe abschließen').click(); await t2.getByText('Danke!').waitFor(); await nachHause(t2);
+  await knopf(t2, /Etwas zurückgeben/).click(); await scannen(t2, 'ART-0011'); await t2.getByText('ist laut Liste gar nicht ausgeliehen').waitFor(); await knopf(t2, 'Abbrechen').click(); await t2.unroute('**/v1/bestand*'); await nachHause(t1);
+}, 60000);
+
 test('Niemand mehr da: fragt nach, verwirft und geht zur Startseite', async () => {
   const p = await u.geraet(); await p.clock.install(); await p.goto(u.adresse); await anmelden(p, 'tablet', TABLET, 'Tablet 3');
   await knopf(p, /Etwas ausleihen/).click(); await knopf(p, 'Weiter').waitFor();

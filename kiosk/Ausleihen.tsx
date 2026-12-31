@@ -1,7 +1,7 @@
 /* Ausleihen und Vormerken: vier Schritte, dieselbe Auswahl. Vormerken fragt nach dem Zeitraum und geht nur mit Verbindung */
 import { QrCode } from '../bausteine/QrCode.tsx';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { auffrischen, personen, vorschlaege, platzVon, woLiegt, type Fund, type Gegenstand, type Person } from '../abgleich/bestand.ts';
+import { auffrischen, nachladen, personen, vorschlaege, platzVon, woLiegt, type Fund, type Gegenstand, type Person } from '../abgleich/bestand.ts';
 import { auftragBauen, auftragSenden, KeineVerbindung, ServerAbsage, type Auftrag } from '../abgleich/server.ts';
 import { buchen, uhrzeit } from '../abgleich/warteschlange.ts';
 import { Chip, Feld, Fenster, Geschafft, Hinweis, Karte, Knopf, Rueckfrage, Schritte, Seite, Steckbrief, Unterschrift, Zaehler, Zeile, type Strich } from '../bausteine/index.tsx';
@@ -105,7 +105,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
         }));
         gebucht = (await buchen(auftrag, zeit, { art: 'ausleihe', bis, geheim: g, positionen }, lage.verbindung !== 'da')).gebucht;
       }
-      setOffen(null); setName(''); setStriche([]); setFertig({ gebucht, termin: termin(bis, positionen), papier }); if (papier) void drucken(<Vertragsblatt {...papier} />); void auffrischen();
+      setOffen(null); setName(''); setStriche([]); setFertig({ gebucht, termin: termin(bis, positionen), papier }); if (papier) void drucken(<Vertragsblatt {...papier} />); void nachladen();
     } catch (e) {
       if (vormerken && e instanceof KeineVerbindung) { setOffen(a); setFehler('Keine Antwort vom Server. Es ist noch nicht sicher, ob du vorgemerkt bist. Tippe bitte auf „Noch einmal versuchen“, es zählt nur einmal.'); }
       else {
