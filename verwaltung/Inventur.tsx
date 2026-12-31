@@ -7,6 +7,7 @@ import { dateiname, drucken, speichern } from '../bausteine/drucken.ts';
 import { Auswahl, Chip, Feld, FensterFertig, Hinweis, Karte, Kennzeichen, Knopf, Leer, Rueckfrage, Schritte, Steckbrief, Zaehler, Zeile } from '../bausteine/index.tsx';
 import { altBericht, amPlatz, auswerten, berichtszeile, imBereich, kuerzen, lagWoanders, sollDa, type AltesErgebnis, type Berichtsteil, type Berichtszeile } from '../kern/inventur.ts';
 import { fachVon, platzText } from '../kern/regeln.ts';
+import { oeffnen } from '../kern/schluessel.ts';
 import { alsTabelle } from '../kern/tabelle.ts';
 import { foto, stueck, symbolVon, useScan } from '../kiosk/gemeinsam.tsx';
 import { absender, Inventurbericht } from './Druckblaetter.tsx';
@@ -26,7 +27,8 @@ function Beginnen({ r, weg, fertig, zu }: { r: Rahmen; weg: boolean; fertig: str
   const { v } = r; const tun = useTun(r.sitzung); const [bereich, setBereich] = useState('alle'); const [wahl, setWahl] = useState<number | null>(null); const alte = v.inventuren.filter((x) => x.status !== 'laeuft').sort((a, b) => b.id - a.id); const a = alte.find((x) => x.id === wahl);
   const frueher = useOffen<AltesErgebnis>(alte, r.sitzung.schluessel); const alt = a && altBericht(frueher.get(a.zu)); // aus der bisherigen App
   const bericht = () => tun.los(async () => {
-    const x = a!; const gemerkt = (await lesen<{ bericht: Berichtsteil[] | null }>(`inventurbericht?id=${x.id}`)).bericht; let hinweis = '';
+    const x = a!; const alt = altBericht(x.geheim && r.sitzung.schluessel ? await oeffnen<AltesErgebnis>(x.geheim, r.sitzung.schluessel, x.zu).catch(() => { throw new Error('Diese Inventur lässt sich nicht öffnen. Sie ist mit einem anderen Schlüssel verschlüsselt.'); }) : undefined); // hier geöffnet, falls die Anzeige noch nicht so weit ist
+    const gemerkt = (await lesen<{ bericht: Berichtsteil[] | null }>(`inventurbericht?id=${x.id}`)).bericht; let hinweis = '';
     let zeilen: Berichtszeile[] = gemerkt?.map(berichtszeile) ?? alt ?? [];
     if (!gemerkt && !alt && x.gezaehlt?.length) { zeilen = x.gezaehlt.map((z) => { const g = v.gegenstaende.find((y) => y.id === z.id); return berichtszeile({ id: z.id, name: g?.name ?? `Nicht mehr in der Liste (Nummer ${z.id})`, code: g?.code ?? '', platz: g && plaetzeVon(g, v.lage).length ? orteText(plaetzeVon(g, v.lage), v.lage, 'und', 60) : '', ist: z.menge }); }); hinweis = 'Bei dieser Inventur wurde noch nicht festgehalten, wie viele es sein sollten. Der Platz ist der von heute.'; }
     if (!zeilen.length) hinweis = x.geheim && !r.sitzung.schluessel ? 'Die Einzelheiten sieht nur ein Zugang, der Namen sehen darf.' : 'Zu dieser Inventur sind keine Einzelheiten gespeichert.';
