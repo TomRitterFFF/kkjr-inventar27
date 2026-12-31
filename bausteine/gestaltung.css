@@ -340,7 +340,7 @@ button.zeile { flex: none; }
   .leiste:has(> .rechts > .knopf:not(.frage)) > .marke > span { display: none; }
   .leiste > .rechts > .knopf { white-space: nowrap; }
 }
-@media (max-width: 350px) { .leiste > .rechts > .knopf:not(.frage) svg { display: none; } }
+@media (max-width: 350px) { .leiste > .rechts > .knopf:not(.frage) { white-space: normal; } .leiste > .rechts > .knopf:not(.frage) svg { display: none; } .leiste .marke img { height: 36px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 /* Kamera zum Scannen: bleibt unten offen, die Seite darüber wird kürzer */

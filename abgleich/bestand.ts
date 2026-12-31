@@ -10,7 +10,7 @@ import { standLesen, standMerken, standVergessen } from './ablage.ts';
 import type { Anleitung, Ausleihe, Bestandsantwort, Box, Eintrag, Gegenstand, Klaerung, Packliste, Plan, Vormerkung } from './arten.ts';
 import { BEREICH, lesen, UEBEN } from './server.ts';
 import { ueberlagern } from './ueberlagern.ts';
-import { beiAenderung, nachtragen, wartende, type Eingereiht } from './warteschlange.ts';
+import { angekommene, beiAenderung, nachtragen, uebernommen, vergessen, wartende, type Eingereiht } from './warteschlange.ts';
 
 export type { Lager } from '../kern/regeln.ts';
 export type { Anleitung, Ausleihe, Box, Ding, Gegenstand, Klaerung, Packliste, Plan, Position, Raum, Stil, Verweis, Vormerkung } from './arten.ts';
@@ -35,8 +35,8 @@ let laeuft: Promise<void> | null = null;
 
 function rechnen(verbindung: Lage['verbindung']): Lage {
   const eintraege = <T,>(art: Eintrag['art']): T[] => [...roh.eintraege.values()].filter((e) => e.art === art && !e.geloescht).map((e) => ({ ...JSON.parse(e.inhalt), id: e.id, fassung: e.fassung, geheim: e.geheim, zu: e.art === 'anleitung' ? JSON.parse(e.inhalt).zu : e.zu ?? `${e.art}:${e.id}` }));
-  const wartend = wartende().filter((w) => w.weg.includes(`bereich=${BEREICH}`)); // Geübtes und Echtes nie vermischen
-  const x = ueberlagern([...roh.gegenstaende.values()], roh.ausleihen ?? [], wartend);
+  const hier = (w: Eingereiht) => w.weg.includes(`bereich=${BEREICH}`); const wartend = wartende().filter(hier); // Geübtes und Echtes nie vermischen
+  const x = ueberlagern([...roh.gegenstaende.values()], roh.ausleihen ?? [], [...angekommene().filter(hier), ...wartend]);
   return {
     gegenstaende: x.gegenstaende.sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true })), ausleihen: x.ausleihen, boxen: roh.boxen, lager: roh.lager, bilder: roh.bilder, vertrag: roh.vertrag, plan: planLesen(roh.raumplan, roh.lager),
     packlisten: eintraege<Packliste>('packliste'), anleitungen: eintraege<Anleitung>('anleitung'), vormerkungen: eintraege<Vormerkung>('vormerkung').filter((v) => v.status === 'aktiv'), klaerungen: eintraege<Klaerung>('klaerung').filter((k) => !k.erledigt_am),
@@ -55,11 +55,11 @@ function einordnen<S, T extends { geloescht: boolean }>(alt: Map<S, T>, neu: T[]
   for (const x of neu) if (x.geloescht) m.delete(schluessel(x)); else m.set(schluessel(x), x);
   return m;
 }
-const merken = () => { if (alsTablet) void standMerken(FACH, roh).then(() => { speicherVoll = false; }, () => { speicherVoll = true; }); };
+const merken = (fertig: Eingereiht[]) => { if (alsTablet) void standMerken(FACH, roh).then(() => { speicherVoll = false; return vergessen(fertig); }).catch(() => { speicherVoll = true; }); };
 let gemerkt = 0;
 async function holen(): Promise<void> {
   try {
-    await nachtragen();
+    await nachtragen(); const fertig = angekommene(); // sind schon beim Server, also im Stand, der jetzt kommt
     const a = await lesen<Bestandsantwort>(`bestand?seit=${encodeURIComponent(roh.stand)}`);
     const neu = !a.unveraendert;
     const ausleihen = alsTablet && (neu || !roh.ausleihen) ? (await lesen<{ ausleihen: Ausleihe[] }>('ausleihen')).ausleihen : roh.ausleihen; // erst wenn beides da ist, gilt der neue Stand
@@ -67,9 +67,9 @@ async function holen(): Promise<void> {
       ...roh, stand: a.stand, gegenstaende: einordnen(roh.gegenstaende, a.gegenstaende, a.alles, (x) => x.id), boxen: einordnen(roh.boxen, a.boxen, a.alles, (x) => x.id), eintraege: einordnen(roh.eintraege, a.eintraege, a.alles, (x) => `${x.art}:${x.id}`),
       bilder: a.alles ? a.bilder : { ...roh.bilder, ...a.bilder }, vertrag: a.vertrag === undefined ? roh.vertrag : a.vertrag, ...(a.lager ? { lager: a.lager } : {}), ...(a.raumplan !== undefined ? { raumplan: a.raumplan } : {}),
     };
-    roh = { ...roh, ausleihen, zuletzt: Date.now() };
-    if (neu || Date.now() - gemerkt > 60000) { gemerkt = Date.now(); merken(); }
-    lage = neu || lage.verbindung !== 'da' || lage.wartend.length ? rechnen('da') : { ...lage, zuletzt: new Date(roh.zuletzt) };
+    roh = { ...roh, ausleihen, zuletzt: Date.now() }; uebernommen(fertig);
+    if (neu || fertig.length || Date.now() - gemerkt > 60000) { gemerkt = Date.now(); merken(fertig); }
+    lage = neu || fertig.length || lage.verbindung !== 'da' || lage.wartend.length ? rechnen('da') : { ...lage, zuletzt: new Date(roh.zuletzt) };
   } catch { lage = { ...lage, verbindung: 'weg' }; }
   melden();
 }
