@@ -121,10 +121,13 @@ export const Rueckfrage = ({ titel, text, ok, nein = 'Abbrechen', gefahr, ja, zu
 };
 
 export interface MenuePunkt { id: string; name: string; symbol: SymbolName; gruppe?: string; zahl?: number }
-export const VerwaltungsSeite = ({ punkte, aktiv, wahl, titel, text, oben, children, fenster }: Kinder & { punkte: MenuePunkt[]; aktiv: string; wahl?: (id: string) => void; titel: string; text: string; oben?: ComponentChildren; fenster?: ComponentChildren }) => (
-  <div class="verwaltung" data-bereich="verwaltung">
-    <nav class="menue" aria-label="Verwaltung">{punkte.map((p) => <>{p.gruppe && <small>{p.gruppe}</small>}<button key={p.id} type="button" aria-current={p.id === aktiv ? 'page' : undefined} onClick={() => wahl?.(p.id)}><Symbol name={p.symbol} /> {p.name}{!!p.zahl && <i aria-hidden="true">{p.zahl}</i>}</button></>)}</nav>
+/** Am Handy steckt das Menü hinter einem Knopf. scannen: öffnet dort die Kamera */
+export const VerwaltungsSeite = ({ punkte, aktiv, wahl, titel, text, oben, children, fenster, scannen }: Kinder & { punkte: MenuePunkt[]; aktiv: string; wahl?: (id: string) => void; titel: string; text: string; oben?: ComponentChildren; fenster?: ComponentChildren; scannen?: () => void }) => {
+  const [offen, setOffen] = useState(false); const zahl = punkte.reduce((n, p) => n + (p.zahl ?? 0), 0);
+  return <div class="verwaltung" data-bereich="verwaltung">
+    <nav class={offen ? 'menue offen' : 'menue'} aria-label="Verwaltung"><div class="kopfleiste"><button type="button" aria-expanded={offen} onClick={() => setOffen(!offen)}><Symbol name={offen ? 'x' : 'menue'} /> Menü{!offen && !!zahl && <i aria-hidden="true">{zahl}</i>}</button>{scannen && <button type="button" onClick={() => { setOffen(false); scannen(); }}><Symbol name="kamera" /> Scannen</button>}</div>
+      <div class="punkte">{punkte.map((p) => <>{p.gruppe && <small>{p.gruppe}</small>}<button key={p.id} type="button" aria-current={p.id === aktiv ? 'page' : undefined} onClick={() => { setOffen(false); wahl?.(p.id); }}><Symbol name={p.symbol} /> {p.name}{!!p.zahl && <i aria-hidden="true">{p.zahl}</i>}</button></>)}</div></nav>
     <main class="inhalt"><div class="reihe"><div class="dehnen"><h1>{titel}</h1><p class="leise">{text}</p></div>{oben}</div>{children}</main>
     {fenster}
-  </div>
-);
+  </div>;
+};

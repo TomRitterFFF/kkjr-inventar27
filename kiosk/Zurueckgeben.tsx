@@ -1,6 +1,6 @@
 /* Zurückgeben. Die Liste zeigt nur Gegenstände und Datum. Namen erscheinen erst nach dem Scannen oder ab zwei Buchstaben */
 import { useEffect, useState } from 'preact/hooks';
-import { auffrischen, platzVon, woLiegt, type Ausleihe, type Fund, type Position } from '../abgleich/bestand.ts';
+import { auffrischen, nachladen, platzVon, woLiegt, type Ausleihe, type Fund, type Position } from '../abgleich/bestand.ts';
 import { auftragBauen } from '../abgleich/server.ts';
 import { imPlan, Wegweiser } from '../bausteine/Raumbild.tsx';
 import { buchen, uhrzeit } from '../abgleich/warteschlange.ts';
@@ -35,8 +35,9 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
     setAuftrag(x.auftrag); setSchritt(2); setFehler(''); setGescannte(null); setSuche('');
     setZurueck(Object.fromEntries(x.positionen.filter((p) => ids && p.gegenstand && ids.has(p.gegenstand)).map((p) => [p.id, ids!.size > 1 ? offenVon(p) : 1]))); // ganze Box gescannt: alles daraus
   };
-  const scan = (f: Fund, code = '') => {
-    if (laeuft || fertig || schritt > 2) return;
+  const [sucht, setSucht] = useState(false); const [erneut, setErneut] = useState<{ f: Fund; code: string } | null>(null);
+  const scan = (f: Fund, code = '', nachgesehen = false) => {
+    if (laeuft || sucht && !nachgesehen || fertig || schritt > 2) return;
     if (!f) return setFehler(unbekannt(code));
     if (f.art !== 'box' && f.art !== 'gegenstand') return setFehler('Scanne bitte den Code auf der Box oder dem Gegenstand.');
     const ids = new Set(f.art === 'box' ? lage.gegenstaende.filter((g) => g.box === f.box.id).map((g) => g.id) : [f.gegenstand.id]);
@@ -48,12 +49,14 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
       return setZurueck((z) => ({ ...z, ...Object.fromEntries(p.map((x) => [x.id, f.art === 'box' ? offenVon(x) : Math.min(offenVon(x), (z[x.id] ?? 0) + 1)])) }));
     }
     const treffer = lage.ausleihen.filter((x) => enthaelt(x, ids));
+    if (!treffer.length && !nachgesehen) { setFehler(''); setSucht(true); return void nachladen().then(() => { setSucht(false); setErneut({ f, code }); }); } // vielleicht gerade erst an einem anderen Tablet ausgeliehen
     if (!treffer.length) return setFehler(`„${was}“ ist laut Liste gar nicht ausgeliehen. Leg es bitte hierhin: ${woLiegt(f.art === 'box' ? { box: f.box.id, platz: null } : f.gegenstand, lage)}.`);
     if (treffer.length === 1) return oeffnen(treffer[0]!, ids);
     setFehler(''); setSuche(''); setGescannte(ids);
   };
   useScan(scan);
   useEffect(() => { if (anfang) scan(anfang); }, []);
+  useEffect(() => { if (erneut) scan(erneut.f, erneut.code, true); }, [erneut]);
 
   const weiter = () => {
     setFehler('');
@@ -70,7 +73,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
       }));
       const { gebucht } = await buchen(auf, zeit, { art: 'rueckgabe', positionen: wahl.map((p) => ({ position: p.id, ausleihe: a!.auftrag, gegenstand: p.gegenstand, menge: zurueck[p.id]!, verbraucht: 0 })) }, lage.verbindung !== 'da');
       const rest = offene.reduce((n, p) => n + (ding(p.gegenstand)?.verbrauch ? 0 : offenVon(p) - (zurueck[p.id] ?? 0)), 0);
-      setText(''); setFertig({ gebucht, stueck: gesamt, rest, gemeldet: !!problem }); void auffrischen();
+      setText(''); setFertig({ gebucht, stueck: gesamt, rest, gemeldet: !!problem }); void nachladen();
     } catch (e) { setFehler((e as Error).message); setSchritt(2); void auffrischen(); }
     setLaeuft(false);
   };
@@ -88,7 +91,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
     <Seite bereich="zurueck" links={<Knopf symbol="x" aus={laeuft} onClick={() => (schritt > 1 ? setVerwerfen(true) : zurStartseite())}>Abbrechen</Knopf>} mitte={<Schritte aktiv={schritt} />} fuss={schritt === 1 ? <><span /><span class="leise">Tippe deine Ausleihe an oder scanne einen Code</span><span /></> : <>
       <Knopf symbol="zurueck" aus={laeuft} onClick={() => { setFehler(''); setSchritt(schritt - 1); }}>Zurück</Knopf><span class="leise">{laeuft ? 'Wird gespeichert …' : ''}</span>
       {schritt === 2 ? <Knopf art="haupt" symbolRechts="weiter" aus={!gesamt} onClick={weiter}>Weiter</Knopf> : <Knopf art="haupt" symbol="ok" aus={laeuft} onClick={abschliessen}>Rückgabe abschließen</Knopf>}</>}>
-      {fehler ? <Hinweis art="gefahr">{fehler}</Hinweis> : schritt === 1 && <Notbetrieb lage={lage} />}
+      {fehler ? <Hinweis art="gefahr">{fehler}</Hinweis> : sucht ? <Hinweis>Einen Moment, die App sieht nach …</Hinweis> : schritt === 1 && <Notbetrieb lage={lage} />}
       {schritt === 1 && <><h1>{gescannte ? 'Wessen Rückgabe ist das?' : 'Was bringst du zurück?'}</h1>
         <div class="reihe"><Feld name="Suchen" ohneTitel art="search" platzhalter="Dein Name oder der Gegenstand" wert={suche} setzen={(x) => { setGescannte(null); setSuche(x); }} />{gescannte && <Knopf onClick={() => setGescannte(null)}>Alle zeigen</Knopf>}</div>
         {liste.length ? <div class="liste">{liste.map((x) => { const zeigen = (gescannte || nachName(x)) && namen.get(x.auftrag); return <Zeile key={x.auftrag} symbol="hoch" titel={zeigen ? `${namen.get(x.auftrag)}: ${dinge(x)}` : dinge(x)} text={`ausgeliehen am ${kurz(x.datum)}${x.id < 0 ? ' · noch nicht übertragen' : ''}`} onClick={() => oeffnen(x, gescannte ?? undefined)}

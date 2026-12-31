@@ -2,6 +2,7 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { Anleitungstext } from '../bausteine/Anleitungstext.tsx';
+import { KameraRahmen } from '../bausteine/Kamera.tsx';
 import { Raumbild } from '../bausteine/Raumbild.tsx';
 import { Auswahl, Balken, Chip, DateiFeld, Feld, Fenster, FensterFertig, Geschafft, Hinweis, Kachel, Karte, Kennzeichen, Knopf, Leer, PinFeld, Reiter, Rueckfrage, Schritte, Seite, Steckbrief, Stueck, Unterschrift, VerwaltungsSeite, Zaehler, Zahl, Zeile, type MenuePunkt } from '../bausteine/index.tsx';
 
@@ -41,6 +42,7 @@ export const MUSTER: Record<string, { name: string; verwaltung?: true; bild: () 
   pin: { name: 'PIN', bild: () => <Seite start><h1>Was möchtest du tun?</h1><Fenster titel="PIN fürs Team" fuss={<Knopf>Abbrechen</Knopf>}><PinFeld wert="12" /></Fenster></Seite> },
   wegweiser: { name: 'Wegweiser', bild: () => <Seite bereich="stoebern" links={zurueck}><h1>Hier findest du es</h1><Karte><div class="wegweiser"><Raumbild ziele={['R:A']} plan={{ raeume: [{ id: 'r', name: 'Lager', x: 0, y: 0, b: 600, t: 400 }], dinge: [{ id: 'a', art: 'regal', bezug: 'A', name: 'Regal A', x: 20, y: 60, b: 60, t: 300 }, { id: 'b', art: 'regal', bezug: 'B', name: 'Regal B', x: 200, y: 50, b: 300, t: 60 }, { id: 't', art: 'tuer', name: 'Tür', x: 590, y: 200, b: 20, t: 90 }] }} /></div></Karte></Seite> },
   rueckfrage: { name: 'Rückfrage', bild: () => <Waehlen><Rueckfrage titel="Ausleihe verwerfen?" text="Es wurde noch nichts gespeichert. Deine Auswahl geht verloren." ok="Verwerfen" nein="Weiter ausleihen" gefahr /></Waehlen> },
+  kamera: { name: 'Kamera am Handy', verwaltung: true, bild: () => <><VerwaltungsSeite punkte={PUNKTE} aktiv="start" titel="Inventur" text="Regal A" scannen={() => {}}><Hinweis art="gut">Fußball: 2 gezählt.</Hinweis><div class="liste">{DINGE.slice(0, 2).map(([n, t]) => <Zeile key={n} symbol="teil" titel={n} text={t} />)}</div></VerwaltungsSeite><KameraRahmen treffer text="Gelesen: Fußball. Fürs nächste Mal kurz wegschwenken." /></> },
   leer: { name: 'Leer & Fehler', verwaltung: true, bild: () => <VerwaltungsSeite punkte={PUNKTE} aktiv="boxen" titel="Boxen" text="Alle Boxen mit Inhalt, Platz und Zustand."><Hinweis art="gefahr" rechts={<Knopf>Ansehen</Knopf>}><b>Die Sicherung klappt seit gestern nicht.</b> Prüft bitte das Internet.</Hinweis><Hinweis art="achtung">Bei 2 Boxen läuft diese Woche eine Prüfung ab.</Hinweis><Leer symbol="box" titel="Noch keine Boxen"><p>Legt die erste Box an oder holt eure Daten aus einer Sicherung.</p><div class="reihe"><Knopf>Sicherung einlesen</Knopf><Knopf art="tat">Neue Box</Knopf></div></Leer></VerwaltungsSeite> },
 };
 export function Baukasten({ muster }: { muster: string }) {

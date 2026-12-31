@@ -5,9 +5,10 @@ import { lesen } from '../abgleich/server.ts';
 import { useOffen, type Mittelgeber } from '../abgleich/verwaltung.ts';
 import { dateiname, drucken, speichern } from '../bausteine/drucken.ts';
 import { Balken, Chip, Feld, Fenster, Hinweis, Karte, Kennzeichen, Knopf, Leer, Reiter, Rueckfrage, Steckbrief, Zahl, Zeile } from '../bausteine/index.tsx';
+import { gleich } from '../kern/zusammen.ts';
 import { alsTabelle, type Zelle } from '../kern/tabelle.ts';
 import { tag } from '../kiosk/gemeinsam.tsx';
-import { datum, euro, mehrzahl, nameVon, pruefungen, Tippt, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
+import { datum, euro, mehrzahl, nameVon, pruefungen, Tippt, useGemeinsam, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
 
 type Teil = { r: Rahmen; oben: preact.ComponentChildren };
 export function Auswertung({ r }: { r: Rahmen }) {
@@ -61,8 +62,9 @@ function Geber({ r, oben }: Teil) {
   </VSeite>;
 }
 function GeberFenster({ r, m, akte, zu }: { r: Rahmen; m: Mittelgeber | null; akte?: Akte; zu: (id?: number) => void }) {
-  const tun = useTun(r.sitzung); const [name, setName] = useState(m?.name ?? ''); const [jahr, setJahr] = useState(m?.jahr ?? ''); const [bis, setBis] = useState(m?.zweckbindung_bis ?? ''); const [a, setA] = useState<Akte>(akte ?? {}); const lesbar = !!r.sitzung.schluessel && (!m?.geheim || !!akte);
-  const los = () => tun.los(async () => { zu((await tun.senden<{ id: number }>(m ? `PUT eintraege/${m.id}` : 'POST eintraege', { art: 'mittelgeber', inhalt: { name, jahr: jahr || null, zweckbindung_bis: bis || null }, ...(m ? { fassung: m.fassung } : {}) }, lesbar && JSON.stringify(a) !== JSON.stringify(akte ?? {}) ? { inhalt: a } : undefined)).id); });
-  const feld = (n: string, k: 'projekt' | 'aktenzeichen' | 'ansprechpartner') => <Feld name={n} wert={a[k] ?? ''} setzen={(t) => setA({ ...a, [k]: t })} />;
-  return <Fenster breit titel={m ? 'Mittelgeber bearbeiten' : 'Neuer Mittelgeber'} fuss={<><Knopf aus={tun.laeuft} onClick={() => zu()}>Abbrechen</Knopf><Knopf art="tat" aus={tun.laeuft} onClick={los}>Speichern</Knopf></>}><div class="felder">{tun.anzeige}<div class="paar"><Feld name="Name" wert={name} setzen={setName} /><Feld name="Jahr" wert={jahr} setzen={setJahr} /><Feld name="Zweckbindung bis" art="date" wert={bis} setzen={setBis} />{lesbar && <>{feld('Projekt', 'projekt')}{feld('Aktenzeichen', 'aktenzeichen')}{feld('Ansprechpartner/in', 'ansprechpartner')}</>}</div></div></Fenster>;
+  const tun = useTun(r.sitzung); const form = (x: Mittelgeber | null | undefined, y?: Akte) => ({ name: x?.name ?? '', jahr: x?.jahr ?? '', bis: x?.zweckbindung_bis ?? '', akte: y ?? {} }); const jetzt = m && (r.v.mittelgeber.find((x) => x.id === m.id) ?? m);
+  const gem = useGemeinsam({ fassung: m?.fassung ?? 0, form: form(m, akte) }, jetzt ? { fassung: jetzt.fassung, form: form(jetzt, akte) } : undefined, (k) => ({ name: 'Den Namen', jahr: 'Das Jahr', bis: '„Zweckbindung bis“', projekt: 'Das Projekt', aktenzeichen: 'Das Aktenzeichen', ansprechpartner: '„Ansprechpartner/in“' })[k.at(-1)!]); const { name, jahr, bis, akte: a } = gem.f; const lesbar = !!r.sitzung.schluessel && (!m?.geheim || !!akte);
+  const los = () => tun.los(async () => { zu((await gem.sicher(() => tun.senden<{ id: number }>(m ? `PUT eintraege/${m.id}` : 'POST eintraege', { art: 'mittelgeber', inhalt: { name, jahr: jahr || null, zweckbindung_bis: bis || null }, ...(m ? { fassung: gem.fassung } : {}) }, lesbar && !gleich(a, gem.alt.akte) ? { inhalt: a } : undefined))).id); });
+  const feld = (n: string, k: 'projekt' | 'aktenzeichen' | 'ansprechpartner') => <Feld name={n} wert={a[k] ?? ''} setzen={(t) => gem.setzen({ akte: { ...a, [k]: t } })} />;
+  return <Fenster breit titel={m ? 'Mittelgeber bearbeiten' : 'Neuer Mittelgeber'} fuss={<><Knopf aus={tun.laeuft} onClick={() => zu()}>Abbrechen</Knopf><Knopf art="tat" aus={tun.laeuft} onClick={los}>Speichern</Knopf></>}><div class="felder">{tun.anzeige}{gem.anzeige}<div class="paar"><Feld name="Name" wert={name} setzen={(t) => gem.setzen({ name: t })} /><Feld name="Jahr" wert={jahr} setzen={(t) => gem.setzen({ jahr: t })} /><Feld name="Zweckbindung bis" art="date" wert={bis} setzen={(t) => gem.setzen({ bis: t })} />{lesbar && <>{feld('Projekt', 'projekt')}{feld('Aktenzeichen', 'aktenzeichen')}{feld('Ansprechpartner/in', 'ansprechpartner')}</>}</div></div></Fenster>;
 }

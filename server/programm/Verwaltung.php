@@ -243,6 +243,27 @@ final class Verwaltung {
       return ['id' => $id, 'fassung' => ($alt['fassung'] ?? 0) + 1];
     });
   }
+  /** Gemeinsam zählen: nur die eigenen Zahlen schicken. vorher ist die Zahl, die das Gerät kannte. Hat inzwischen jemand etwas anderes gezählt, bleibt dessen Zahl und kommt unter „anders“ zurück */
+  public function zaehlen(array $d, array $ich): array {
+    $id = zahl($d['inventur'] ?? null) ?? 0; $neu = $d['gezaehlt'] ?? null;
+    if (!is_array($neu) || !$neu || !array_is_list($neu) || count($neu) > 2000) nein(400, 'angabe', 'Eine Angabe ist nicht lesbar.');
+    return $this->b->auftrag($d, $ich, function (string $nr, int $stand) use ($id, $neu) {
+      $e = $this->eintrag('inventur', $id); $o = json_decode($e['inhalt']);
+      if (($o->status ?? '') !== 'laeuft') nein(409, 'abgeschlossen', 'Diese Inventur hat inzwischen jemand abgeschlossen.');
+      $da = []; foreach ($o->gezaehlt ?? [] as $x) $da[$x->id] = $x;
+      $anders = [];
+      foreach ($neu as $x) {
+        $g = zahl($x['id'] ?? null); $menge = zahl($x['menge'] ?? null); $vorher = $x['vorher'] ?? null;
+        if (!$g || $menge === null || ($vorher !== null && zahl($vorher) === null)) nein(400, 'angabe', 'Eine Angabe ist nicht lesbar.');
+        $ist = $da[$g]->menge ?? null;
+        if ($ist === $menge) continue;
+        if ($ist !== $vorher) { $anders[] = ['id' => $g, 'menge' => $ist]; continue; }
+        if (isset($da[$g])) $da[$g]->menge = $menge; else $da[$g] = (object) ['id' => $g, 'menge' => $menge];
+      }
+      frage($this->db, 'UPDATE eintraege SET inhalt = ?, stand = ?, fassung = fassung + 1 WHERE art = ? AND id = ?', [self::ergaenzt($e['inhalt'], ['gezaehlt' => array_values($da)]), $stand, 'inventur', $id]);
+      return ['fassung' => $e['fassung'] + 1, 'anders' => $anders];
+    });
+  }
   /** Bild zu einer Anleitung. Es bleibt auch dann, wenn der Text gerade nicht darauf zeigt */
   public function bildSpeichern(array $d, array $ich): array {
     $name = text($d, 'name', 60);
