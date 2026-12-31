@@ -41,6 +41,23 @@ describe('Bestand verwalten', () => {
     expect((await team.ruf('POST v1/nachschlagen', { codes: ['BOX-0001'] })).o.treffer[0].art).toBe(null);
     expect((await team.ruf(`GET v1/historie?art=gegenstand&id=${g.id}`)).o.historie.map((h: any) => h.was)).toEqual(['Umgeräumt: → Garage', 'Angelegt']);
   });
+  test('Wo genau: steht im Bestand, gilt nach dem Umräumen nicht mehr, auch nicht der verschlüsselte Zusatz von früher', async () => {
+    const mehr = async (art: 'boxen' | 'gegenstaende', id: number) => JSON.parse((await verwaltung())[art].find((x: any) => x.id === id).mehr);
+    const b = (await tu(team, 'POST v1/boxen', { name: 'Zeltkiste', platz: 'R:A:2', mehr: { platz_zusatz: 'links hinten' } })).o.box; const zusatz = async () => (await bestand()).boxen.find((x: any) => x.id === b.id).zusatz;
+    expect(await zusatz()).toBe('links hinten');
+    await tu(team, 'POST v1/umraeumen', { platz: 'R:A:2', boxen: [b.id] }); expect(await zusatz()).toBe('links hinten'); // liegt noch da
+    await tu(team, 'POST v1/umraeumen', { platz: 'R:A:3', boxen: [b.id] }); expect(await zusatz()).toBe(null); expect((await mehr('boxen', b.id)).platz_zusatz).toBe('');
+    const g = (await tu(team, 'POST v1/gegenstaende', { name: 'Leiter', code: 'neu', platz: 'O:o1', mehr: { platz_zusatz: 'hinter der Tür' } })).o.gegenstand; expect(g.zusatz).toBe('hinter der Tür');
+    expect((await tu(team, `PUT v1/gegenstaende/${g.id}`, { fassung: g.fassung, platz: 'R:A:1', mehr: { platz_zusatz: 'oben drauf' } })).o.gegenstand.zusatz).toBe('oben drauf'); // Platz und Zusatz zusammen geändert
+    expect((await tu(team, `PUT v1/gegenstaende/${g.id}`, { fassung: g.fassung + 1, platz: 'R:A:2' })).o.gegenstand.zusatz).toBe(null);
+    const ohne = (await tu(team, 'POST v1/gegenstaende', { name: 'Eimer', code: 'neu', platz: 'O:o1' })).o.gegenstand; await tu(team, 'POST v1/umraeumen', { platz: 'R:A:1', gegenstaende: [ohne.id] }); expect(await mehr('gegenstaende', ohne.id)).toEqual({});
+    for (const [art, id] of [['box', b.id], ['gegenstand', g.id], ['gegenstand', ohne.id]] as const) await tu(team, 'POST v1/loeschen', { art, id, fassung: (await verwaltung())[art === 'box' ? 'boxen' : 'gegenstaende'].find((x: any) => x.id === id).fassung });
+  });
+  test('Ob Ebene 1 oben oder unten ist, bleibt gespeichert', async () => {
+    const lager = async () => { const l = (await verwaltung()).einstellungen.find((e: any) => e.name === 'lager'); return { fassung: l.fassung, inhalt: JSON.parse(l.inhalt) }; }; const vorher = await lager();
+    expect((await tu(team, 'PUT v1/einstellungen', { name: 'lager', ...vorher, inhalt: { ...vorher.inhalt, ebene1: 'oben' } })).s).toBe(200); expect((await lager()).inhalt.ebene1).toBe('oben');
+    const jetzt = await lager(); await tu(team, 'PUT v1/einstellungen', { name: 'lager', ...jetzt, inhalt: { ...jetzt.inhalt, ebene1: 'mitte' } }); expect((await lager()).inhalt.ebene1).toBe('oben');
+  });
   test('Eine Farbe in mehreren Fächern: derselbe Code, eine Gesamtzahl', async () => {
     const lager = async (faecher: number) => { const l = (await verwaltung()).einstellungen.find((e: any) => e.name === 'lager'); const fassung = l.fassung; const inhalt = JSON.parse(l.inhalt); return tu(team, 'PUT v1/einstellungen', { name: 'lager', fassung, inhalt: { ...inhalt, regale: [...inhalt.regale.filter((x: any) => x.id !== 'G'), { id: 'G', name: 'Graffitiregal', ebenen: 7, faecher }] } }); };
     expect((await lager(8)).s).toBe(200);

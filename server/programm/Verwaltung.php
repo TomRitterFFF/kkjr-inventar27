@@ -114,6 +114,10 @@ final class Verwaltung {
     $mehr = frage($this->db, 'SELECT mehr FROM gegenstaende WHERE id = ?', [$id])->fetchColumn();
     frage($this->db, 'UPDATE gegenstaende SET box = NULL, platz = ?, mehr = ?, stand = ?, fassung = fassung + 1 WHERE id = ?', [$plaetze[0], self::ergaenzt($mehr, ['weitere_plaetze' => array_slice($plaetze, 1) ?: null]), $stand, $id]);
   }
+  /** Woanders hingeräumt: „links hinten“ stimmt dann nicht mehr. Leer heißt auch, dass der verschlüsselte Zusatz aus der früheren App nicht mehr gilt */
+  private function zusatzWeg(string $tabelle, int $id): void {
+    frage($this->db, "UPDATE $tabelle SET mehr = json_set(mehr, '$.platz_zusatz', '') WHERE id = ? AND (geheim IS NOT NULL OR json_extract(mehr, '$.platz_zusatz') IS NOT NULL)", [$id]);
+  }
   private function platzName(?string $p): string { return $p === null ? 'kein Platz' : Regeln::platzText($p, $this->b->lager()) ?? 'unbekannter Platz'; }
   /** „neu“ vergibt der Server, so entsteht keiner doppelt */
   private function code(mixed $c, string $praefix): ?string {
@@ -149,6 +153,7 @@ final class Verwaltung {
         frage($this->db, 'UPDATE boxen SET name = ?, code = ?, platz = ?, foto = ?, mehr = ?, geheim = ?, zu = ?, stand = ?, fassung = fassung + 1 WHERE id = ?', [...$werte, $id]);
         if ($mehr !== $alt['mehr']) frage($this->db, 'UPDATE gegenstaende SET stand = ? WHERE box = ?', [$stand, $id]); // eine Prüfung der Box sperrt auch ihren Inhalt
       } else { frage($this->db, 'INSERT INTO boxen (name, code, platz, foto, mehr, geheim, zu, stand) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', $werte); $id = (int) $this->db->lastInsertId(); }
+      if ($alt && $alt['platz'] !== $platz && !isset($d['mehr']['platz_zusatz'])) $this->zusatzWeg('boxen', $id);
       $this->codeSetzen('box', $id, $code);
       $this->vermerken('box', $id, !$alt ? ['Angelegt'] : [$alt['name'] !== $name ? "Name geändert: vorher „{$alt['name']}“" : null, $alt['platz'] !== $platz ? 'Umgeräumt: ' . $this->platzName($alt['platz']) . ' → ' . $this->platzName($platz) : null,
         $alt['code'] !== $code ? "Barcode geändert: vorher {$alt['code']}" : null, $alt['mehr'] !== $mehr ? 'Angaben oder Prüftermine geändert' : null, $alt['foto'] !== $werte[3] ? 'Foto geändert' : null]);
@@ -180,6 +185,7 @@ final class Verwaltung {
       $werte = [$name, $gesamt, $status, $box, $platz, $beschreibung, $foto, $wert('unterwegs', true) ? 1 : 0, $code, $mehr, $geheim, $zu, $stand];
       if ($alt) frage($this->db, 'UPDATE gegenstaende SET name = ?, gesamtzahl = ?, status = ?, box = ?, platz = ?, beschreibung = ?, foto = ?, unterwegs = ?, code = ?, mehr = ?, geheim = ?, zu = ?, stand = ?, fassung = fassung + 1 WHERE id = ?', [...$werte, $id]);
       else { frage($this->db, 'INSERT INTO gegenstaende (name, gesamtzahl, status, box, platz, beschreibung, foto, unterwegs, code, mehr, geheim, zu, stand) VALUES (' . implode(', ', array_fill(0, 13, '?')) . ')', $werte); $id = (int) $this->db->lastInsertId(); }
+      if ($alt && ($alt['box'] !== $box || $alt['platz'] !== $platz) && !isset($d['mehr']['platz_zusatz'])) $this->zusatzWeg('gegenstaende', $id);
       $this->codeSetzen('gegenstand', $id, $code);
       $wo = fn (?int $b, ?string $p): string => $b ? 'Box „' . frage($this->db, 'SELECT name FROM boxen WHERE id = ?', [$b])->fetchColumn() . '“' : $this->platzName($p);
       $worte = ['verfuegbar' => 'in Ordnung', 'defekt' => 'defekt', 'ausgemustert' => 'ausgemustert'];
@@ -240,8 +246,9 @@ final class Verwaltung {
       if ($box && $boxen) nein(400, 'box_in_box', 'Eine Box passt nicht in eine andere Box.');
       if ($wie && ($box || $boxen || !Regeln::fachVon($platz))) nein(400, 'kein_fach', 'In mehreren Fächern kann nur ein Gegenstand stehen, keine Box.');
       foreach ($boxen as $id) {
-        $this->box($id);
+        $bisher = $this->box($id)['platz'];
         frage($this->db, 'UPDATE boxen SET platz = ?, stand = ?, fassung = fassung + 1 WHERE id = ?', [$platz, $stand, $id]);
+        if ($bisher !== $platz) $this->zusatzWeg('boxen', $id);
         $this->vermerken('box', $id, ["Umgeräumt: → $wohin"]);
       }
       foreach ($dinge as $id) {
@@ -258,9 +265,11 @@ final class Verwaltung {
           $this->vermerken('gegenstand', $id, ["Steht jetzt auch hier: $wohin"]);
         } elseif ($box) {
           frage($this->db, "UPDATE gegenstaende SET box = ?, platz = NULL, mehr = json_remove(mehr, '$.weitere_plaetze'), stand = ?, fassung = fassung + 1 WHERE id = ?", [$box['id'], $stand, $id]);
+          if ($g['box'] !== $box['id']) $this->zusatzWeg('gegenstaende', $id);
           $this->vermerken('gegenstand', $id, ["Umgeräumt: → $wohin"]);
         } else {
           $this->plaetzeSetzen($id, [$platz], $stand);
+          if ($g['platz'] !== $platz) $this->zusatzWeg('gegenstaende', $id);
           $this->vermerken('gegenstand', $id, ["Umgeräumt: → $wohin"]);
         }
       }
@@ -393,6 +402,7 @@ final class Verwaltung {
       elseif ($name === 'lager') {
         $belegt = $this->db->query('SELECT platz FROM boxen WHERE platz IS NOT NULL AND geloescht = 0 UNION SELECT platz FROM gegenstaende WHERE platz IS NOT NULL AND geloescht = 0 UNION SELECT p.value FROM gegenstaende g, json_each(g.mehr, \'$.weitere_plaetze\') p WHERE g.geloescht = 0')->fetchAll(PDO::FETCH_COLUMN);
         $neu = Regeln::lager($this->b->lager(), is_array($d['inhalt'] ?? null) ? $d['inhalt'] : [], $belegt);
+        if (in_array($d['inhalt']['ebene1'] ?? null, ['oben', 'unten'], true)) $neu['ebene1'] = $d['inhalt']['ebene1'];
         $inhalt = self::ergaenzt($alt['inhalt'] ?? null, $neu);
       } else $inhalt = self::ergaenzt(null, Angaben::pruefen($name, $d['inhalt'] ?? null));
       frage($this->db, 'INSERT INTO einstellungen (name, inhalt, geheim, stand) VALUES (?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET inhalt = excluded.inhalt, geheim = excluded.geheim, stand = excluded.stand, fassung = fassung + 1', [$name, $inhalt, $geheim, $stand]);

@@ -31,7 +31,7 @@ afterAll(async () => { await u?.ende(); });
 afterEach(() => { expect(u.probleme.splice(0)).toEqual([]); expect(u.php.probleme()).toEqual([]); });
 
 test('Die Leitung legt eine Gruppe an und bekommt einen Link mit Code', async () => {
-  await menue(l, 'Von unterwegs'); await l.getByText('frei für alle mit dem Link').waitFor(); await seite(l, '1-freigabe', false); expect(await l.getByText('Reservieren einschalten').count()).toBe(0);
+  await menue(l, 'Von unterwegs'); await l.getByText('frei für alle mit dem Link').waitFor(); await seite(l, '1-freigabe', false); expect(await l.getByText('Zum Reservieren fehlt noch ein Schritt').count()).toBe(0);
   await reiter(l, 'Gruppen-Codes'); await knopf(l, 'Neue Gruppe').click(); await l.getByLabel('Name der Gruppe').fill('Jugendclub Nord'); await knopf(l, 'Gruppe anlegen').click(); await l.getByText(/Der Code für „Jugendclub Nord“ ist/).waitFor(); await knopf(l, 'Schließen').click();
   const code = (await l.getByText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/).first().textContent())!; link = `${u.adresse}/#/katalog/${code}`; await seite(l, '2-gruppe', false);
 });

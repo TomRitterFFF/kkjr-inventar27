@@ -10,8 +10,8 @@ final class Angaben {
   const PRUEFUNGEN = ['*' => ['id' => 't40', 'bezeichnung' => 't120', 'art' => 't40', 'faellig' => 'datum', 'intervall_monate' => 'zahl', 'sperren' => 'ja']];
   const VERWEISE = ['*' => ['typ' => ['box', 'artikel'], 'id' => 'zahl', 'menge' => 'zahl']];
   const FORM = [
-    'box' => ['foerderer_id' => 'zahl', 'pruefungen' => self::PRUEFUNGEN],
-    'gegenstand' => ['foerderer_id' => 'zahl', 'pruefungen' => self::PRUEFUNGEN, 'anschaffung' => 'datum', 'preis' => 'geld', 'verbrauch' => 'ja', 'mindestbestand' => 'zahl', 'art' => ['buch', 'spray', 'film'],
+    'box' => ['foerderer_id' => 'zahl', 'platz_zusatz' => 't120', 'pruefungen' => self::PRUEFUNGEN],
+    'gegenstand' => ['foerderer_id' => 'zahl', 'platz_zusatz' => 't120', 'pruefungen' => self::PRUEFUNGEN, 'anschaffung' => 'datum', 'preis' => 'geld', 'verbrauch' => 'ja', 'mindestbestand' => 'zahl', 'art' => ['buch', 'spray', 'film'],
       'farbe' => ['marke' => 't20', 'linie' => 't80', 'code' => 't30', 'name' => 't80', 'hex' => 'farbe', 'deckkraft' => 't30', 'effekt' => 't20'],
       'buch' => ['isbn' => 't20', 'autoren' => 't300', 'verlag' => 't120', 'jahr' => 't4', 'seiten' => 'zahl', 'sprache' => 't40', 'beschreibung' => 't2000'],
       'film' => ['jahr' => 't4', 'fsk' => 'zahl', 'medium' => 't20', 'dauer' => 'zahl', 'regie' => 't200', 'genres' => 't200', 'beschreibung' => 't2000', 'serie' => 'ja', 'wikidata' => 't20']],

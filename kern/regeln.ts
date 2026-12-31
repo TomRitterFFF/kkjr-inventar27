@@ -166,7 +166,8 @@ export const scanFormen = (code: string): string[] => {
 
 /** faecher: So viele Fächer hat jede Ebene nebeneinander. Fehlt die Zahl, ist die Ebene nicht unterteilt */
 export interface Regal { id: string; name: string; ebenen: number; faecher?: number }
-export interface Lager { regale: Regal[]; orte: { id: string; name: string }[] }
+/** ebene1: Wo ist Ebene 1? Fehlt die Angabe, unten */
+export interface Lager { regale: Regal[]; orte: { id: string; name: string }[]; ebene1?: 'unten' | 'oben' }
 /** „PLATZ-A12“ kann Regal A, Ebene 12 oder Regal A1, Ebene 2 sein: Es gilt das erste passende Regal der Liste, deshalb nie umsortieren */
 export function platzAusCode(form: string, lager: Lager): string | null {
   if (!form.startsWith('PLATZ-')) return null;

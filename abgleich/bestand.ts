@@ -106,15 +106,25 @@ export function faecherVon(g: Gegenstand, l: Lage, frei = false): string[] {
   if (g.box || !istDose(g) || !fachVon(g.platz)) return plaetzeVon(g, l);
   return [...new Set(gleiche(g, l.gegenstaende).filter((x) => x.id === g.id || (!x.box && fachVon(x.platz) && x.status !== 'ausgemustert' && (!frei || x.frei))).flatMap((x) => plaetzeVon(x, l)))].sort(nachPlatz);
 }
+const KEIN_PLATZ = 'kein Platz eingetragen';
 /** „Graffitiregal · Ebene 1, Fach 2 oder Ebene 3, Fach 5“. Ein Regal steht nur beim ersten seiner Fächer */
 export function orteText(plaetze: string[], l: Lage, wort = 'oder', hoechstens = 3): string {
   let davor = ''; const alle = [...plaetze].sort(nachPlatz); const kurz = alle.length > hoechstens ? alle.slice(0, hoechstens - 1) : alle;
   const t = kurz.map((p) => { const f = fachVon(p); const text = platzText(p, l.lager); const ohne = f && f.regal === davor; davor = f?.regal ?? ''; return text && ohne ? text.slice(text.lastIndexOf(' · ') + 3) : text; }).filter(Boolean);
   if (alle.length > kurz.length) return `${t.join(', ')} ${wort} ${alle.length - kurz.length} weitere Fächer`;
-  return t.length ? [t.slice(0, -1).join(', '), t.at(-1)].filter(Boolean).join(` ${wort} `) : 'kein Platz eingetragen';
+  return t.length ? [t.slice(0, -1).join(', '), t.at(-1)].filter(Boolean).join(` ${wort} `) : KEIN_PLATZ;
 }
-export const woLiegt = (g: Pick<Gegenstand, 'box' | 'platz' | 'auch'>, l: Lage, wort = 'oder'): string => orteText(plaetzeVon(g, l), l, wort);
+/** „Regal A · Ebene 3 (links hinten)“. Ohne Platz im Regal gilt der Zusatz allein, z. B. „hinter der Tür“ */
+export const mitZusatz = (text: string, g: Pick<Gegenstand, 'box' | 'zusatz'>, l: Lage): string => { const z = g.box ? l.boxen.get(g.box)?.zusatz : g.zusatz; return !z ? text : text === KEIN_PLATZ ? z : `${text} (${z})`; };
+export const woLiegt = (g: Pick<Gegenstand, 'box' | 'platz' | 'auch' | 'zusatz'>, l: Lage, wort = 'oder'): string => mitZusatz(orteText(plaetzeVon(g, l), l, wort), g, l);
 export type Fund = { art: 'platz'; platz: string } | { art: 'box'; box: Box } | { art: 'gegenstand'; gegenstand: Gegenstand } | { art: 'packliste'; packliste: Packliste } | null;
+/** Was gehört dazu? Bei einer Box der Inhalt, bei einer Packliste alles, was darauf steht */
+export const dingeVon = (f: Fund, l: Lage): Gegenstand[] => {
+  if (f?.art === 'gegenstand') return gleiche(f.gegenstand, l.gegenstaende);
+  if (f?.art === 'box') return l.gegenstaende.filter((g) => g.box === f.box.id);
+  return f?.art === 'packliste' ? l.gegenstaende.filter((g) => f.packliste.eintraege?.some((e) => (e.typ === 'box' ? e.id === g.box : e.id === g.id))) : [];
+};
+export const nameVonFund = (f: Fund): string => (f?.art === 'box' ? f.box.name : f?.art === 'gegenstand' ? f.gegenstand.name : f?.art === 'packliste' ? f.packliste.name : '');
 /** Was steckt hinter dem gescannten Code? Dieselbe Reihenfolge wie auf dem Server: Ein Platz geht vor */
 export function finden(code: string, l: Lage): Fund {
   for (const form of scanFormen(code)) {

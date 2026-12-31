@@ -156,16 +156,18 @@ test('Ganze Box, Packliste und Film ab 12', async () => {
 test('Katalog, Wunsch, Kalender und Vormerken', async () => {
   await knopf(t1, 'Katalog').click(); await t1.locator('.stueck').first().waitFor(); await seite(t1, 'katalog');
   await knopf(t1, 'Filme').click(); expect(await t1.locator('.stueck').count()).toBe(1); await knopf(t1, 'Alles').click();
-  await t1.locator('.stueck', { hasText: 'Pavillon' }).click(); await t1.getByText('Heringe einschlagen').waitFor(); await seite(t1, 'katalog-detail'); await knopf(t1, 'Schließen').click();
+  await t1.locator('.stueck', { hasText: 'Pavillon' }).click(); await t1.getByText('Heringe einschlagen').waitFor(); for (const x of ['Nicht bei Wind', '2 Personen', '10 Minuten']) await t1.getByRole('dialog').getByText(x, { exact: true }).waitFor(); await seite(t1, 'katalog-detail'); await knopf(t1, 'Schließen').click();
   await knopf(t1, 'Etwas wünschen').click(); await t1.getByLabel('Dein Wunsch').fill('Ein zweites Schwungtuch'); await knopf(t1, 'Wunsch abschicken').click(); await t1.getByText('beim Team angekommen').waitFor(); await seite(t1, 'wunsch'); await knopf(t1, 'Schließen').click(); await knopf(t1, 'Zurück').click();
   await knopf(t1, 'Was ist gerade frei?').click(); await t1.locator('.tage').waitFor(); await seite(t1, 'kalender');
   await knopf(t1, 'Etwas vormerken').click(); await knopf(t1, 'Pavillon 3×3 m: mehr').click(); await knopf(t1, 'Pavillon 3×3 m: mehr').click(); await knopf(t1, 'Weiter').click();
   const tag = (n: number) => t1.evaluate((x) => { const d = new Date(); d.setDate(d.getDate() + x); return d.toLocaleDateString('sv-SE'); }, n);
   await t1.getByLabel(/Dein Name/).fill('Kita Sonne'); await t1.getByLabel('Erster Tag').fill(await tag(5)); await t1.getByLabel('Letzter Tag').fill(await tag(6)); await knopf(t1, 'Weiter').click();
   await t1.getByText('In dieser Zeit ist nicht genug frei').waitFor(); await seite(t1, 'vormerken-voll', true);
-  await t1.getByLabel('Erster Tag').fill(await tag(0)); await t1.getByLabel('Letzter Tag').fill(await tag(1)); await knopf(t1, 'Weiter').click(); await seite(t1, 'vormerken-3'); await knopf(t1, 'Jetzt vormerken').click(); await t1.getByText('Ist vorgemerkt!').waitFor(); await nachHause(t1);
+  await t1.getByLabel('Erster Tag').fill(await tag(0)); await t1.getByLabel('Letzter Tag').fill(await tag(1)); await knopf(t1, 'Bemerkung dazuschreiben').click(); await t1.getByLabel('Bemerkung fürs Team').fill('Bitte mit Heringen'); await seite(t1, 'vormerken-bemerkung', true); await knopf(t1, 'Weiter').click(); await seite(t1, 'vormerken-3'); await knopf(t1, 'Jetzt vormerken').click(); await t1.getByText('Ist vorgemerkt!').waitFor(); await nachHause(t1);
+  const menue = (n: string) => laptop.locator('.menue').getByRole('button', { name: n }).click(); // Die Bemerkung liest nur das Team
+  await menue('Ausgeliehen'); await laptop.getByRole('tab', { name: 'Vormerkungen' }).click(); await laptop.getByRole('button', { name: /^Kita Sonne/ }).click(); await laptop.locator('.steckbrief', { hasText: 'BemerkungBitte mit Heringen' }).waitFor(); await menue('Gegenstände');
   // An Tablet 2 abholen: Es ist ausgewählt, ein Name steht nirgends
-  await knopf(t2, 'Was ist gerade frei?').click(); await knopf(t2, 'Jetzt abholen').click(); await t2.getByText('2 Stück ausgewählt').waitFor(); expect(await t2.locator('body').textContent()).not.toContain('Kita');
+  await knopf(t2, 'Was ist gerade frei?').click(); await knopf(t2, 'Jetzt abholen').click(); await t2.getByText('2 Stück ausgewählt').waitFor(); expect(await t2.locator('body').textContent()).not.toMatch(/Kita|Heringen/);
   await knopf(t2, 'Weiter').click(); await t2.getByLabel(/Dein Name/).fill('Kita Sonne'); await knopf(t2, 'Weiter').click(); await unterschreiben(t2); await knopf(t2, 'Ausleihe abschließen').click(); await knopf(t2, 'Ja, alles dabei').click(); await t2.getByText('Viel Spaß damit!').waitFor(); await nachHause(t2);
   await knopf(t2, 'Was ist gerade frei?').click(); await t2.locator('.tage').waitFor(); expect(await knopf(t2, 'Jetzt abholen').count()).toBe(0);
   await netz(t2, false); await t2.getByText('Vormerken geht wieder').waitFor({ timeout: 20000 }); expect(await knopf(t2, 'Etwas vormerken').isDisabled()).toBe(true); await seite(t2, 'kalender-ausfall'); await netz(t2, true);
@@ -183,4 +185,16 @@ test('Niemand mehr da: fragt nach, verwirft und geht zur Startseite', async () =
   await knopf(p, /Etwas ausleihen/).click(); await knopf(p, 'Weiter').waitFor();
   await p.clock.fastForward(5 * 60 * 1000 + 3000); await p.getByText('Bist du noch da?').waitFor(); await knopf(p, 'Ja, weitermachen').click(); await p.getByRole('dialog').waitFor({ state: 'detached' });
   await p.clock.fastForward(5 * 60 * 1000 + 3000); await p.getByText('Bist du noch da?').waitFor(); await p.clock.fastForward(30 * 1000); await p.getByText('Was möchtest du tun?').waitFor();
+  // Die Karte der Packliste gilt auch für die Rückgabe: alles auf einmal
+  await scannen(p, 'PAKET-0001'); await p.getByText('Was möchtest du mit „Sommerfest“ tun?').waitFor(); await p.getByRole('dialog').getByRole('button', { name: 'Ausleihen' }).click(); await p.getByText('Was nimmst du mit?').waitFor(); await angebenUndAbschliessen(p, 'Straßenfest'); await nachHause(p);
+  await scannen(p, 'PAKET-0001'); await p.getByRole('dialog').getByRole('button', { name: 'Zurückgeben' }).click(); await zeile(p, 'Straßenfest').waitFor(); await seite(p, 'packliste-welche'); await zeile(p, 'Straßenfest').click(); // auch bei der Kita ist etwas davon
+  await p.getByText('Was ist dabei?').waitFor(); await seite(p, 'packliste-zurueck'); await knopf(p, 'Weiter').click(); await knopf(p, 'Rückgabe abschließen').waitFor();
+  // Beim Wegräumen gegangen: Die Rückgabe wird gespeichert, nicht verworfen
+  await p.clock.fastForward(5 * 60 * 1000 + 3000); await p.getByText('Sonst speichert die App deine Rückgabe').waitFor(); await seite(p, 'noch-da-rueckgabe', true); await p.clock.fastForward(30 * 1000); await p.getByText('Danke!').waitFor(); await p.getByText('Damit ist alles wieder da.').waitFor();
+  await p.clock.runFor(60 * 1000); await p.getByText('Was möchtest du tun?').waitFor(); await steckbrief('Pavillon', 'Ausgeliehen2'); // die zwei der Kita von vorhin
+});
+test('Der Bildschirm bleibt tagsüber an, nachts nicht', async () => {
+  const p = await u.geraet(); await p.addInitScript(() => { const w = window as any; w.an = 0; Object.defineProperty(navigator, 'wakeLock', { value: { request: async () => { w.an++; return { released: false, release: async () => { w.an--; } }; } } }); });
+  await p.clock.install({ time: '2027-01-05T21:58:00+01:00' }); await p.goto(u.adresse); await anmelden(p, 'tablet', TABLET, 'Tablet 4'); await p.getByText('Was möchtest du tun?').waitFor();
+  const an = (n: number) => p.waitForFunction((x) => (window as any).an === x, n); await an(1); await p.clock.fastForward(3 * 60 * 1000); await an(0); await p.clock.fastForward(8 * 60 * 60 * 1000); await an(1);
 });

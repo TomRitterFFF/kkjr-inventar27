@@ -1,7 +1,7 @@
 /* Ausleihen und Vormerken: vier Schritte, dieselbe Auswahl. Vormerken fragt nach dem Zeitraum und geht nur mit Verbindung */
 import { QrCode } from '../bausteine/QrCode.tsx';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { auffrischen, nachladen, personen, vorschlaege, faecherVon, orteText, platzVon, woLiegt, type Fund, type Gegenstand, type Person } from '../abgleich/bestand.ts';
+import { auffrischen, nachladen, personen, vorschlaege, faecherVon, mitZusatz, orteText, platzVon, woLiegt, type Fund, type Gegenstand, type Person } from '../abgleich/bestand.ts';
 import { dochNicht } from '../geraet/signal.ts';
 import { auftragBauen, auftragSenden, KeineVerbindung, ServerAbsage, type Auftrag } from '../abgleich/server.ts';
 import { buchen, uhrzeit } from '../abgleich/warteschlange.ts';
@@ -91,7 +91,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
   /** Zum Einpacken: Eine ganze Box ist ein Eintrag, alles andere einzeln. Von Verbrauchsmaterial wird nicht jedes Stück gescannt */
   const eintraege = [...ganzeBoxen.map((id) => { const b = boxen.get(id)!; const l = liste.filter((g) => g.box === id); return { k: `b${id}`, box: b, ding: undefined, dosen: undefined as Gegenstand[] | undefined, titel: b?.name ?? 'Box', text: `${woLiegt({ box: id, platz: null }, lage)} · mit ${inhaltText(l, 3)}`, plaetze: b?.platz ? [b.platz] : [], stueck: l.reduce((n, g) => n + wahl[g.id]!, 0), soll: 1 }; }),
     ...dosenstapel.map(([k, l]) => ({ k, box: undefined, ding: undefined, dosen: l, titel: l[0]!.box ? `Spraydosen aus „${boxen.get(l[0]!.box)?.name ?? 'Box'}“` : 'Spraydosen', text: `${woLiegt(l[0]!, lage)} · ${farblich(l).map((g) => `${wahl[g.id]} × ${dosenKurz(g)}`).join(', ')}`, plaetze: faecherVon(l[0]!, lage), stueck: summe(l), soll: l.length })),
-    ...liste.filter((g) => !ganzeBoxen.includes(g.box ?? 0) && !imStapel.has(g.id)).map((g) => ({ k: `g${g.id}`, box: undefined, ding: g, dosen: undefined, titel: g.name, text: [g.box && boxen.get(g.box)?.name, orteText(faecherVon(g, lage, true), lage)].filter(Boolean).join(' · '), plaetze: faecherVon(g, lage, true), stueck: wahl[g.id]!, soll: g.verbrauch ? 1 : wahl[g.id]! }))]
+    ...liste.filter((g) => !ganzeBoxen.includes(g.box ?? 0) && !imStapel.has(g.id)).map((g) => ({ k: `g${g.id}`, box: undefined, ding: g, dosen: undefined, titel: g.name, text: [g.box && boxen.get(g.box)?.name, mitZusatz(orteText(faecherVon(g, lage, true), lage), g, lage)].filter(Boolean).join(' · '), plaetze: faecherVon(g, lage, true), stueck: wahl[g.id]!, soll: g.verbrauch ? 1 : wahl[g.id]! }))]
     .sort((a, b) => woVon(a.plaetze[0] ?? null).localeCompare(woVon(b.plaetze[0] ?? null), 'de', { numeric: true })); const hat = (e: (typeof eintraege)[number]) => (e.dosen ? e.dosen.filter((g) => gepackt[`g${g.id}`]).length : gepackt[e.k] ?? 0); const ungepackt = eintraege.filter((e) => hat(e) < e.soll);
   const abhaken = (e: (typeof eintraege)[number], n: number) => setGepackt((x) => ({ ...x, ...(e.dosen ? Object.fromEntries(e.dosen.map((g) => [`g${g.id}`, n ? 1 : 0])) : { [e.k]: n }) }));
   const einpacken = (f: Fund, code: string) => {
@@ -183,6 +183,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
   const dosen = gegenstaende.filter(istDose); const farbig = zusammen(dosen).length > 1; const inBoxen = (l: Gegenstand[]) => [...new Set(l.map((g) => g.box && boxen.get(g.box)?.name).filter(Boolean))].join(', ');
   const gruppen = art === 'dosen' ? zusammen(farblich(dosen.filter((g) => findet(g) && (!farbe || familie(g.hex) === farbe)))) : art === 'einzeln' ? zusammen(gegenstaende.filter(findet)) : [];
   const ohneSchluessel = !sitzung.schluessel; const vorgeschlagen = vorschlaege(leute, name).filter((p) => p.name !== name).slice(0, 4);
+  const bemerkungsfeld = bemerkung === null ? <Knopf onClick={() => setBemerkung('')}>Bemerkung dazuschreiben</Knopf> : <Feld gross mehrzeilig reihen={2} name="Bemerkung fürs Team" wert={bemerkung} setzen={setBemerkung} />;
   const chip = (text: string, an: boolean, tun: () => void) => <Chip key={text} an={an} onClick={() => { setFehler(''); tun(); }}>{text}</Chip>;
   const dorthin = wegZu(lage.plan, lage.lager, liste.flatMap((g) => faecherVon(g, lage, true).map((platz) => ({ platz, name: g.name, hex: g.hex }))));
   return (
@@ -204,10 +205,10 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
       {schritt === 2 && <div class="spalten"><Karte><h1>{vormerken ? 'Für wen ist es?' : 'Wer leiht aus?'}</h1><Feld gross name="Dein Name oder deine Gruppe" wert={name} setzen={(x) => { setFehler(''); setName(x); }} platzhalter="z. B. Jugendclub Nord" />
           {!!vorgeschlagen.length && <div class="umbruch">{vorgeschlagen.map((p) => chip(p.name, false, () => setName(p.name)))}</div>}
           {fsk >= 12 && <><p>Der Film ist erst ab {fsk} Jahren. Stimmt das für eure Gruppe?</p>{chip(`Ja, alle sind mindestens ${fsk}`, alt, () => setAlt(!alt))}</>}</Karte>
-        <Karte>{vormerken ? <><h2>Wann brauchst du es?</h2><Feld name="Erster Tag" art="date" ab={heute} wert={von} setzen={(x) => { setFehler(''); setVon(x); if (!bis || bis < x) setBis(x); }} /><Feld name="Letzter Tag" art="date" ab={von || heute} wert={bis} setzen={(x) => { setFehler(''); setBis(x); }} /></>
+        <Karte>{vormerken ? <><h2>Wann brauchst du es?</h2><Feld name="Erster Tag" art="date" ab={heute} wert={von} setzen={(x) => { setFehler(''); setVon(x); if (!bis || bis < x) setBis(x); }} /><Feld name="Letzter Tag" art="date" ab={von || heute} wert={bis} setzen={(x) => { setFehler(''); setBis(x); }} />{bemerkungsfeld}</>
           : <><h2>Wann bringst du es zurück?</h2><Feld name="Tag" art="date" ab={heute} wert={bis} setzen={(x) => { setFehler(''); setBis(x); }} />
             <div class="umbruch">{([['Heute noch', 0], ['Morgen', 1], ['In einer Woche', 7], ['In zwei Wochen', 14]] as const).map(([x, n]) => chip(x, bis === tag(n), () => setBis(tag(n))))}</div>
-            {bemerkung === null ? <Knopf onClick={() => setBemerkung('')}>Bemerkung dazuschreiben</Knopf> : <Feld gross mehrzeilig reihen={2} name="Bemerkung fürs Team" wert={bemerkung} setzen={setBemerkung} />}
+            {bemerkungsfeld}
             {!!zuWenig.length && <Hinweis art="achtung">Bis dahin schon für andere vorgemerkt: {zuWenig.map((g) => g.name).join(', ')}. Bring es bitte früher zurück.</Hinweis>}</>}</Karte></div>}
       {schritt === 3 && !vormerken && !!fehlt.length && <Hinweis art="achtung">Nicht mit dabei: {fehlt.slice(0, 3).map(warum).join(', ')}{fehlt.length > 3 && ` und ${fehlt.length - 3} mehr`}. Das musst du auch nicht zurückbringen.</Hinweis>}
       {schritt === 3 && <><div class="reihe"><h1 class="dehnen">Stimmt das so?</h1>{!vormerken && dorthin && <Knopf symbol="plan" onClick={() => setWeg(true)}>Wo ist das?</Knopf>}</div><div class="spalten"><Karte><h2>{vormerken ? 'Das merkst du vor' : 'Einpacken und abhaken'}</h2><div class="liste">{vormerken ? zusammen(liste).map((l) => ({ l, g: l[0]! })).map(({ l, g }) => <Zeile key={g.id} symbol={symbolVon(g)} foto={foto(g.foto)} farbe={g.hex} titel={g.name} rechts={<b>{stueck(summe(l))}</b>} />)
