@@ -136,7 +136,7 @@ final class Zugang {
   /** Abgemeldet, weil die Leitung den Schlüssel gewechselt hat? Abgemeldete Geräte vergisst der Server bald, deshalb zählen Unbekannte einen Monat lang dazu */
   private function vorDemWechsel(array|false $g): bool {
     $w = merker($this->db, 'gewechselt');
-    return $w !== null && ($g ? $g['seit'] < $w : strtotime($w) > time() - 30 * 86400);
+    return $w !== null && ($g ? $g['seit'] <= $w : strtotime($w) > time() - 30 * 86400);
   }
   // ---------- Verwaltung am Tablet ----------
   private function freigegeben(int $geraet): bool {

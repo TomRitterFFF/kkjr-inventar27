@@ -50,6 +50,7 @@ test('Der Wechsel tauscht alles auf einmal, und nichts, solange etwas fehlt', as
   expect(await fremd(kennungAlt)).toBe(0); expect((await nameVon(tablet, spaet)).name).toBe('Robin Zwischendurch'); // nichts ist halb getauscht
   await ablegen(alt, paar.schloss); const r = await leitung.ruf('POST v1/schluesselwechsel', neu); expect(r.s, JSON.stringify(r.o)).toBe(200);
   expect(await fremd(await S.kennung(paar.schloss))).toBe(0); expect(await php.db('zugang', 'SELECT * FROM wechsel')).toEqual([]);
+  await php.db('zugang', "UPDATE geraete SET seit = (SELECT wert FROM merker WHERE name = 'gewechselt') WHERE konto = 'team'"); // in derselben Sekunde angemeldet
   for (const wer of [leitung, tablet, team]) expect(await wer.ruf(`GET v1/bestand?${B}`)).toMatchObject({ s: 401, o: { art: 'anmelden', fehler: expect.stringContaining('gewechselt') } });
   leitung = await anmelden(php.adresse, LEITUNG, 'Laptop'); expect(leitung.schluessel!.schloss).toBe(paar.schloss);
   expect((await nameVon(leitung, alterAuftrag)).name).toBe('Kim Vorher'); expect((await nameVon(leitung, spaet)).name).toBe('Robin Zwischendurch');
