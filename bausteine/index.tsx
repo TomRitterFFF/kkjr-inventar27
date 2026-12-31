@@ -19,7 +19,7 @@ export const Knopf = ({ art, symbol, symbolRechts, dehnen, aus, onClick, senden,
 export const Kachel = ({ symbol, titel, text, bereich, onClick }: { symbol: SymbolName; titel: string; text: string; bereich?: Bereich; onClick?: () => void }) => (
   <button type="button" class="kachel" data-bereich={bereich} onClick={onClick}><Symbol name={symbol} /><b>{titel}</b><span>{text}</span></button>
 );
-export const Marke = () => <span class="marke"><img src={`./logos/${THEMA.logoHell}`} alt={THEMA.kurz} />{THEMA.zusatz}</span>;
+export const Marke = () => <span class="marke"><img src={`./logos/${THEMA.logoHell}`} alt={THEMA.kurz} /><span>{THEMA.zusatz}</span></span>;
 
 /** Das „?“ auf jeder Seite. Der Text steht in hilfe.ts */
 const Fragezeichen = ({ onClick }: { onClick: () => void }) => <button type="button" class="knopf frage" aria-label="Hilfe" onClick={onClick}><Symbol name="frage" /></button>;

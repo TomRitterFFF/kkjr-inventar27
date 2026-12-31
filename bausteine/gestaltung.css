@@ -335,6 +335,12 @@ button.zeile { flex: none; }
   .kopfleiste { display: flex; justify-content: space-between; }
   .nur-handy { display: contents; }
 }
+/* Handy: Stehen rechts oben ein Knopf und das Fragezeichen, bleibt links nur das Logo. Sonst ragt die Leiste auf schmalen Handys hinaus */
+@media (max-width: 480px) {
+  .leiste:has(> .rechts > .knopf:not(.frage)) > .marke > span { display: none; }
+  .leiste > .rechts > .knopf { white-space: nowrap; }
+}
+@media (max-width: 350px) { .leiste > .rechts > .knopf:not(.frage) svg { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 /* Kamera zum Scannen: bleibt unten offen, die Seite darüber wird kürzer */

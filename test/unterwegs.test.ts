@@ -63,6 +63,7 @@ test('Der andere nimmt andere Tage, und ohne Netz zählt es trotzdem nur einmal'
 
 test('Das Team sieht Namen und Gruppe, ändert etwas, und es steht unter dem eigenen Link', async () => {
   await knopf(sieger, 'Reservierung ansehen').click(); await sieger.getByText('Ist für dich reserviert').waitFor(); expect(sieger.url()).toMatch(/#\/reservierung\/[0-9a-f]{40}$/); await seite(sieger, '13-meine');
+  for (const breite of [360, 320]) { await sieger.setViewportSize({ width: breite, height: 740 }); await seite(sieger, `13-schmal-${breite}`); } await sieger.setViewportSize({ width: 390, height: 844 }); // schmale Handys: Die Kopfzeile passt trotzdem
   await menue(l, 'Ausgeliehen'); await reiter(l, 'Vormerkungen'); const z = l.getByRole('button', { name: /Kim Zuerst|Robin Zugleich/ }); await z.waitFor({ timeout: 40000 }); await z.click(); await l.getByText('von unterwegs, Jugendclub Nord').waitFor(); await seite(l, '14-vormerkungen', false);
   await knopf(l, 'Ändern').click(); await l.getByLabel('Letzter Tag').fill(tag(15)); await seite(l, '15-aendern', false); await knopf(l, 'Speichern').click(); await l.getByText(/Die Vormerkung ist geändert/).waitFor(); await knopf(l, 'Schließen').click();
   await sieger.reload(); await sieger.getByText(/Das Team hat etwas geändert/).waitFor(); await seite(sieger, '16-geaendert');
