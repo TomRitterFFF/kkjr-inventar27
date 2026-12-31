@@ -8,7 +8,7 @@ import { build } from 'vite';
 import { phpStarten } from '../werkzeuge/php-starten.js';
 
 const ARTEN: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
-export async function umgebung(portApp: number, portServer: number, thema = 'kkjr') {
+export async function umgebung(portApp: number, portServer: number, thema = 'kkjr', film?: string) {
   const aus = mkdtempSync(path.join(os.tmpdir(), 'verleih-app-'));
   process.env.SERVER_ADRESSE = `http://localhost:${portServer}`;
   process.env.THEMA = thema;
@@ -23,7 +23,7 @@ export async function umgebung(portApp: number, portServer: number, thema = 'kkj
   await new Promise<void>((ok) => { app.listen(portApp, 'localhost', ok); });
   const adresse = `http://localhost:${portApp}`;
   const php = await phpStarten({ port: portServer, app: adresse, version: 'test' });
-  const browser: Browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }); // nachgebildete Kamera
+  const browser: Browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...(film ? [`--use-file-for-fake-video-capture=${film}`] : [])] }); // nachgebildete Kamera
   const probleme: string[] = [];
   const geraet = async (breite = 1280, hoehe = 800, mehr: BrowserContextOptions = {}): Promise<Page> => {
     const k = await browser.newContext({ viewport: { width: breite, height: hoehe }, deviceScaleFactor: process.env.BILDER ? 2 : 1, reducedMotion: 'reduce', locale: 'de-DE', timezoneId: 'Europe/Berlin', ...mehr });

@@ -189,7 +189,9 @@ button.zeile { flex: none; }
 
 /* Verwaltung: Menü links, Liste, Detail */
 .verwaltung { position: relative; height: 100%; display: grid; grid-template-columns: 236px 1fr; overflow: hidden; }
-.menue { display: flex; flex-direction: column; gap: 2px; padding: var(--a3) 10px; background: var(--leiste); color: #fff; overflow-y: auto; }
+.menue { padding: var(--a3) 10px; background: var(--leiste); color: #fff; overflow-y: auto; }
+.punkte { display: flex; flex-direction: column; gap: 2px; }
+.kopfleiste, .nur-handy { display: none; }
 .menue small { padding: var(--a3) 11px var(--a1); color: rgba(255, 255, 255, .7); font-size: var(--s-klein); }
 .menue button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 11px; border: 0; border-radius: 10px; background: none; color: rgba(255, 255, 255, .88); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .menue [aria-current] { background: #fff; color: var(--text); }
@@ -263,8 +265,10 @@ button.zeile { flex: none; }
   .reihe { flex-wrap: wrap; }
   .reihe > .feld { flex-basis: 100%; max-width: none !important; }
   .reihe > h1, .inhalt > .reihe:first-child > .dehnen { flex-basis: 100%; }
+  .reihe > .knopf.dehnen { flex: 1 1 auto; }
   .chip, .marke-klein { white-space: nowrap; }
-  .zeile { flex-wrap: wrap; }
+  .zeile, .hinweis { flex-wrap: wrap; }
+  .hinweis .dehnen { flex-basis: 70%; }
   .zeile .dehnen { flex-basis: 55%; }
   .fuss { padding: var(--a3) var(--a4); gap: var(--a2); }
   .knopf { padding: 0 14px; }
@@ -277,12 +281,22 @@ button.zeile { flex: none; }
   .zahlen { grid-template-columns: 1fr 1fr; }
   .plan-flaeche { min-height: 320px; }
   .verwaltung { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .menue { flex-direction: row; overflow-x: auto; }
-  .menue small { display: none; }
-  .menue button { flex: none; }
+  .menue { padding: 6px 10px; }
+  .menue button { min-height: 48px; }
+  .menue:not(.offen) .punkte { display: none; }
+  .menue.offen { position: absolute; inset: 0; z-index: 2; }
+  .kopfleiste { display: flex; justify-content: space-between; }
+  .nur-handy { display: contents; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
+/* Kamera zum Scannen: bleibt unten offen, die Seite darüber wird kürzer */
+.kamera { position: fixed; inset: auto 0 0; z-index: 3; height: 42%; display: flex; flex-direction: column; gap: var(--a2); padding: var(--a3); background: var(--leiste); color: #fff; }
+.kamera-bild { position: relative; flex: 1; min-height: 0; overflow: hidden; border: 4px solid transparent; border-radius: var(--r-klein); background: #000; }
+.kamera-bild::after { content: ""; position: absolute; inset: 50% 8% auto; border-top: 2px solid rgba(255, 90, 90, .9); }
+.kamera.treffer .kamera-bild { border-color: var(--gut); }
+.kamera video { width: 100%; height: 100%; object-fit: cover; }
+.verwaltung:has(~ .kamera) { height: 58%; }
 /* Kamerabild; Blatt, das nur auf Papier erscheint */
 .sucher { width: 100%; flex: 1 1 0; min-height: 120px; object-fit: contain; border-radius: var(--r-klein); background: var(--leiste); }
 .nur-druck { display: none; }

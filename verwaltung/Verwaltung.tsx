@@ -1,7 +1,7 @@
 /* Menü und Wege der Verwaltung. Am Tablet liegt sie hinter der PIN und zeigt nur, was das Team darf */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Sitzung } from '../abgleich/ablage.ts';
-import { auffrischen } from '../abgleich/bestand.ts';
+import { auffrischen, finden } from '../abgleich/bestand.ts';
 import { useVerwaltung } from '../abgleich/verwaltung.ts';
 import type { MenuePunkt } from '../bausteine/index.tsx';
 import { Anleitungen, Packlisten } from './Listen.tsx';
@@ -17,6 +17,8 @@ import { Geraete, Zugaenge } from './Leitung.tsx';
 import { Sicherungen } from './Sicherungen.tsx';
 import { Uebersicht } from './Uebersicht.tsx';
 import { Meldungen, Verleih } from './Verleih.tsx';
+import { Kamera, kameraDa } from '../bausteine/Kamera.tsx';
+import { platzText } from '../kern/regeln.ts';
 import { scannerHoeren } from '../geraet/scanner.ts';
 import { gescannt, useScan } from '../kiosk/gemeinsam.tsx';
 
@@ -35,12 +37,16 @@ export function Verwaltung({ sitzung, abmelden, zurueck }: { sitzung: Sitzung; a
   const punkte: MenuePunkt[] = [...PUNKTE.filter((p) => sitzung.rolle === 'leitung' || !p.nurLeitung).map(({ nurLeitung: _, ...p }) => ({ ...p, zahl: zahlen[p.id] })),
     zurueck ? { id: 'zurueck', name: 'Verwaltung schließen', symbol: 'zurueck', gruppe: 'Dieses Tablet' } : { id: 'abmelden', name: 'Abmelden', symbol: 'tuer', gruppe: 'Dieses Gerät' }];
   const wahl = (id: string, ziel?: Ziel) => { if (id === 'baukasten') location.hash = '#/baukasten'; else if (id === 'abmelden') abmelden(); else if (id === 'zurueck') zurueck!(); else setOrt((o) => ({ id, ziel, n: o.n + 1 })); };
-  const r: Rahmen = { punkte, aktiv: ort.id, wahl, sitzung, amTablet: !!zurueck, v, ziel: ort.ziel };
+  const [kamera, setKamera] = useState(false);
+  const r: Rahmen = { punkte, aktiv: ort.id, wahl, sitzung, amTablet: !!zurueck, v, ziel: ort.ziel, scannen: zurueck || !kameraDa() ? undefined : () => setKamera(true) };
   const letzte = useRef(r); letzte.current = r;
   useScan((f) => { const z = zielAus(f); if (z) letzte.current.wahl(...z); }); // Scannen geht überall: Es öffnet, was der Code meint. Seiten mit eigenem Scannen gehen vor
   useEffect(() => (zurueck ? undefined : scannerHoeren((s) => gescannt(s.code, letzte.current.v.lage))), []); // am Tablet hört schon der Kiosk zu
-  const k = ort.n;
-  switch (ort.id) {
+  const gelesen = (code: string) => { const f = finden(code, v.lage); gescannt(code, v.lage); return f ? `Gelesen: ${f.art === 'box' ? f.box.name : f.art === 'gegenstand' ? f.gegenstand.name : f.art === 'packliste' ? f.packliste.name : platzText(f.platz, v.lage.lager) ?? code}. Fürs nächste Mal kurz wegschwenken.` : `Gelesen: ${code.slice(0, 30)}. Diesen Code kennt die App noch nicht.`; };
+  return <><Seite r={r} n={ort.n} ansehen={() => { void auffrischen(); wahl('gegenstaende'); }} />{kamera && <Kamera gelesen={gelesen} zu={() => setKamera(false)} />}</>;
+}
+function Seite({ r, n: k, ansehen }: { r: Rahmen; n: number; ansehen: () => void }) {
+  switch (r.aktiv) {
     case 'boxen': return <Boxen key={k} r={r} />;
     case 'gegenstaende': return <Gegenstaende key={k} r={r} />;
     case 'packlisten': return <Packlisten key={k} r={r} />;
@@ -54,8 +60,8 @@ export function Verwaltung({ sitzung, abmelden, zurueck }: { sitzung: Sitzung; a
     case 'sicherung': return <Sicherungen key={k} r={r} />;
     case 'einstellungen': return <Einstellungen key={k} r={r} />;
     case 'geraete': return <Geraete rahmen={r} />;
-    case 'zugaenge': return <Zugaenge rahmen={r} ich={sitzung.konto} />;
-    case 'einlesen': return <Einlesen rahmen={r} sitzung={sitzung} ansehen={() => { void auffrischen(); wahl('gegenstaende'); }} />;
+    case 'zugaenge': return <Zugaenge rahmen={r} ich={r.sitzung.konto} />;
+    case 'einlesen': return <Einlesen rahmen={r} sitzung={r.sitzung} ansehen={ansehen} />;
     default: return <Uebersicht key={k} r={r} />;
   }
 }

@@ -80,6 +80,20 @@ describe('Bestand verwalten', () => {
     expect((await tu(team, 'POST v1/eintraege', { art: 'anleitung', inhalt: { titel: ' ' } })).s).toBe(400);
     expect((await tu(team, 'POST v1/eintraege', { art: 'vormerkung', inhalt: {} })).s).toBe(400);
   });
+  test('Zu zweit zählen: jeder schickt nur seine Zahlen, Widersprüche überschreiben nichts', async () => {
+    const lauf = async () => { const e = (await verwaltung()).eintraege.find((x: any) => x.art === 'inventur'); return { ...e, ...JSON.parse(e.inhalt) }; };
+    const i = await lauf(); const z = (g: Geraet, gezaehlt: unknown) => tu(g, 'POST v1/zaehlen', { inventur: i.id, gezaehlt });
+    expect((await z(team, [{ id: 1, menge: 3, vorher: null }])).o.anders).toEqual([]);
+    expect((await z(leitung, [{ id: 2, menge: 5, vorher: null }, { id: 1, menge: 3, vorher: null }])).o.anders).toEqual([]); // gleich gezählt ist kein Widerspruch
+    expect((await z(leitung, [{ id: 1, menge: 4, vorher: null }, { id: 3, menge: 1, vorher: null }])).o.anders).toEqual([{ id: 1, menge: 3 }]);
+    expect((await lauf()).gezaehlt).toEqual([{ id: 1, menge: 3 }, { id: 2, menge: 5 }, { id: 3, menge: 1 }]);
+    expect((await z(leitung, [{ id: 1, menge: 4, vorher: 3 }])).o.anders).toEqual([]);
+    for (const falsch of [[], 'x', [{ id: 1 }], [{ id: 1, menge: -1 }], [{ id: 1, menge: 2, vorher: 'x' }]]) expect((await z(team, falsch)).s).toBe(400);
+    expect((await tu(tablet, 'POST v1/zaehlen', { inventur: i.id, gezaehlt: [{ id: 1, menge: 1 }] })).s).toBe(403);
+    const ende = (fassung: number) => tu(team, `PUT v1/eintraege/${i.id}`, { art: 'inventur', fassung, inhalt: { status: 'abgeschlossen' } });
+    expect((await ende(i.fassung)).o.art).toBe('veraltet'); expect((await ende((await lauf()).fassung)).s).toBe(200);
+    expect(await z(team, [{ id: 2, menge: 1, vorher: 5 }])).toMatchObject({ s: 409, o: { art: 'abgeschlossen' } }); expect((await lauf()).gezaehlt).toHaveLength(3);
+  });
   test('Statistik zählt ohne Namen', async () => {
     const s = (await team.ruf('GET v1/statistik?von=2020-01-01&bis=2099-12-31')).o;
     expect(s.zahlen).toMatchObject({ ausleihen: 1, stueck: 1, schaeden: 0 }); expect(s.beliebt[0].name).toBe('Trommel'); expect(JSON.stringify(s)).not.toContain('geheim');

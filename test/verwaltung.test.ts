@@ -19,7 +19,7 @@ const seite = async (p: Page, name: string, kiosk = false) => {
 const knopf = (p: Page, name: string | RegExp) => p.getByRole('button', { name, exact: typeof name === 'string' });
 const reiter = (p: Page, name: string) => p.getByRole('tab', { name, exact: true }).click();
 const weg = (p: Page) => p.getByRole('dialog').waitFor({ state: 'detached' });
-const menue = (p: Page, name: string) => p.locator('.menue').getByRole('button', { name, exact: true }).click();
+const menue = async (p: Page, name: string) => { const m = p.locator('.menue').getByRole('button', { name: /^Menü/ }); if (await m.isVisible() && await m.getAttribute('aria-expanded') === 'false') await m.click(); await p.locator('.menue').getByRole('button', { name, exact: true }).click(); };
 const gut = (p: Page, text: string | RegExp) => p.locator('.hinweis.gut').getByText(text).waitFor();
 const scannen = (p: Page, code: string) => p.keyboard.type(`${code}\n`);
 const anmelden = async (p: Page, name: string, passwort: string, geraet: string) => { await p.getByLabel('Benutzername').fill(name); await p.getByLabel('Passwort').fill(passwort); await p.getByLabel(/Wie heißt dieses Gerät/).fill(geraet); await knopf(p, 'Gerät anmelden').click(); };

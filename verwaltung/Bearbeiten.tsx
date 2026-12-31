@@ -3,30 +3,36 @@ import { useState } from 'preact/hooks';
 import { useOffen, type Mehr, type Prueftermin, type VBox, type VGegenstand } from '../abgleich/verwaltung.ts';
 import { Auswahl, Bild, Chip, DateiFeld, Feld, Fenster, Hinweis, Knopf, Reiter, Zeile } from '../bausteine/index.tsx';
 import { buchSuchen, doseName, doseZuCode, dosenLaden, dosenSuchen, filmBeschreibung, filmSuchen, FSK, holen, isbn, MARKEN, MEDIEN, type Buch, type Dose, type Farbe, type Film, type FilmFund } from '../kern/medien.ts';
+import { platzText } from '../kern/regeln.ts';
 import { foto, tag, useScan } from '../kiosk/gemeinsam.tsx';
-import { boxWahl, fotoHochladen, platzWahl, useTun, type Rahmen } from './gemeinsam.tsx';
+import { boxWahl, fotoHochladen, Kameraknopf, platzWahl, useGemeinsam, useTun, type Rahmen } from './gemeinsam.tsx';
 
 /** Alles als Text, wie es im Feld steht. Umgewandelt wird erst beim Speichern */
 const alsZahl = (t: string, was: string): number | null => { if (!t.trim()) return null; const n = Number(t.trim().replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); if (!Number.isFinite(n) || n < 0) throw new Error(`${was}: Tragt bitte eine Zahl ein.`); return n; };
 const ganz = (t: string, was: string) => { const n = alsZahl(t, was); if (n !== null && !Number.isInteger(n)) throw new Error(`${was}: Tragt bitte eine ganze Zahl ein.`); return n; };
+const ZUSTAND = [['verfuegbar', 'in Ordnung'], ['defekt', 'defekt'], ['ausgemustert', 'ausgemustert']] as const;
 const voll = <T extends object>(o: T): T | null => { const x = Object.fromEntries(Object.entries(o).filter(([, w]) => w !== undefined && w !== null && w !== '')); return Object.keys(x).length ? (x as T) : null; };
 const jaNein = (name: string, an: boolean, setzen: (b: boolean) => void) => <div class="reihe"><span class="dehnen">{name}</span><Chip an={an} onClick={() => setzen(true)}>Ja</Chip><Chip an={!an} onClick={() => setzen(false)}>Nein</Chip></div>;
 
-function anfang(x: VBox | VGegenstand | null) {
+function anfang(x: VBox | VGegenstand | null, notiz: string) {
   const g = x && 'gesamtzahl' in x ? x : null; const m: Mehr = x?.mehr ?? {};
   return {
     name: x?.name ?? '', zahl: String(g?.gesamtzahl ?? 1), liegt: g?.box ? `B:${g.box}` : x?.platz ?? '', status: g?.status ?? 'verfuegbar', code: x?.code ?? '', eigenerCode: !x || !!x.code, beschreibung: g?.beschreibung ?? '', foto: x?.foto ?? null, unterwegs: g?.unterwegs ?? true,
     art: (m.art ?? '') as '' | 'buch' | 'film' | 'spray', buch: { ...m.buch } as Buch, seiten: String(m.buch?.seiten ?? ''), film: { ...m.film } as Film, dauer: String(m.film?.dauer ?? ''), farbe: { ...m.farbe } as Farbe,
-    pruefungen: m.pruefungen ?? ([] as Prueftermin[]), anschaffung: m.anschaffung ?? '', preis: m.preis === undefined ? '' : String(m.preis).replace('.', ','), mg: m.foerderer_id ? String(m.foerderer_id) : '', verbrauch: !!m.verbrauch, mindest: String(m.mindestbestand ?? ''),
+    pruefungen: m.pruefungen ?? ([] as Prueftermin[]), anschaffung: m.anschaffung ?? '', preis: m.preis === undefined ? '' : String(m.preis).replace('.', ','), mg: m.foerderer_id ? String(m.foerderer_id) : '', verbrauch: !!m.verbrauch, mindest: String(m.mindestbestand ?? ''), notiz,
   };
 }
 type Form = ReturnType<typeof anfang>;
+const NAMEN: Partial<Record<keyof Form, string>> = { name: 'Den Namen', zahl: 'Die Anzahl', liegt: 'Den Platz', status: 'Den Zustand', code: 'Den Barcode', beschreibung: 'Die Beschreibung', foto: 'Das Foto', unterwegs: '„Darf es aus dem Haus?“', art: 'Die Art', buch: 'Angaben zum Buch', film: 'Angaben zum Film', farbe: 'Angaben zur Farbe', pruefungen: 'Einen Prüftermin', anschaffung: '„Gekauft am“', preis: 'Den Preis', mg: '„Bezahlt von“', verbrauch: '„Wird es aufgebraucht?“', mindest: '„Mindestens da sein sollten“', notiz: 'Die Notiz' };
 
 export function Bearbeiten({ r, art, x, zu }: { r: Rahmen; art: 'box' | 'gegenstand'; x: VBox | VGegenstand | null; zu: (id?: number) => void }) {
   const { v, sitzung } = r; const istBox = art === 'box'; const tun = useTun(sitzung);
-  const [stand, setStand] = useState(x); const [f, setF] = useState<Form>(() => anfang(x)); const [notiz, setNotiz] = useState<string | null>(null); const [seite, setSeite] = useState('Allgemein'); const [suche, setSuche] = useState('');
-  const setzen = (neu: Partial<Form>) => setF((a) => ({ ...a, ...neu })); const geheim = useOffen<{ anmerkungen?: string }>(stand ? [stand] : [], sitzung.schluessel).get(stand?.zu ?? '');
-  const notizText = notiz ?? geheim?.anmerkungen ?? ''; const g = stand && 'gesamtzahl' in stand ? stand : null;
+  const [seite, setSeite] = useState('Allgemein'); const [suche, setSuche] = useState('');
+  const stand = x && ((istBox ? v.boxen : v.gegenstaende).find((y) => y.id === x.id) ?? x); const g = stand && 'gesamtzahl' in stand ? stand : null;
+  const geheim = useOffen<{ anmerkungen?: string }>(stand ? [stand] : [], sitzung.schluessel).get(stand?.zu ?? ''); const zu1 = !!stand?.geheim && !!sitzung.schluessel && !geheim; // die Notiz ist noch nicht geöffnet
+  const wo = (l: string) => (l.startsWith('B:') ? v.lage.boxen.get(Number(l.slice(2)))?.name : platzText(l, v.lage.lager)) ?? 'kein Platz';
+  const gem = useGemeinsam<Form>({ fassung: x?.fassung ?? 0, form: anfang(x, '') }, stand && !zu1 ? { fassung: stand.fassung, form: anfang(stand, geheim?.anmerkungen ?? '') } : undefined, (p) => NAMEN[p[0] as keyof Form], (p, m) => (p[0] === 'liegt' ? wo(String(m)) : p[0] === 'status' ? ZUSTAND.find(([k]) => k === m)?.[1] : p[0] === 'mg' ? v.mittelgeber.find((y) => String(y.id) === m)?.name ?? 'Eigene Mittel' : p[0] === 'foto' || p[0] === 'pruefungen' ? '' : undefined));
+  const { f, setF, setzen } = gem;
   // ---------- Nachschlagen ----------
   const [filme, setFilme] = useState<FilmFund[] | null>(null); const [dosen, setDosen] = useState<Dose[]>([]);
   const buchHolen = (code: string) => tun.los(async () => {
@@ -54,28 +60,23 @@ export function Bearbeiten({ r, art, x, zu }: { r: Rahmen; art: 'box' | 'gegenst
       buch: f.art === 'buch' ? voll({ ...f.buch, seiten: ganz(f.seiten, 'Seiten') ?? undefined }) : null, film: f.art === 'film' ? voll({ ...f.film, dauer: ganz(f.dauer, 'Dauer') ?? undefined }) : null, farbe: f.art === 'spray' ? voll(f.farbe) : null,
     }) };
     const code = f.code.trim() || (stand && !f.eigenerCode ? null : 'neu'); const inBox = f.liegt.startsWith('B:');
-    const d = { name: f.name, foto: f.foto, code, mehr, ...(istBox ? { platz: f.liegt || null } : { gesamtzahl: /^\d+$/.test(f.zahl.trim()) ? Number(f.zahl) : -1, status: f.status, box: inBox ? Number(f.liegt.slice(2)) : null, platz: inBox ? null : f.liegt || null, beschreibung: f.beschreibung || null, unterwegs: f.unterwegs }), ...(stand ? { fassung: stand.fassung } : {}) };
-    const mitNotiz = notiz !== null && notiz.trim() !== (geheim?.anmerkungen ?? '') ? { inhalt: voll({ ...geheim, anmerkungen: notiz.trim() }) } : undefined;
+    const d = { name: f.name, foto: f.foto, code, mehr, ...(istBox ? { platz: f.liegt || null } : { gesamtzahl: /^\d+$/.test(f.zahl.trim()) ? Number(f.zahl) : -1, status: f.status, box: inBox ? Number(f.liegt.slice(2)) : null, platz: inBox ? null : f.liegt || null, beschreibung: f.beschreibung || null, unterwegs: f.unterwegs }), ...(stand ? { fassung: gem.fassung } : {}) };
+    const mitNotiz = f.notiz.trim() !== gem.alt.notiz.trim() ? { inhalt: voll({ ...geheim, anmerkungen: f.notiz.trim() }) } : undefined;
     const weg = istBox ? 'boxen' : 'gegenstaende';
-    const a = await tun.senden<{ box?: { id: number }; gegenstand?: { id: number } }>(stand ? `PUT ${weg}/${stand.id}` : `POST ${weg}`, d, mitNotiz);
+    const a = await gem.sicher(() => tun.senden<{ box?: { id: number }; gegenstand?: { id: number } }>(stand ? `PUT ${weg}/${stand.id}` : `POST ${weg}`, d, mitNotiz));
     zu((a.box ?? a.gegenstand)!.id);
   });
-  // Hat inzwischen jemand anderes geändert, zeigt das Formular den neuen Stand
-  const [veraltet, setVeraltet] = useState(false);
-  const klick = async () => { setVeraltet(false); if (!(await speichern())) setVeraltet(true); };
-  const neuer = stand && (istBox ? v.boxen : v.gegenstaende).find((y) => y.id === stand.id);
-  if (veraltet && neuer && stand && neuer.fassung !== stand.fassung && tun.fehler.startsWith('Jemand anderes')) { setStand(neuer); setF(anfang(neuer)); setNotiz(null); setVeraltet(false); }
 
   const termin = (i: number, neu: Partial<Prueftermin> | null) => setzen({ pruefungen: neu ? f.pruefungen.map((p, j) => (j === i ? { ...p, ...neu } : p)) : f.pruefungen.filter((_, j) => j !== i) });
   const geprueft = (i: number) => { const p = f.pruefungen[i]!; const d = new Date(`${tag(0)}T12:00:00`); const t = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + (p.intervall_monate || 12)); d.setDate(Math.min(t, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); termin(i, { faellig: tag(0, d) }); };
   const reiter = istBox ? ['Allgemein', 'Prüftermine'] : ['Allgemein', 'Details', 'Prüftermine', 'Mehr'];
-  return <Fenster breit titel={stand ? `${istBox ? 'Box' : 'Gegenstand'} bearbeiten` : istBox ? 'Neue Box' : 'Neuer Gegenstand'} fuss={<><Knopf aus={tun.laeuft} onClick={() => zu()}>Abbrechen</Knopf><Knopf art="tat" aus={tun.laeuft} onClick={klick}>Speichern</Knopf></>}>
-    <div class="felder">{tun.anzeige}<Reiter namen={reiter} aktiv={seite} wahl={setSeite} />
+  return <Fenster breit titel={stand ? `${istBox ? 'Box' : 'Gegenstand'} bearbeiten` : istBox ? 'Neue Box' : 'Neuer Gegenstand'} fuss={<><Knopf aus={tun.laeuft} onClick={() => zu()}>Abbrechen</Knopf><Knopf art="tat" aus={tun.laeuft} onClick={speichern}>Speichern</Knopf></>}>
+    <div class="felder">{tun.anzeige}{gem.anzeige}<Reiter namen={reiter} aktiv={seite} wahl={setSeite} />
       {seite === 'Allgemein' && <div class="paar"><div class="felder"><Feld name="Name" wert={f.name} setzen={(name) => setzen({ name })} />
         {!istBox && <Feld name="Wie viele habt ihr?" art="number" wert={f.zahl} setzen={(zahl) => setzen({ zahl })} hilfe={g?.ausgeliehen ? `Davon sind gerade ${g.ausgeliehen} ausgeliehen.` : undefined} />}
         <Auswahl name="Wo liegt es?" leer="Noch kein Platz" wert={f.liegt} setzen={(liegt) => setzen({ liegt })} wahl={istBox ? platzWahl(v) : [...boxWahl(v), ...platzWahl(v)]} />
-        {!istBox && <div class="reihe"><span class="dehnen">Zustand</span>{([['verfuegbar', 'in Ordnung'], ['defekt', 'defekt'], ['ausgemustert', 'ausgemustert']] as const).map(([s, n]) => <Chip key={s} an={f.status === s} onClick={() => setzen({ status: s })}>{n}</Chip>)}</div>}</div>
-        <div class="felder"><Feld name="Barcode" wert={f.code} platzhalter={stand ? 'keiner' : 'wird von selbst vergeben'} setzen={(code) => setzen({ code, eigenerCode: false })} hilfe={stand?.code ? 'Ändert ihr ihn, gilt das alte Etikett nicht mehr.' : 'Leer lassen oder den Code vom Hersteller scannen.'} />
+        {!istBox && <div class="reihe"><span class="dehnen">Zustand</span>{ZUSTAND.map(([s, n]) => <Chip key={s} an={f.status === s} onClick={() => setzen({ status: s })}>{n}</Chip>)}</div>}</div>
+        <div class="felder"><Feld name="Barcode" wert={f.code} platzhalter={stand ? 'keiner' : 'wird von selbst vergeben'} setzen={(code) => setzen({ code, eigenerCode: false })} hilfe={stand?.code ? 'Ändert ihr ihn, gilt das alte Etikett nicht mehr.' : 'Leer lassen oder den Code vom Hersteller scannen.'} /><Kameraknopf r={r} />
           {stand && !istBox && !f.code && <Knopf onClick={() => setzen({ eigenerCode: !f.eigenerCode })}>{f.eigenerCode ? 'Bekommt beim Speichern einen Barcode' : 'Neuen Barcode vergeben'}</Knopf>}
           <DateiFeld name="Foto" endungen="image/*" setzen={(d) => d && void tun.los(async () => { setzen({ foto: await fotoHochladen(d) }); return 'Das Foto ist da. Zum Übernehmen noch speichern.'; })} />
           {f.foto && <div class="reihe"><Bild symbol="teil" foto={foto(f.foto)} /><Knopf onClick={() => setzen({ foto: null })}>Foto entfernen</Knopf></div>}</div></div>}
@@ -98,9 +99,9 @@ export function Bearbeiten({ r, art, x, zu }: { r: Rahmen; art: 'box' | 'gegenst
         {jaNein('Nach dem Termin nicht mehr ausleihen?', !!p.sperren, (b) => termin(i, { sperren: b }))}<div class="reihe"><Knopf dehnen onClick={() => geprueft(i)}>Heute geprüft</Knopf><Knopf dehnen onClick={() => termin(i, null)}>Termin entfernen</Knopf></div></div>)}
         {!f.pruefungen.length && <p class="leise">Noch kein Prüftermin. Nützlich für Elektrogeräte, Leitern oder Verbandkästen.</p>}
         <Knopf onClick={() => setzen({ pruefungen: [...f.pruefungen, { id: crypto.randomUUID().slice(0, 8), bezeichnung: '', faellig: tag(365), intervall_monate: 12, sperren: false }] })}>Prüftermin dazu</Knopf>
-        {istBox && <Mittelgeberwahl r={r} f={f} setzen={setzen} />}{istBox && <Notizfeld r={r} text={notizText} setzen={setNotiz} />}</>}
+        {istBox && <Mittelgeberwahl r={r} f={f} setzen={setzen} />}{istBox && <Notizfeld r={r} text={f.notiz} setzen={(notiz) => setzen({ notiz })} />}</>}
       {seite === 'Mehr' && <div class="paar"><div class="felder"><Feld name="Gekauft am" art="date" wert={f.anschaffung} setzen={(anschaffung) => setzen({ anschaffung })} /><Feld name="Preis je Stück in Euro" wert={f.preis} setzen={(preis) => setzen({ preis })} /><Mittelgeberwahl r={r} f={f} setzen={setzen} /></div>
-        <div class="felder">{jaNein('Wird es aufgebraucht?', f.verbrauch, (verbrauch) => setzen({ verbrauch }))}<Feld name="Mindestens da sein sollten" art="number" wert={f.mindest} setzen={(mindest) => setzen({ mindest })} hilfe="Sind es weniger, erinnert euch die Übersicht." />{jaNein('Darf es aus dem Haus?', f.unterwegs, (unterwegs) => setzen({ unterwegs }))}<Notizfeld r={r} text={notizText} setzen={setNotiz} /></div></div>}
+        <div class="felder">{jaNein('Wird es aufgebraucht?', f.verbrauch, (verbrauch) => setzen({ verbrauch }))}<Feld name="Mindestens da sein sollten" art="number" wert={f.mindest} setzen={(mindest) => setzen({ mindest })} hilfe="Sind es weniger, erinnert euch die Übersicht." />{jaNein('Darf es aus dem Haus?', f.unterwegs, (unterwegs) => setzen({ unterwegs }))}<Notizfeld r={r} text={f.notiz} setzen={(notiz) => setzen({ notiz })} /></div></div>}
     </div></Fenster>;
 }
 const Mittelgeberwahl = ({ r, f, setzen }: { r: Rahmen; f: Form; setzen: (n: Partial<Form>) => void }) => <Auswahl name="Bezahlt von" leer="Eigene Mittel" wert={f.mg} setzen={(mg) => setzen({ mg })} wahl={r.v.mittelgeber.map((m) => ({ wert: String(m.id), name: [m.name, m.jahr].filter(Boolean).join(', ') }))} hilfe="Mittelgeber legt ihr unter „Auswertung“ an." />;

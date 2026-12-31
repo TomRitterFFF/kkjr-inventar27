@@ -33,6 +33,7 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `GET verwaltung` | team | Zusätze zum Bestand, Packlisten, Mittelgeber, Inventuren, Wünsche, Meldungen, offene Ausleihen, Einstellungen |
 | `GET verlauf`, `GET historie`, `GET statistik`, `GET unterschrift` | team | `vor, gegenstand` · `art, id` · `von, bis` · `vorgang` |
 | `POST`/`PUT boxen`, `gegenstaende`, `eintraege` | team | Anlegen und ändern, Ändern mit `/<id>` und `fassung`. Den Barcode vergibt der Server, wenn keiner angegeben ist |
+| `POST zaehlen` | team | `inventur, gezaehlt: [{id, menge, vorher}]`, nur die eigenen Zahlen. `vorher` ist die Zahl, die das Gerät kannte (`null` = keine). Steht inzwischen eine andere da, bleibt sie und kommt unter `anders` zurück |
 | `POST loeschen` | team | `art, id, fassung`. Geht nur, wenn nichts mehr daran hängt |
 | `POST umraeumen`, `POST etikettiert` | team | `boxen, gegenstaende` und `platz` oder `box` · `boxen, gegenstaende, packlisten` |
 | `POST verlaengern`, `POST absagen`, `POST erledigt` | team | `vorgang, bis` · `vormerkung` · `art, id, offen` |

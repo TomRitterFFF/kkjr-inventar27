@@ -21,6 +21,7 @@ export function messen(wurzel, { kiosk = true, breit = true } = {}) {
     const kasten = e.parentElement && e.parentElement.closest('.fenster, .karte, .fuss');
     if (kasten && r.left < kasten.getBoundingClientRect().left - 1) fehler.push(`ragt links heraus: ${name(e)}`);
     if (breit && e.matches('.inhalt, .karte, .fenster, .seite') && (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)) fehler.push(`Inhalt passt nicht: ${e.className}`);
+    if (e.matches('button') && e.scrollWidth > e.clientWidth + 1) fehler.push(`Text passt nicht in den Knopf: ${name(e)}`);
     if (e.matches('button, input, textarea, select, a')) {
       const min = kiosk ? 48 : 44;
       if (Math.round(r.height) < min) fehler.push(`zu klein zum Antippen (${Math.round(r.height)} px): ${name(e)}`);

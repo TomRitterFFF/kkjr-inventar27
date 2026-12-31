@@ -18,7 +18,7 @@ das Team verwaltet am Laptop oder Smartphone, alle sehen den Katalog.
 | 3 | Import der alten Daten | fertig |
 | 4 | Tablet: Ausleihen, Zurückgeben, Katalog, Kalender, Notbetrieb | gebaut, Probe am echten Tablet steht aus |
 | 5 | Verwaltung: Bestand, Etiketten, Inventur, Auswertung, Sicherung, auch am Tablet hinter einer PIN | gebaut, Probe mit echtem Etikettendrucker steht aus |
-| 6 | Im Haus | |
+| 6 | Im Haus: Laptop, Smartphone und Tablet gleichzeitig, Scannen mit der Handykamera | gebaut, Probe mit echten Handys steht aus |
 | 7 | Von unterwegs | |
 | 8 | Generalprobe, danach 1.0 | |
 

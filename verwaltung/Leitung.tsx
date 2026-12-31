@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Rolle } from '../abgleich/ablage.ts';
 import { lesen, senden, zugangSpeichern } from '../abgleich/server.ts';
-import { Chip, Feld, Fenster, Hinweis, Kennzeichen, Knopf, Rueckfrage, Steckbrief, VerwaltungsSeite, Zeile, type MenuePunkt } from '../bausteine/index.tsx';
+import { Chip, Feld, Fenster, Hinweis, Karte, Kennzeichen, Knopf, Rueckfrage, Steckbrief, VerwaltungsSeite, Zeile, type MenuePunkt } from '../bausteine/index.tsx';
+import { QrCode } from '../bausteine/QrCode.tsx';
 import { ZIEL_TAGE } from '../geraet/dauerlauf.ts';
 import type { Bericht } from '../geraet/laufen.ts';
 import { TEIL_NAMEN, TEILE, type Teil } from '../geraet/merken.ts';
@@ -52,6 +53,7 @@ export function Geraete({ rahmen }: { rahmen: Seitenrahmen }) {
 
 interface Konto { name: string; rolle: Rolle; liestNamen: boolean }
 export function Zugaenge({ rahmen, ich }: { rahmen: Seitenrahmen; ich: string }) {
+  const adresse = `${location.host}${location.pathname}`.replace(/\/(index\.html)?$/, '');
   const [konten, setKonten] = useState<Konto[]>([]);
   const [offen, setOffen] = useState<Konto | 'neu' | null>(null);
   const [fehler, setFehler] = useState('');
@@ -60,7 +62,8 @@ export function Zugaenge({ rahmen, ich }: { rahmen: Seitenrahmen; ich: string })
   return (
     <VerwaltungsSeite {...rahmen} titel="Zugänge" text="Wer sich anmelden darf. Ein Zugang für alle Tablets reicht." oben={<Knopf art="tat" onClick={() => setOffen('neu')}>Neuer Zugang</Knopf>} fenster={offen && <ZugangFenster k={offen === 'neu' ? null : offen} ich={ich} zu={() => { setOffen(null); void laden(); }} />}>
       {fehler && <Hinweis art="gefahr">{fehler}</Hinweis>}
-      <div class="liste">{konten.map((k) => <Zeile key={k.name} symbol="person" titel={k.name} text={ROLLEN[k.rolle]} rechts={<><Kennzeichen>{k.liestNamen ? 'sieht Namen' : 'sieht keine Namen'}</Kennzeichen><Knopf onClick={() => setOffen(k)}>Passwort ändern</Knopf></>} />)}</div>
+      <div class="spalten"><div class="liste">{konten.map((k) => <Zeile key={k.name} symbol="person" titel={k.name} text={ROLLEN[k.rolle]} rechts={<><Kennzeichen>{k.liestNamen ? 'sieht Namen' : 'sieht keine Namen'}</Kennzeichen><Knopf onClick={() => setOffen(k)}>Passwort ändern</Knopf></>} />)}</div>
+        <Karte><h2>So kommt ihr am Laptop oder Handy hinein</h2><div class="liste"><ol class="absatz"><li>Öffnet im Browser die Adresse <b>{adresse}</b> oder fotografiert den Code ab.</li><li>Meldet euch mit einem Team-Zugang an, nicht mit der PIN vom Tablet.</li><li>Am Handy: Wählt im Menü des Browsers „Zum Startbildschirm“. Dann öffnet es sich wie eine App.</li></ol><QrCode text={`https://${adresse}`} name="Adresse zum Abfotografieren" /><p class="leise">Ein Handy ist weg? Sperrt es sofort unter „Geräte“.</p></div></Karte></div>
     </VerwaltungsSeite>
   );
 }

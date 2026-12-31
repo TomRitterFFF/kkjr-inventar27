@@ -8,7 +8,7 @@ import { Chip, Feld, Hinweis, Karte, Knopf, PinFeld, Reiter } from '../bausteine
 import { Vertragsblatt } from '../bausteine/Vertragsblatt.tsx';
 import { uhrzeit } from '../abgleich/warteschlange.ts';
 import { tag } from '../kiosk/gemeinsam.tsx';
-import { useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
+import { useGemeinsam, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
 
 type Teil = { r: Rahmen; oben: preact.ComponentChildren };
 export function Einstellungen({ r }: { r: Rahmen }) {
@@ -31,12 +31,18 @@ function Mails({ r, oben }: Teil) {
   return <VSeite r={r} tun={tun} titel="Einstellungen" text="Mails ans Team. Sie enthalten nie Namen.">{oben}<Karte><Feld mehrzeilig name="An welche Adressen?" platzhalter="Eine Adresse je Zeile" wert={an} setzen={setAn} hilfe="Höchstens fünf. Leer lassen, wenn keine Mails kommen sollen." /><b>Worüber?</b><div class="umbruch">{WAS.map(([w, t]) => <Chip key={w} an={was.includes(w)} onClick={() => setWas(was.includes(w) ? was.filter((x) => x !== w) : [...was, w])}>{t}</Chip>)}</div>
     <div class="reihe"><Knopf aus={!da || tun.laeuft} onClick={probe}>Probe-Mail schicken</Knopf><span class="dehnen" /><Knopf art="tat" aus={!da || tun.laeuft} onClick={speichern}>Speichern</Knopf></div></Karte></VSeite>;
 }
+type Voll = Vertrag & Record<string, unknown>;
 function Leihvertrag({ r, oben }: Teil) {
-  const tun = useTun(r.sitzung); const alt = r.v.einstellungen.vertrag; const [d, setD] = useState<(Vertrag & Record<string, unknown>) | null>(null); const setzen = (n: Partial<Vertrag>) => setD((x) => x && { ...x, ...n });
-  useEffect(() => { if (r.v.da) void vertragLesen(alt?.geheim, r.sitzung.schluessel).then(setD, () => tun.setFehler('Der gespeicherte Leihvertrag lässt sich nicht öffnen.')); }, [r.v.da, alt?.geheim]);
-  const speichern = () => tun.los(async () => { await tun.senden('PUT einstellungen', { name: 'vertrag', fassung: alt?.fassung ?? 0 }, { inhalt: { wert: { ...d!, organisation: d!.organisation.trim() || VERTRAG.organisation } }, zu: 'einstellung:vertrag' }); return 'Der Leihvertrag gilt ab der nächsten Ausleihe.'; });
-  const probe = () => void drucken(<Vertragsblatt vertrag={d!} name="Max Beispiel" datum={uhrzeit()} bis={tag(7)} zeilen={[{ menge: 2, name: 'Fußball', code: 'ART-0000', box: 'Spielekiste' }]} />);
-  return <VSeite r={r} tun={tun} titel="Einstellungen" text="Was Ausleihende unterschreiben.">{oben}{!r.sitzung.schluessel ? <Hinweis>Dafür braucht ihr einen Zugang, der Namen sieht.</Hinweis> : d && <Karte><div class="liste">
+  const alt = r.v.einstellungen.vertrag; const [offen, setOffen] = useState<{ fassung: number; form: Voll } | null>(null); const [fehler, setFehler] = useState(false);
+  useEffect(() => { if (r.v.da) void vertragLesen(alt?.geheim, r.sitzung.schluessel).then((x) => setOffen({ fassung: alt?.fassung ?? 0, form: x }), () => setFehler(true)); }, [r.v.da, alt?.geheim, alt?.fassung]);
+  return offen && r.sitzung.schluessel ? <VertragFormular r={r} oben={oben} offen={offen} /> : <VSeite r={r} titel="Einstellungen" text="Was Ausleihende unterschreiben.">{oben}{!r.sitzung.schluessel ? <Hinweis>Dafür braucht ihr einen Zugang, der Namen sieht.</Hinweis> : fehler && <Hinweis art="gefahr">Der gespeicherte Leihvertrag lässt sich nicht öffnen.</Hinweis>}</VSeite>;
+}
+const ANGABEN: Record<string, string> = { organisation: 'Den Namen eurer Organisation', anschrift: 'Die Anschrift', bedingungen: 'Die Bedingungen', aktiv: '„Wie wird unterschrieben?“', unterschriftArt: '„Wie wird unterschrieben?“' };
+function VertragFormular({ r, oben, offen }: Teil & { offen: { fassung: number; form: Voll } }) {
+  const tun = useTun(r.sitzung); const gem = useGemeinsam<Voll>(offen, offen, (k) => ANGABEN[k[0]!], (k) => (k[0] === 'aktiv' || k[0] === 'unterschriftArt' ? '' : undefined)); const d = gem.f; const setzen = (n: Partial<Vertrag>) => gem.setzen(n);
+  const speichern = () => tun.los(async () => { const a = await gem.sicher(() => tun.senden('PUT einstellungen', { name: 'vertrag', fassung: gem.fassung }, { inhalt: { wert: { ...d, organisation: d.organisation.trim() || VERTRAG.organisation } }, zu: 'einstellung:vertrag' })); gem.fertig(a.fassung); return 'Der Leihvertrag gilt ab der nächsten Ausleihe.'; });
+  const probe = () => void drucken(<Vertragsblatt vertrag={d} name="Max Beispiel" datum={uhrzeit()} bis={tag(7)} zeilen={[{ menge: 2, name: 'Fußball', code: 'ART-0000', box: 'Spielekiste' }]} />);
+  return <VSeite r={r} tun={tun} titel="Einstellungen" text="Was Ausleihende unterschreiben.">{oben}{gem.anzeige}{<Karte><div class="liste">
     <div class="reihe"><span class="dehnen">Wie wird unterschrieben?</span><Chip an={!d.aktiv} onClick={() => setzen({ aktiv: false })}>Gar nicht</Chip><Chip an={d.aktiv && d.unterschriftArt !== 'papier'} onClick={() => setzen({ aktiv: true, unterschriftArt: 'tablet' })}>Mit dem Finger am Tablet</Chip><Chip an={d.aktiv && d.unterschriftArt === 'papier'} onClick={() => setzen({ aktiv: true, unterschriftArt: 'papier' })}>Auf Papier</Chip></div>
     <div class="paar"><Feld name="Name eurer Organisation" wert={d.organisation} setzen={(organisation) => setzen({ organisation })} /><Feld mehrzeilig name="Anschrift" wert={d.anschrift} setzen={(anschrift) => setzen({ anschrift })} /></div><Feld mehrzeilig reihen={7} name="Bedingungen" wert={d.bedingungen} setzen={(bedingungen) => setzen({ bedingungen })} /></div>
     <div class="reihe unten"><Knopf onClick={probe}>Muster drucken</Knopf><span class="dehnen" /><Knopf art="tat" aus={tun.laeuft} onClick={speichern}>Speichern</Knopf></div></Karte>}</VSeite>;

@@ -1,5 +1,5 @@
 /* Ausleihen und Vormerken: vier Schritte, dieselbe Auswahl. Vormerken fragt nach dem Zeitraum und geht nur mit Verbindung */
-import qrcode from 'qrcode-generator';
+import { QrCode } from '../bausteine/QrCode.tsx';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { auffrischen, personen, vorschlaege, platzVon, woLiegt, type Fund, type Gegenstand, type Person } from '../abgleich/bestand.ts';
 import { auftragBauen, auftragSenden, KeineVerbindung, ServerAbsage, type Auftrag } from '../abgleich/server.ts';
@@ -135,7 +135,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
     <Seite bereich={vormerken ? 'stoebern' : undefined} mitte={<Schritte aktiv={4} />}><Geschafft titel={vormerken ? 'Ist vorgemerkt!' : 'Viel Spaß damit!'} text={vormerken ? `Hol es ${von === bis ? `am ${schoen(von)}` : `ab ${schoen(von)}`} hier ab.` : `${stueck(gesamt)} ausgeliehen. Bring ${gesamt === 1 ? 'es' : 'alles'} bitte bis ${schoen(bis)} zurück.`}>
       {fertig.papier && <Hinweis rechts={<Knopf symbol="druck" onClick={() => void drucken(<Vertragsblatt {...fertig.papier!} />)}>Noch einmal drucken</Knopf>}>Unterschreib bitte noch den Leihvertrag aus dem Drucker und gib ihn dem Team.</Hinweis>}
       {!fertig.gebucht && <Hinweis art="achtung">{NOCH_NICHT}</Hinweis>}
-      <FertigKnopf zurStartseite={zurStartseite} sekunden={vormerken ? ZEITEN.fertig : ZEITEN.fertigMitCode}>{!vormerken && <><QrCode text={fertig.termin} /><p>Mit dem Handy abfotografieren: Der Rückgabetag kommt in deinen Kalender.</p></>}</FertigKnopf></Geschafft></Seite>
+      <FertigKnopf zurStartseite={zurStartseite} sekunden={vormerken ? ZEITEN.fertig : ZEITEN.fertigMitCode}>{!vormerken && <><QrCode name="Code für deinen Kalender" text={fertig.termin} /><p>Mit dem Handy abfotografieren: Der Rückgabetag kommt in deinen Kalender.</p></>}</FertigKnopf></Geschafft></Seite>
   );
   const t = suche.trim().toLowerCase(); const passt = (...x: (string | null | undefined)[]) => !t || x.some((y) => y?.toLowerCase().includes(t));
   const ohneSchluessel = !sitzung.schluessel; const vorgeschlagen = vorschlaege(leute, name).filter((p) => p.name !== name).slice(0, 4);
@@ -179,10 +179,4 @@ export function termin(bis: string, positionen: { name: string; menge: number }[
   const ics = (t: string) => t.replace(/\\/g, '\\\\').replace(/[;,]/g, (c) => `\\${c}`).replace(/\r?\n/g, '\\n');
   let was = positionen.map((p) => `${p.menge}x ${p.name}`).join(', '); if (was.length > 160) was = `${was.slice(0, 157)}…`;
   return ['BEGIN:VEVENT', `SUMMARY:${ics(`${THEMA.kurz}: Ausgeliehenes zurückgeben`)}`, `DTSTART;VALUE=DATE:${bis.replace(/-/g, '')}`, `DTEND;VALUE=DATE:${tag(1, new Date(`${bis}T12:00:00`)).replace(/-/g, '')}`, `DESCRIPTION:${ics(was)}`, 'END:VEVENT'].join('\n');
-}
-function QrCode({ text }: { text: string }) {
-  const q = useMemo(() => { const x = qrcode(0, 'L'); x.addData(String.fromCharCode(...new TextEncoder().encode(text)), 'Byte'); x.make(); return x; }, [text]);
-  const n = q.getModuleCount(); let d = '';
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
-  return <svg class="qr" viewBox={`-2 -2 ${n + 4} ${n + 4}`} role="img" aria-label="Code für deinen Kalender" shape-rendering="crispEdges"><path d={d} /></svg>;
 }

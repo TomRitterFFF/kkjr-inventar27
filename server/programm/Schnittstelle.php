@@ -93,6 +93,7 @@ final class Schnittstelle {
       case 'PUT v1/boxen/*': $ich = $z->ich('team'); json(200, $v()->boxSpeichern((int) $ziel, angaben($box), $ich));
       case 'POST v1/eintraege': $ich = $z->ich('team'); json(201, $v()->eintragSpeichern(null, angaben($eintrag), $ich));
       case 'PUT v1/eintraege/*': $ich = $z->ich('team'); json(200, $v()->eintragSpeichern((int) $ziel, angaben($eintrag), $ich));
+      case 'POST v1/zaehlen': $ich = $z->ich('team'); json(200, $v()->zaehlen(angaben(['auftrag', 'inventur', 'gezaehlt']), $ich));
       case 'PUT v1/einstellungen': $ich = $z->ich('team'); json(200, $v()->einstellungSpeichern(angaben(['auftrag', 'fassung', 'name', 'inhalt', 'geheim']), $ich));
       case 'POST v1/bilder': $ich = $z->ich('team'); json(201, $v()->bildSpeichern(angaben(['auftrag', 'name', 'foto']), $ich));
       case 'POST v1/umraeumen': $ich = $z->ich('team'); json(200, $v()->umraeumen(angaben(['auftrag', 'platz', 'box', 'boxen', 'gegenstaende']), $ich));

@@ -3,19 +3,20 @@ import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import type { Sitzung } from '../abgleich/ablage.ts';
 import { platzVon, type Fund, type Gegenstand } from '../abgleich/bestand.ts';
-import { auftragBauen, auftragSenden, hochladen, KeineVerbindung, type Auftrag } from '../abgleich/server.ts';
+import { auftragBauen, auftragSenden, hochladen, KeineVerbindung, ServerAbsage, type Auftrag } from '../abgleich/server.ts';
 import { allesNachladen, type Verwaltungslage } from '../abgleich/verwaltung.ts';
 import { Hinweis, Karte, Knopf, VerwaltungsSeite, type MenuePunkt, type Wahl } from '../bausteine/index.tsx';
 import { plaetze, platzText } from '../kern/regeln.ts';
 import { verschliessen } from '../kern/schluessel.ts';
+import { einsetzen, gleich, zusammenfuehren, type Strittig } from '../kern/zusammen.ts';
 import { tag } from '../kiosk/gemeinsam.tsx';
 
 export type Ziel = { art: 'box' | 'gegenstand' | 'packliste' | 'reiter' | 'etikett'; id: number | string };
 /** amTablet: hinter der PIN. Was nur die Leitung darf, geht dort nicht */
-export interface Rahmen { punkte: MenuePunkt[]; aktiv: string; wahl: (id: string, ziel?: Ziel) => void; sitzung: Sitzung; amTablet: boolean; v: Verwaltungslage; ziel?: Ziel }
+export interface Rahmen { punkte: MenuePunkt[]; aktiv: string; wahl: (id: string, ziel?: Ziel) => void; sitzung: Sitzung; amTablet: boolean; v: Verwaltungslage; ziel?: Ziel; /** öffnet die Kamera, fehlt am Tablet */ scannen?: () => void }
 
 export const VSeite = ({ r, titel, text, oben, fenster, tun, children }: { r: Rahmen; titel: string; text: string; oben?: ComponentChildren; fenster?: ComponentChildren; tun?: Tun; children?: ComponentChildren }) => (
-  <VerwaltungsSeite punkte={r.punkte} aktiv={r.aktiv} wahl={r.wahl} titel={titel} text={text} oben={oben} fenster={fenster}>
+  <VerwaltungsSeite punkte={r.punkte} aktiv={r.aktiv} wahl={r.wahl} titel={titel} text={text} oben={oben} fenster={fenster} scannen={r.scannen}>
     {r.v.lage.verbindung === 'weg' && <Hinweis art="achtung">Der Server antwortet gerade nicht. Was ihr seht, kann veraltet sein, und Ändern geht erst wieder mit Internet.</Hinweis>}
     {tun?.anzeige}{children}
   </VerwaltungsSeite>
@@ -38,6 +39,28 @@ export function useTun(sitzung: Sitzung): Tun {
     try { const t = await was(); if (t) setGut(t); return true; } catch (e) { setFehler(e instanceof KeineVerbindung ? 'Keine Antwort vom Server. Versucht es bitte noch einmal, es zählt nur einmal.' : (e as Error).message); return false; } finally { gerade.current = false; setLaeuft(false); }
   };
   return { laeuft, fehler, setFehler, setGut, los, senden, anzeige: fehler ? <Hinweis art="gefahr">{fehler}</Hinweis> : gut ? <Hinweis art="gut">{gut}</Hinweis> : null };
+}
+
+interface Offen<F> { fassung: number; alt: F; f: F; wartet: boolean; hinweis: boolean; strittig: Strittig[] }
+/** Ein Formular, das auch jemand anderes offen haben kann. Kommt ihm jemand zuvor, stehen danach beide Änderungen im Formular, und nur bei derselben Angabe wird gefragt. jetzt: der gespeicherte Stand, fehlt bei Neuem */
+export function useGemeinsam<F extends object>(anfang: { fassung: number; form: F }, jetzt: { fassung: number; form: F } | undefined, name: (pfad: string[]) => string | undefined, wert?: (pfad: string[], meins: unknown) => string | undefined) {
+  const [s, set] = useState<Offen<F>>({ fassung: anfang.fassung, alt: anfang.form, f: anfang.form, wartet: false, hinweis: false, strittig: [] });
+  if (jetzt && (jetzt.fassung !== s.fassung || !gleich(jetzt.form, s.alt)) && (jetzt.fassung === s.fassung || s.wartet || (jetzt.fassung > s.fassung && gleich(s.f, s.alt)))) {
+    const z = zusammenfuehren(s.alt, s.f, jetzt.form); const neu = (x: Strittig) => !z.strittig.some((y) => gleich(y.pfad, x.pfad));
+    set({ ...s, fassung: jetzt.fassung, alt: jetzt.form, f: z.ergebnis, wartet: false, strittig: [...s.strittig.filter(neu), ...z.strittig] });
+  }
+  const zeigen = (x: Strittig) => wert?.(x.pfad, x.meins) ?? (x.meins === undefined || x.meins === null || x.meins === '' ? 'nichts' : typeof x.meins === 'boolean' ? (x.meins ? 'Ja' : 'Nein') : typeof x.meins === 'object' ? '' : String(x.meins));
+  return {
+    f: s.f, fassung: s.fassung, alt: s.alt, geaendert: !gleich(s.f, s.alt),
+    setF: (tun: (a: F) => F) => set((x) => ({ ...x, f: tun(x.f) })), setzen: (neu: Partial<F>) => set((x) => ({ ...x, f: { ...x.f, ...neu } })),
+    verwerfen: () => set((x) => ({ ...x, f: x.alt, hinweis: false, strittig: [] })),
+    /** Ist gespeichert, das Formular bleibt aber offen */
+    fertig: (fassung: number) => set((x) => ({ ...x, fassung, alt: x.f, hinweis: false, strittig: [] })),
+    /** Umschließt das Senden: War jemand schneller, wird zusammengeführt statt abgebrochen */
+    sicher: async <T,>(was: () => Promise<T>): Promise<T> => { try { return await was(); } catch (e) { if (!(e instanceof ServerAbsage) || e.art !== 'veraltet') throw e; set((x) => ({ ...x, wartet: true, hinweis: true })); throw new Error(''); } },
+    anzeige: s.hinweis || s.strittig.length ? <><Hinweis art="achtung">Jemand anderes hat das gerade geändert. Es steht jetzt mit im Formular, eure eigenen Änderungen sind noch da. Schaut kurz drüber und speichert dann noch einmal.</Hinweis>
+      {s.strittig.map((x) => { const t = zeigen(x); return <Hinweis key={x.pfad.join()} art="achtung" rechts={<Knopf onClick={() => set((y) => ({ ...y, f: einsetzen(y.f, x), strittig: y.strittig.filter((z) => z !== x) }))}>Meins nehmen</Knopf>}><b>{name(x.pfad) ?? 'Eine Angabe'}</b> habt ihr beide geändert.{t && ` Bei euch stand: ${t.length > 80 ? `${t.slice(0, 80)} …` : t}`}</Hinweis>; })}</> : null,
+  };
 }
 
 export const passt = (suche: string, ...x: (string | number | null | undefined)[]) => { const w = suche.trim().toLowerCase().split(/\s+/); const t = x.filter(Boolean).join(' ').toLowerCase(); return w.every((y) => t.includes(y)); };
@@ -69,3 +92,5 @@ export async function fotoHochladen(datei: Blob): Promise<string> {
   return (await hochladen<{ foto: string }>('fotos', new Uint8Array(await jpg!.arrayBuffer()))).foto;
 }
 export const Weiterknopf = ({ r, zu, ziel, children }: { r: Rahmen; zu: string; ziel?: Ziel; children: ComponentChildren }) => <Knopf dehnen onClick={() => r.wahl(zu, ziel)}>{children}</Knopf>;
+/** In Fenstern, die einen Barcode brauchen: am Handy geht das mit der Kamera */
+export const Kameraknopf = ({ r }: { r: Rahmen }) => (r.scannen ? <span class="nur-handy"><Knopf symbol="kamera" onClick={r.scannen}>Mit der Kamera scannen</Knopf></span> : null);

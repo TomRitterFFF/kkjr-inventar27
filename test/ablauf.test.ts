@@ -142,7 +142,7 @@ test('Zwei Laptops ändern dasselbe: der zweite sieht den neuen Stand, nichts wi
   const zwei = await u.geraet(390, 844); // Smartphone
   await zwei.goto(u.adresse);
   await anmelden(zwei, 'leitung', LEITUNG, 'Handy');
-  await knopf(zwei, 'Gegenstände').click();
+  await zwei.getByRole('button', { name: /^Menü/ }).click(); await knopf(zwei, 'Gegenstände').click();
   for (const p of [laptop, zwei]) { await p.getByRole('button', { name: /^Frisbee/ }).click(); await knopf(p, 'Bearbeiten').click(); }
   await seite(zwei, 'handy-bearbeiten');
   await laptop.getByLabel('Name').fill('Frisbee rot');
@@ -256,7 +256,7 @@ test('Daten der bisherigen App übernehmen: ansehen, ersetzen, Tablets haben sof
   await laptop.locator('h1').click(); await laptop.keyboard.type(`${alt}\n`); await laptop.locator('.steckbrief').getByText(alt, { exact: true }).waitFor(); await laptop.getByRole('heading', { name: 'Fußball' }).waitFor();
   // Am Smartphone passt es auch
   await laptop.setViewportSize({ width: 390, height: 844 });
-  await knopf(laptop, 'Daten einlesen').click();
+  await laptop.getByRole('button', { name: /^Menü/ }).click(); await knopf(laptop, 'Daten einlesen').click();
   await laptop.getByLabel(/Welche Sicherung/).setInputFiles(datei(MUSTER));
   await knopf(laptop, 'Datei ansehen').click();
   await laptop.getByText('Nichts aufgefallen.').waitFor();
