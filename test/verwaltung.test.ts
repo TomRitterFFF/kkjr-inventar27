@@ -52,7 +52,7 @@ test('Übersicht zeigt, was zu tun ist', async () => {
 
 test('Box und Gegenstand anlegen, mit Foto, Prüftermin und verschlüsselter Notiz', async () => {
   await menue(l, 'Boxen'); await knopf(l, 'Neue Box').click(); await l.getByLabel('Name').fill('Campingkiste'); await l.getByLabel('Wo liegt es?').selectOption({ label: 'Regal A · Ebene 5' }); await knopf(l, 'Speichern').click(); await weg(l);
-  await l.locator('.steckbrief').getByText('BOX-0004').waitFor(); await seite(l, 'boxen');
+  await l.locator('.steckbrief').getByText('BOX-0005').waitFor(); await seite(l, 'boxen');
   await menue(l, 'Gegenstände'); await knopf(l, 'Neuer Gegenstand').click(); await l.getByLabel('Name').fill('Gaskocher'); await l.getByLabel(/Wie viele habt ihr/).fill('3'); await l.getByLabel('Wo liegt es?').selectOption({ label: 'Campingkiste' });
   const foto = await l.evaluate(async () => { const c = document.createElement('canvas'); c.width = 3000; c.height = 2000; const x = c.getContext('2d')!; x.fillStyle = '#2a7'; x.fillRect(0, 0, 3000, 2000); return c.toDataURL('image/png').split(',')[1]!; });
   await l.getByLabel('Foto').setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from(foto, 'base64') }); await gut(l, 'Das Foto ist da'); await seite(l, 'bearbeiten-allgemein');
@@ -64,21 +64,21 @@ test('Box und Gegenstand anlegen, mit Foto, Prüftermin und verschlüsselter Not
 test('Ein neues und ein altes Etikett lassen sich drucken und wieder scannen', async () => {
   // Niimbot: Das nachgebaute Gerät sammelt die Punkte, die auf der Rolle landen würden
   await menue(l, 'Etiketten'); await l.getByRole('button', { name: /^Campingkiste/ }).click(); await l.getByRole('button', { name: /^Spielekiste Outdoor/ }).click(); await seite(l, 'etiketten');
-  await expect.poll(async () => codeAus(await bildLesen(l, '.vorschau canvas')), { timeout: 8000 }).toEqual(['BOX-0004']);
+  await expect.poll(async () => codeAus(await bildLesen(l, '.vorschau canvas')), { timeout: 8000 }).toEqual(['BOX-0005']);
   const gedruckt = l.evaluate(() => new Promise<number[][][]>((ok) => { const d = (window as any).drucker; const alle: number[][][] = []; let n = 0; const s = setInterval(() => { if (d.fertig > n) { n = d.fertig; alle.push(Array.from(d.zeilen, (z: number[] | undefined) => (z ? [...z] : []))); if (n === 2) { clearInterval(s); ok(alle); } } }, 5); }));
   await knopf(l, '2 Etiketten drucken').click(); const bilderNiimbot = await gedruckt; await l.getByText('Etiketten sind fertig').waitFor(); await seite(l, 'etiketten-fertig'); await knopf(l, 'Schließen').click();
-  expect(bilderNiimbot.map((z) => codeAus(z))).toEqual([['BOX-0004'], ['BOX-0001']]);
+  expect(bilderNiimbot.map((z) => codeAus(z))).toEqual([['BOX-0005'], ['BOX-0001']]);
   await knopf(l, 'Noch ohne Etikett').click(); expect(await l.getByRole('button', { name: /^Campingkiste/ }).count()).toBe(0); // gedruckt ist gemerkt
   // A4-Bogen als echte PDF-Datei
   await knopf(l, 'Gegenstände').last().click(); await knopf(l, /^Alle \d+$/).click(); await l.getByLabel('Womit druckt ihr?').selectOption({ label: 'A4-Bogen, 24 Stück (70 × 37 mm)' }); await l.getByLabel('Ab welchem Feld?').fill('4');
-  await knopf(l, '19 Etiketten drucken').click(); await l.getByText('Hat das Drucken geklappt?').waitFor();
+  await knopf(l, '29 Etiketten drucken').click(); await l.getByText('Hat das Drucken geklappt?').waitFor();
   expect(codeAus(await bildLesen(l, '#druck img'))).toEqual(['ART-0017']); writeFileSync(path.join(ablage, 'bogen.pdf'), await l.pdf({ preferCSSPageSize: true, printBackground: true }));
   await l.evaluate(() => { dispatchEvent(new Event('afterprint')); }); await knopf(l, 'Ja, alles gut').click(); await knopf(l, 'Schließen').click();
   // Plätze
   await knopf(l, 'Plätze').click(); await l.getByRole('button', { name: /^Regal A · Ebene 3/ }).click();  await seite(l, 'etiketten-plaetze'); await expect.poll(async () => codeAus(await bildLesen(l, '.vorschau canvas')), { timeout: 8000 }).toEqual(['PLATZ-A3']);
   if (bilder) writeFileSync(path.join(bilder, 'v-bogen.pdf'), readFileSync(path.join(ablage, 'bogen.pdf')));
   // Scannen öffnet, was darauf klebt
-  await menue(l, 'Übersicht'); await scannen(l, 'BOX-0004'); await l.locator('.steckbrief').getByText('BOX-0004').waitFor(); await scannen(l, 'art-0002'); await l.locator('.steckbrief').getByText('ART-0002').waitFor();
+  await menue(l, 'Übersicht'); await scannen(l, 'BOX-0005'); await l.locator('.steckbrief').getByText('BOX-0005').waitFor(); await scannen(l, 'art-0002'); await l.locator('.steckbrief').getByText('ART-0002').waitFor();
 }, 90000);
 
 test('Umräumen mit dem Scanner, neues Regal, Raumplan zeichnen', async () => {
@@ -119,7 +119,7 @@ test('Inventur: zählen, Abweichung übernehmen, abschließen', async () => {
 }, 60000);
 
 test('Auswertung und Tabelle', async () => {
-  await menue(l, 'Auswertung'); await l.getByText('Am beliebtesten').waitFor(); await seite(l, 'statistik'); await reiter(l, 'Listen'); await seite(l, 'listen'); const d = l.waitForEvent('download'); await l.locator('.zeile', { hasText: 'Inventarliste' }).getByRole('button', { name: 'Tabelle speichern' }).click(); const t2 = readFileSync((await (await d).path())!, 'utf8'); expect(t2).toContain('Gaskocher;ART-0019;3;Campingkiste;Regal A · Ebene 5;in Ordnung;;1234,5;Beispiel-Stiftung');
+  await menue(l, 'Auswertung'); await l.getByText('Am beliebtesten').waitFor(); await seite(l, 'statistik'); await reiter(l, 'Listen'); await seite(l, 'listen'); const d = l.waitForEvent('download'); await l.locator('.zeile', { hasText: 'Inventarliste' }).getByRole('button', { name: 'Tabelle speichern' }).click(); const t2 = readFileSync((await (await d).path())!, 'utf8'); expect(t2).toContain('Gaskocher;ART-0029;3;Campingkiste;Regal A · Ebene 5;in Ordnung;;1234,5;Beispiel-Stiftung');
   await reiter(l, 'Mittelgeber'); await l.getByRole('button', { name: /^Beispiel-Stiftung/ }).click(); await seite(l, 'mittelgeber');
 });
 

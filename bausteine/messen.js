@@ -28,6 +28,7 @@ export function messen(wurzel, { kiosk = true, breit = true } = {}) {
       const text = e.getAttribute('aria-label') || e.textContent.trim() || (e.closest('label') && e.closest('label').textContent.trim());
       if (!text) fehler.push(`ohne Namen: ${e.outerHTML.slice(0, 60)}`);
     }
+    if (e.matches('input[type="search"]') && r.width < 140) fehler.push(`Suchfeld zu schmal (${Math.round(r.width)} px)`);
     if ([...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) {
       if (parseFloat(stil.fontSize) < 13.5) fehler.push(`Schrift zu klein (${stil.fontSize}): ${name(e)}`);
       const g = grund(e);

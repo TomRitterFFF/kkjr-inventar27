@@ -115,6 +115,9 @@ button.zeile { flex: none; }
 /* Katalog */
 .raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); align-content: start; gap: var(--a3); }
 .stueck { display: flex; flex-direction: column; gap: var(--a1); padding: var(--a3); border: 0; border-radius: var(--r-karte); background: var(--flaeche); box-shadow: var(--schatten); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.raster.klein { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--a2); }
+.raster.klein .stueck { padding: var(--a2); }
+.raster.klein .stueck .bild { height: 56px; }
 .grossbild { flex: none; }
 .stueck .bild { width: 100%; height: 130px; }
 .stueck .bild .ic { width: 56px; height: 56px; }
@@ -169,6 +172,10 @@ button.zeile { flex: none; }
 .marke-klein.achtung { background: var(--achtung-zart); color: var(--achtung); }
 .marke-klein.gefahr { background: var(--gefahr-zart); color: var(--gefahr); }
 .chip { flex: none; white-space: nowrap; min-height: var(--t-min); padding: 0 var(--a4); border: 2px solid var(--linie); border-radius: var(--r-rund); background: var(--flaeche); color: var(--text); font: inherit; font-weight: 650; cursor: pointer; }
+.farbwahl { display: flex; flex-wrap: wrap; gap: var(--a1); }
+.farbwahl button { display: flex; align-items: center; gap: var(--a2); min-width: var(--t-min); min-height: var(--t-min); padding: 6px; border: 2px solid transparent; border-radius: var(--r-rund); background: none; color: var(--text); font: inherit; font-weight: 650; white-space: nowrap; cursor: pointer; }
+.farbwahl i { width: 32px; height: 32px; flex: none; border: 1px solid var(--linie); border-radius: 50%; }
+.farbwahl button[aria-pressed="true"] { padding-right: var(--a3); border-color: var(--text); background: var(--flaeche); }
 .chip[aria-pressed="true"] { background: var(--leiste); border-color: var(--leiste); color: #fff; }
 .reiter { display: flex; flex-wrap: wrap; gap: var(--a1); padding: var(--a1); border-radius: var(--r-klein); background: #e3e9f2; }
 .reiter button { min-height: var(--t-min); padding: 0 var(--a4); border: 0; border-radius: 10px; background: none; color: #4b5a70; font: inherit; font-weight: 700; cursor: pointer; }

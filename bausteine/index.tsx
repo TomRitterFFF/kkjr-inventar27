@@ -48,6 +48,10 @@ export const Zeile = ({ symbol, foto, farbe, titel, text, rechts, aktiv, haken, 
 };
 export const Kennzeichen = ({ art, children }: Kinder & { art?: 'gut' | 'achtung' | 'gefahr' }) => <span class={`marke-klein ${art ?? ''}`}>{children}</span>;
 export const Chip = ({ an, onClick, children }: Kinder & { an: boolean; onClick?: () => void }) => <button type="button" class="chip" aria-pressed={an} onClick={onClick}>{children}</button>;
+/** Farbfamilien zum Antippen. Der Name steht erst am gewählten Punkt, sonst wäre die Reihe zu lang */
+export const Farbwahl = ({ farben, aktiv, wahl }: { farben: { id: string; name: string; hex: string }[]; aktiv: string | null; wahl?: (id: string | null) => void }) => (
+  <div class="farbwahl" role="group" aria-label="Farbe">{farben.map((f) => { const an = f.id === aktiv; return <button key={f.id} type="button" aria-label={f.name} aria-pressed={an} title={f.name} onClick={() => wahl?.(an ? null : f.id)}><i style={{ background: f.hex }} />{an && f.name}</button>; })}</div>
+);
 export const Reiter = ({ namen, aktiv, wahl }: { namen: string[]; aktiv: string; wahl?: (n: string) => void }) => (
   <div class="reiter" role="tablist">{namen.map((n) => <button key={n} type="button" role="tab" aria-selected={n === aktiv} onClick={() => wahl?.(n)}>{n}</button>)}</div>
 );

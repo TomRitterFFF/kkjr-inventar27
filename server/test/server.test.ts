@@ -248,12 +248,13 @@ describe('Üben', () => {
     expect((await t1.ruf('POST v1/probe?bereich=probe', { umfang: 'klein' })).s).toBe(403);
     expect((await team.ruf('POST v1/probe', { umfang: 'klein' })).s).toBe(403); // echte Daten lassen sich so nie leeren
     const vorher = (await t1.ruf('GET v1/bestand')).o;
-    expect((await team.ruf('POST v1/probe?bereich=probe', { umfang: 'klein' })).o).toEqual({ gegenstaende: 18 });
+    expect((await team.ruf('POST v1/probe?bereich=probe', { umfang: 'klein' })).o).toEqual({ gegenstaende: 28 });
     const nr = auftrag();
     expect((await t1.ruf('POST v1/ausleihen?bereich=probe', { auftrag: nr, positionen: [{ gegenstand: 1, menge: 1 }], geheim: await geheim(nr) })).s).toBe(201);
     expect((await t1.ruf('GET v1/bestand')).o).toEqual(vorher);
     const k = await ruf(php.adresse, 'GET v1/katalog?bereich=probe');
-    expect(k.o.gegenstaende[0]).toEqual({ id: 1, name: 'Beamer', beschreibung: 'Für Filmabende, mit HDMI-Kabel.', foto: null, gesamtzahl: 1, frei: 0, art: null, fsk: 0, hex: null, autoren: null, box: null, pause: false, weg: [{ menge: 1, bis: null }], vor: [] });
+    expect(k.o.gegenstaende[0]).toEqual({ id: 1, name: 'Beamer', beschreibung: 'Für Filmabende, mit HDMI-Kabel.', foto: null, gesamtzahl: 1, frei: 0, art: null, fsk: 0, hex: null, dose: null, autoren: null, box: null, pause: false, weg: [{ menge: 1, bis: null }], vor: [] });
+    expect(k.o.gegenstaende.find((g: { id: number }) => g.id === 19)).toMatchObject({ name: 'Montana GOLD G5020 Baby Blue', hex: '#6fc8e6', dose: { marke: 'montana', linie: 'Montana GOLD 400ml - Colors', code: 'G5020', name: 'Baby Blue' } });
     expect((await ruf(php.adresse, 'GET v1/katalog')).s).toBe(404); // der echte ist noch nicht freigegeben
   });
 });

@@ -1,4 +1,5 @@
 /* Zurückgeben, auch mehrere Ausleihen auf einmal. Die Liste zeigt nur Gegenstände und Datum. Namen erscheinen erst nach dem Scannen oder ab zwei Buchstaben */
+import { farbSchluessel, gleiche } from '../kern/farben.ts';
 import { useEffect, useState } from 'preact/hooks';
 import { auffrischen, nachladen, platzVon, woLiegt, type Ausleihe, type Fund, type Gegenstand, type Position } from '../abgleich/bestand.ts';
 import { auftragBauen, auftragSenden, pinSperren } from '../abgleich/server.ts';
@@ -72,7 +73,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
     setLeer((s) => new Set([...s].filter((k) => !l.some((o) => o.k === k))));
   };
   const doseLeer = (g: Gegenstand): boolean => { // Dieselbe Farbe aus einer anderen Box zählt genauso
-    const o = offene.filter((x) => x.dose && (x.g!.id === g.id || (g.hex && x.g!.hex === g.hex && x.g!.name === g.name))).sort((x, y) => Number(y.g!.id === g.id) - Number(x.g!.id === g.id)).find((x) => (leereDosen[x.k] ?? 0) < x.n);
+    const o = offene.filter((x) => x.dose && farbSchluessel(x.g!) === farbSchluessel(g)).sort((x, y) => Number(y.g!.id === g.id) - Number(x.g!.id === g.id)).find((x) => (leereDosen[x.k] ?? 0) < x.n);
     if (!o) return false;
     setDosenDa((d) => new Set([...d, o.a.auftrag])); setLeereDosen((l) => ({ ...l, [o.k]: (l[o.k] ?? 0) + 1 })); setMeldung(`„${o.p.name}“ ist leer, das ist gezählt.`); return true;
   };
@@ -120,7 +121,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
     if (!f) return setFehler(unbekannt(code));
     if (schritt === 3) return raeumen(f);
     if (f.art !== 'box' && f.art !== 'gegenstand') return setFehler('Scanne bitte den Code auf der Box oder dem Gegenstand.');
-    const ids = new Set(f.art === 'box' ? lage.gegenstaende.filter((g) => g.box === f.box.id).map((g) => g.id) : [f.gegenstand.id]);
+    const ids = new Set(f.art === 'box' ? lage.gegenstaende.filter((g) => g.box === f.box.id).map((g) => g.id) : lage.ausleihen.some((x) => enthaelt(x, new Set([f.gegenstand.id]))) ? [f.gegenstand.id] : gleiche(f.gegenstand, lage.gegenstaende).map((g) => g.id)); // Dosen: Dieselbe Farbe aus einer anderen Box zählt genauso
     const was = f.art === 'box' ? f.box.name : f.gegenstand.name; ruhig();
     if (schritt === 2 && f.art === 'gegenstand' && offene.some((o) => o.dose) && f.gegenstand.art === 'spray') {
       if (!doseLeer(f.gegenstand)) setFehler(offene.some((o) => o.dose && o.p.gegenstand === f.gegenstand.id) ? `Mehr Dosen von „${was}“ gehören nicht zu dieser Rückgabe.` : `„${was}“ gehört nicht zu dieser Rückgabe. Stell die Dose bitte zum Team.`);
@@ -141,7 +142,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
     if (treffer.length === 1) return oeffnen(treffer[0]!, ids);
     setSuche(''); setGescannte(ids);
   };
-  useScan(scan);
+  useScan(scan, true);
   useEffect(() => { if (anfang) scan(anfang); }, []);
   useEffect(() => { if (erneut) scan(erneut.f, erneut.code, true); }, [erneut]);
 

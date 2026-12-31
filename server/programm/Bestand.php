@@ -75,7 +75,7 @@ final class Bestand {
       $g['gesperrt'] = Regeln::gesperrt([...self::pruefungen($g['mehr']), ...self::pruefungen($g['box_mehr'])], heute());
       $mehr = strlen($g['mehr']) > 2 ? json_decode($g['mehr'], true) ?: [] : [];
       unset($g['mehr'], $g['box_mehr']);
-      $g += ['verbrauch' => !empty($mehr['verbrauch']), 'art' => is_string($mehr['art'] ?? null) ? $mehr['art'] : null, 'fsk' => zahl($mehr['film']['fsk'] ?? null) ?? 0, 'hex' => $mehr['farbe']['hex'] ?? null, 'autoren' => $mehr['buch']['autoren'] ?? null];
+      $g += ['verbrauch' => !empty($mehr['verbrauch']), 'art' => is_string($mehr['art'] ?? null) ? $mehr['art'] : null, 'fsk' => zahl($mehr['film']['fsk'] ?? null) ?? 0, 'hex' => $mehr['farbe']['hex'] ?? null, 'dose' => ($mehr['art'] ?? null) === 'spray' ? array_intersect_key((array) ($mehr['farbe'] ?? []), ['marke' => 1, 'linie' => 1, 'code' => 1, 'name' => 1]) ?: null : null, 'autoren' => $mehr['buch']['autoren'] ?? null];
       return ['unterwegs' => (bool) $g['unterwegs'], 'geloescht' => (bool) $g['geloescht'], 'frei' => Regeln::verfuegbar($g)] + $g;
     }, frage($this->db, 'SELECT g.id, g.code, g.name, g.gesamtzahl, g.box, g.platz, g.status, g.beschreibung, g.foto, g.unterwegs, g.fassung, g.geloescht, g.mehr, b.mehr AS box_mehr, ' . self::GELIEHEN . " AS ausgeliehen FROM gegenstaende g LEFT JOIN boxen b ON b.id = g.box WHERE $wo ORDER BY g.id", $werte)->fetchAll());
   }

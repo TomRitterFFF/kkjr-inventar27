@@ -19,7 +19,7 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `POST reservierungen` | alle mit Gruppen-Code | `auftrag, code, von, bis, positionen, geheim, schein`. `schein` ist der Prüfwert des Zeichens aus dem eigenen Link. Gebremst je Anschluss |
 | `POST reservierung`, `POST reservierung-absagen` | wer den eigenen Link hat | `zeichen` · `auftrag, zeichen`. Antwortet ohne Namen |
 | `GET fotos/<Nummer>` | alle | Bild. Die Nummer ist sein Prüfwert |
-| `GET bestand` | tablet | Gegenstände, Boxen, `eintraege` (Packlisten, Anleitungen, Vormerkungen, Klärungen; `inhalt` ist JSON als Text), Fotos der Anleitungen, verschlüsselter Leihvertrag, `lager`, wenn neu |
+| `GET bestand` | tablet | Gegenstände, Boxen, `eintraege` (Packlisten, Anleitungen, Vormerkungen, Klärungen; `inhalt` ist JSON als Text), Fotos der Anleitungen, verschlüsselter Leihvertrag, `lager`, wenn neu. Bei Spraydosen steht in `dose` Marke, Linie, Farbnummer und Farbname, in `hex` der Farbton; im Katalog ebenso. Gleiche Farben fasst erst die App zusammen (`kern/farben.ts`) |
 | `POST nachschlagen` | tablet | `codes` (bis 500) → `treffer`: Platz, Box, Gegenstand oder Packliste, `art: null` = unbekannt |
 | `GET ausleihen` | tablet | Was gerade unterwegs ist, mit `seit` nur, wenn sich etwas geändert hat. `boxen`: ganze Boxen, `nicht_dabei`: was darin schon beim Ausleihen fehlte (`gegenstand, name, menge, grund`: verliehen, defekt oder weggelassen) |
 | `GET namen` | tablet | Verschlüsselte Namen der letzten 400 Ausleihen, für Vorschläge ab zwei Buchstaben |

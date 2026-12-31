@@ -5,15 +5,17 @@ import { lesen } from '../abgleich/server.ts';
 import { useOffen, type Mittelgeber } from '../abgleich/verwaltung.ts';
 import { dateiname, drucken, speichern } from '../bausteine/drucken.ts';
 import { Balken, Chip, Feld, Fenster, Hinweis, Karte, Kennzeichen, Knopf, Leer, Reiter, Rueckfrage, Steckbrief, Zahl, Zeile } from '../bausteine/index.tsx';
+import { dosenKurz, istDose, zusammen } from '../kern/farben.ts';
+import { bestellnummer, dosenLaden, linieKurz, MARKEN, type Dose } from '../kern/medien.ts';
 import { gleich } from '../kern/zusammen.ts';
 import { alsTabelle, type Zelle } from '../kern/tabelle.ts';
 import { tag } from '../kiosk/gemeinsam.tsx';
-import { datum, euro, mehrzahl, nameVon, pruefungen, Tippt, useGemeinsam, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
+import { datum, euro, mehrzahl, nachkaufen, nameVon, pruefungen, Tippt, useGemeinsam, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
 
 type Teil = { r: Rahmen; oben: preact.ComponentChildren };
 export function Auswertung({ r }: { r: Rahmen }) {
-  const [reiter, setReiter] = useState('Statistik'); const oben = <Reiter namen={['Statistik', 'Listen', 'Mittelgeber']} aktiv={reiter} wahl={setReiter} />;
-  return reiter === 'Listen' ? <Listen r={r} oben={oben} /> : reiter === 'Mittelgeber' ? <Geber r={r} oben={oben} /> : <Statistik r={r} oben={oben} />;
+  const [reiter, setReiter] = useState(r.ziel?.art === 'reiter' ? String(r.ziel.id) : 'Statistik'); const oben = <Reiter namen={['Statistik', 'Nachkaufen', 'Listen', 'Mittelgeber']} aktiv={reiter} wahl={setReiter} />;
+  return reiter === 'Nachkaufen' ? <Nachkaufen r={r} oben={oben} /> : reiter === 'Listen' ? <Listen r={r} oben={oben} /> : reiter === 'Mittelgeber' ? <Geber r={r} oben={oben} /> : <Statistik r={r} oben={oben} />;
 }
 interface Zahlen { zahlen: Record<'ausleihen' | 'stueck' | 'rueckgaben' | 'schaeden' | 'verbraucht', number>; monate: { monat: string; ausleihen: number }[]; beliebt: { id: number | null; name: string; ausleihen: number; stueck: number }[]; nie: { id: number; name: string }[] }
 const monat = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
@@ -36,6 +38,26 @@ function Statistik({ r, oben }: Teil) {
   </VSeite>;
 }
 
+const listeDrucken = (titel: string, kopf: string[], zeilen: Zelle[][]) => void drucken(<div class="blatt"><h1>{titel}</h1><p>Stand {datum(tag(0))}</p><table><thead><tr>{kopf.map((k) => <th key={k}>{k}</th>)}</tr></thead><tbody>{zeilen.map((z, i) => <tr key={i}>{z.map((x, j) => <td key={j}>{typeof x === 'number' ? x.toLocaleString('de-DE') : x}</td>)}</tr>)}</tbody></table></div>, `A4 ${kopf.length > 6 ? 'landscape' : 'portrait'}; margin: 12mm`);
+
+/** Was unter dem Mindestbestand liegt. Bei Spraydosen mit Farb- und Artikelnummer, damit man sie gleich bestellen kann. Verschickt wird nichts */
+function Nachkaufen({ r, oben }: Teil) {
+  const { v } = r; const liste = nachkaufen(v); const mitDosen = liste.some(istDose); const [tabelle, setTabelle] = useState<Dose[]>([]); const [ohne, setOhne] = useState(false);
+  useEffect(() => { if (mitDosen) void dosenLaden().then(setTabelle, () => setOhne(true)); }, [mitDosen]);
+  const marken = Object.keys(MARKEN);
+  const zeilen = zusammen(liste).map((l) => {
+    const g = l[0]!; const f = istDose(g) ? g.mehr.farbe ?? {} : null; const linie = f?.linie ? linieKurz(f.linie).replace(/^(Montana|Loop|Molotow)\s*/i, '') : ''; const marke = f ? MARKEN[f.marke ?? ''] ?? '' : '';
+    return { g, f, marke, linie, gruppe: f ? [marke || 'Spraydosen ohne Marke', linie].filter(Boolean).join(' · ') : '', rang: f ? (marken.indexOf(f.marke ?? '') + 1 || 90) : 99, da: l.reduce((n, x) => n + x.gesamtzahl, 0), kaufen: l.reduce((n, x) => n + x.mehr.mindestbestand! - x.gesamtzahl, 0), ...(f ? bestellnummer(tabelle, f, g.code) : { ean: '', nummer: '' }) };
+  }).sort((a, b) => a.rang - b.rang || a.gruppe.localeCompare(b.gruppe, 'de') || (a.f?.code ?? a.g.name).localeCompare(b.f?.code ?? b.g.name, 'de', { numeric: true }));
+  const gruppen = [...new Set(zeilen.map((z) => z.gruppe))]; const summe = (l: typeof zeilen) => l.reduce((n, z) => n + z.kaufen, 0); const kopf = ['Was', 'Marke', 'Linie', 'Farbnummer', 'Artikelnummer', 'Strichcode', 'Noch da', 'Nachkaufen'];
+  const tab: Zelle[][] = zeilen.map((z) => [z.f ? dosenKurz(z.g) : z.g.name, z.marke, z.linie, z.f?.code, z.nummer, z.ean, z.da, z.kaufen]);
+  return <VSeite r={r} titel="Auswertung" text="Was unter dem Mindestbestand liegt. Den Mindestbestand legt ihr beim Gegenstand fest." oben={!!zeilen.length && <><Knopf onClick={() => speichern(dateiname('Nachkaufen', 'csv'), alsTabelle(kopf, tab))}>Tabelle speichern</Knopf><Knopf art="tat" symbol="druck" onClick={() => listeDrucken('Nachkaufen', kopf, tab)}>Liste drucken</Knopf></>}>{oben}
+    {ohne && <Hinweis art="achtung">Die Farbtabelle lässt sich gerade nicht laden. Deshalb fehlen Artikelnummern. Die Mengen stimmen.</Hinweis>}
+    {zeilen.length ? <Karte><h2>{mehrzahl(summe(zeilen), 'Stück', 'Stück')} nachkaufen</h2><div class="liste">{gruppen.map((k) => { const l = zeilen.filter((z) => z.gruppe === k); return <>{gruppen.length > 1 || k ? <h3>{k || 'Alles andere'}, {summe(l)} Stück</h3> : null}{l.map((z) => <Zeile key={z.g.id} symbol={z.f ? 'farbe' : 'teil'} farbe={z.f?.hex} titel={z.f ? [z.f.code, dosenKurz(z.g)].filter(Boolean).join(' ') : z.g.name} text={[`noch ${z.da} da`, z.nummer ? `Artikelnummer ${z.nummer}` : z.ean && `Strichcode ${z.ean}`].filter(Boolean).join(' · ')} rechts={<b>{z.kaufen} ×</b>} onClick={() => r.wahl('gegenstaende', { art: 'gegenstand', id: z.g.id })} />)}</>; })}</div></Karte>
+      : <Leer symbol="ok" titel="Es ist genug da"><p>Hier steht, was unter den Mindestbestand fällt. Ihr legt ihn beim Bearbeiten eines Gegenstands fest.</p></Leer>}
+  </VSeite>;
+}
+
 function Listen({ r, oben }: Teil) {
   const { v } = r; const namen = useOffen<{ name?: string }>(v.ausleihen.map((a) => ({ zu: a.auftrag, geheim: a.geheim })), r.sitzung.schluessel); const mg = (id?: number) => v.mittelgeber.find((m) => m.id === id)?.name; const status = { verfuegbar: 'in Ordnung', defekt: 'defekt', ausgemustert: 'ausgemustert' };
   const listen: { titel: string; text: string; kopf: string[]; zeilen: Zelle[][]; datei: string; namen?: true }[] = [
@@ -45,7 +67,7 @@ function Listen({ r, oben }: Teil) {
     { titel: 'Prüftermine', text: 'Was wann geprüft werden muss', datei: 'Prueftermine', kopf: ['Was', 'Prüfung', 'Fällig am'], zeilen: pruefungen(v).map(({ name, p }) => [name, p.bezeichnung, datum(p.faellig)]) },
     { titel: 'Defekt oder ausgemustert', text: 'Zum Reparieren oder Nachkaufen', datei: 'Defekt', kopf: ['Gegenstand', 'Barcode', 'Anzahl', 'Zustand'], zeilen: v.gegenstaende.filter((g) => g.status !== 'verfuegbar').map((g) => [g.name, g.code, g.gesamtzahl, status[g.status]]) },
   ];
-  return <VSeite r={r} titel="Auswertung" text="Zum Ausdrucken oder für Excel und LibreOffice.">{oben}<div class="liste">{listen.map((l) => <Zeile key={l.titel} symbol="liste" titel={l.titel} text={`${l.text} · ${mehrzahl(l.zeilen.length, 'Zeile', 'Zeilen')}`} rechts={<><Knopf aus={!l.zeilen.length} onClick={() => speichern(dateiname(l.datei, 'csv'), alsTabelle(l.kopf, l.zeilen))}>Tabelle speichern</Knopf><Knopf aus={!l.zeilen.length} onClick={() => void drucken(<div class="blatt"><h1>{l.titel}</h1><p>Stand {datum(tag(0))}</p><table><thead><tr>{l.kopf.map((k) => <th key={k}>{k}</th>)}</tr></thead><tbody>{l.zeilen.map((z, i) => <tr key={i}>{z.map((x, j) => <td key={j}>{typeof x === 'number' ? x.toLocaleString('de-DE') : x}</td>)}</tr>)}</tbody></table></div>, `A4 ${l.kopf.length > 6 ? 'landscape' : 'portrait'}; margin: 12mm`)}>Drucken</Knopf></>} />)}</div></VSeite>;
+  return <VSeite r={r} titel="Auswertung" text="Zum Ausdrucken oder für Excel und LibreOffice.">{oben}<div class="liste">{listen.map((l) => <Zeile key={l.titel} symbol="liste" titel={l.titel} text={`${l.text} · ${mehrzahl(l.zeilen.length, 'Zeile', 'Zeilen')}`} rechts={<><Knopf aus={!l.zeilen.length} onClick={() => speichern(dateiname(l.datei, 'csv'), alsTabelle(l.kopf, l.zeilen))}>Tabelle speichern</Knopf><Knopf aus={!l.zeilen.length} onClick={() => listeDrucken(l.titel, l.kopf, l.zeilen)}>Drucken</Knopf></>} />)}</div></VSeite>;
 }
 
 interface Akte { projekt?: string; aktenzeichen?: string; ansprechpartner?: string; anmerkungen?: string }

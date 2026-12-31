@@ -79,6 +79,8 @@ export const faelligBis = tag(30);
 /** Prüftermine aller Boxen und Gegenstände, der dringendste zuerst */
 export const pruefungen = (v: Verwaltungslage) => [...v.boxen.map((x) => ({ art: 'box' as const, x })), ...v.gegenstaende.filter((g) => g.status !== 'ausgemustert').map((x) => ({ art: 'gegenstand' as const, x }))]
   .flatMap(({ art, x }) => (x.mehr.pruefungen ?? []).filter((p) => p.faellig).map((p) => ({ art, id: x.id, name: x.name, p }))).sort((a, b) => a.p.faellig!.localeCompare(b.p.faellig!));
+/** Alles, wovon weniger da ist, als das Team haben möchte */
+export const nachkaufen = (v: Verwaltungslage) => v.gegenstaende.filter((g) => g.mehr.mindestbestand && g.status !== 'ausgemustert' && g.gesamtzahl < g.mehr.mindestbestand);
 export const ding = (v: Verwaltungslage, id: number | null) => v.gegenstaende.find((g) => g.id === id);
 export const zielAus = (f: Fund): [string, Ziel] | null => (f?.art === 'box' ? ['boxen', { art: 'box', id: f.box.id }] : f?.art === 'gegenstand' ? ['gegenstaende', { art: 'gegenstand', id: f.gegenstand.id }] : f?.art === 'packliste' ? ['packlisten', { art: 'packliste', id: f.packliste.id }] : null);
 export const liegt = (g: Gegenstand, v: Verwaltungslage) => platzVon(g, v.lage);

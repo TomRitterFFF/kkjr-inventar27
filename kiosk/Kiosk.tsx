@@ -1,6 +1,7 @@
 /* Der Kiosk am Wand-Tablet: Startseite, Scannen und der Weg zu den Abläufen */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Sitzung } from '../abgleich/ablage.ts';
+import { gleiche } from '../kern/farben.ts';
 import { useBestand, type Fund } from '../abgleich/bestand.ts';
 import { Fenster, Hinweis, Kachel, Knopf, Rueckfrage, Seite } from '../bausteine/index.tsx';
 import { EINGEFUEHRT, pinSperren } from '../abgleich/server.ts';
@@ -58,10 +59,10 @@ function Start({ gehe, abmelden, ...angaben }: KioskAngaben & { gehe: (o: Ort) =
     if (!f) return setFehler(unbekannt(code));
     if (f.art === 'platz') return setFehler('Das ist der Code eines Platzes. Scanne bitte den Code auf der Box oder dem Gegenstand.');
     if (f.art === 'packliste') return gehe({ art: 'ausleihen', anfang: { fund: f } });
-    const dinge = f.art === 'box' ? lage.gegenstaende.filter((g) => g.box === f.box.id) : [f.gegenstand]; const ids = new Set(dinge.map((g) => g.id));
+    const dinge = f.art === 'box' ? lage.gegenstaende.filter((g) => g.box === f.box.id) : gleiche(f.gegenstand, lage.gegenstaende); const ids = new Set(dinge.map((g) => g.id));
     const weg = lage.ausleihen.some((a) => enthaelt(a, ids)); const frei = dinge.some((g) => g.frei);
     if (weg && frei) setBeides(f); else gehe(weg ? { art: 'zurueckgeben', anfang: f } : { art: 'ausleihen', anfang: { fund: f } });
-  });
+  }, true);
   return (
     <Seite start rechts={<Knopf symbol="team" onClick={() => setTeam(true)}>Team</Knopf>}>
       {fehler ? <Hinweis art="gefahr">{fehler}</Hinweis> : <Notbetrieb lage={lage} />}
