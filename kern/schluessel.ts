@@ -40,6 +40,12 @@ export function wiederherstellungNeu(): string {
   const b = crypto.getRandomValues(new Uint8Array(32));
   return [...b].map((x) => ZEICHEN[x % 32]).join('').replace(/.{4}(?=.)/g, '$&-');
 }
+/** Gruppen-Code fürs Reservieren: kurz genug zum Abtippen. Raten bremst der Server */
+export const codeNeu = (): string => [...crypto.getRandomValues(new Uint8Array(8))].map((x) => ZEICHEN[x % 32]).join('').replace(/^.{4}/, '$&-');
+/** Geheimes Zeichen für den eigenen Link, 160 Bit */
+export const zeichenNeu = (): string => hex(crypto.getRandomValues(new Uint8Array(20)));
+export const pruefwert = async (t: string): Promise<string> => hex(await s.digest('SHA-256', bytes(t)));
+export const codeKennwert = (code: string): Promise<string> => pruefwert(code.toUpperCase().replace(/[^A-Z0-9]/g, ''));
 export const ausWiederherstellung = (t: string) => hkdf(bytes(t.toUpperCase().replace(/[^A-Z0-9]/g, '')), 'Wiederherstellung');
 
 /** Ein neues Paar. Der private Teil bleibt nur so lange lesbar, bis er in die Tresore gepackt ist */

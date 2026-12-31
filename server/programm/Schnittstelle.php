@@ -55,6 +55,7 @@ final class Schnittstelle {
     $bereich = $_GET['bereich'] ?? 'echt';
     if (!in_array($bereich, ['echt', 'probe'], true)) nein(400, 'bereich', 'Diesen Bereich gibt es nicht.');
     $b = fn (): Bestand => new Bestand($ordner, $bereich, $z->schlossKennung());
+    $u = fn (): Unterwegs => new Unterwegs($b());
     $seit = is_string($_GET['seit'] ?? null) ? $_GET['seit'] : '';
     $v = fn (): Verwaltung => new Verwaltung($b());
     $gegenstand = ['mehr', 'geheim', 'auftrag', 'fassung', 'name', 'code', 'gesamtzahl', 'box', 'platz', 'status', 'beschreibung', 'foto', 'unterwegs'];
@@ -65,7 +66,10 @@ final class Schnittstelle {
 
     switch ($weg) {
       // Für alle mit dem Link
-      case 'GET v1/katalog': json(200, $b()->katalog($seit));
+      case 'GET v1/katalog': json(200, $u()->katalog($seit));
+      case 'POST v1/reservierungen': $z->bremse('reservieren'); json(201, $u()->reservieren(angaben(['auftrag', 'code', 'von', 'bis', 'positionen', 'geheim', 'schein'])));
+      case 'POST v1/reservierung': json(200, $u()->ansehen(angaben(['zeichen'])));
+      case 'POST v1/reservierung-absagen': json(200, $u()->absagen(angaben(['auftrag', 'zeichen'])));
       case 'GET v1/fotos/*': $b()->fotoZeigen($ziel);
       // Angemeldete Geräte
       case 'GET v1/bestand': $z->ich('tablet'); json(200, $b()->lesen($seit));
@@ -76,7 +80,7 @@ final class Schnittstelle {
       case 'POST v1/vormerkungen': $ich = $z->ich('tablet'); json(201, $b()->vormerken(angaben(['auftrag', 'von', 'bis', 'box', 'positionen', 'geheim']), $ich));
       case 'POST v1/wuensche': $ich = $z->ich('tablet'); json(201, $b()->wuenschen(angaben(['auftrag', 'geheim']), $ich));
       case 'POST v1/nachschlagen': $z->ich('tablet'); json(200, ['treffer' => $b()->nachschlagen(angaben(['codes'])['codes'] ?? null)]);
-      case 'POST v1/melden': $z->melden($z->ich('tablet'), angaben(['version', 'speicherFrei', 'wartend', 'probe', 'kopie'])); $post->anstossen($b(), $z->kopieZuletzt()); json(200, ['ok' => true]);
+      case 'POST v1/melden': $z->melden($z->ich('tablet'), angaben(['version', 'speicherFrei', 'wartend', 'probe', 'kopie'])); $post->anstossen($b(), $z->kopieZuletzt()); $u()->aufraeumen(); json(200, ['ok' => true]);
       case 'GET v1/sicherung': $z->ich('tablet'); json(200, (new Sicherung($b()))->holen((string) merker($z->db, 'schloss'), merker($z->db, 'notTresor')));
       case 'POST v1/freigabe': json(200, $z->pinEingeben($z->ich('tablet'), angaben(['pin'])));
       case 'POST v1/freigabe-ende': $z->pinZu($z->ich('tablet')); json(200, ['ok' => true]);
@@ -84,7 +88,7 @@ final class Schnittstelle {
       // Team
       case 'POST v1/gegenstaende': $ich = $z->ich('team'); json(201, $v()->gegenstandSpeichern(null, angaben($gegenstand), $ich));
       case 'PUT v1/gegenstaende/*': $ich = $z->ich('team'); json(200, $v()->gegenstandSpeichern((int) $ziel, angaben($gegenstand), $ich));
-      case 'GET v1/verwaltung': $z->ich('team'); json(200, $v()->lesen($seit, ['tagesstand' => $b()->sicherungZuletzt(), 'kopie' => $z->kopieZuletzt(), 'pin' => $z->pinGesetzt()]));
+      case 'GET v1/verwaltung': $z->ich('team'); json(200, $v()->lesen($seit, ['tagesstand' => $b()->sicherungZuletzt(), 'kopie' => $z->kopieZuletzt(), 'pin' => $z->pinGesetzt()], $u()->lage()));
       case 'GET v1/verlauf': $z->ich('team'); json(200, $v()->verlauf());
       case 'GET v1/unterschrift': $z->ich('team'); json(200, $v()->unterschrift());
       case 'GET v1/historie': $z->ich('team'); json(200, $v()->historie());
@@ -99,7 +103,10 @@ final class Schnittstelle {
       case 'POST v1/umraeumen': $ich = $z->ich('team'); json(200, $v()->umraeumen(angaben(['auftrag', 'platz', 'box', 'boxen', 'gegenstaende']), $ich));
       case 'POST v1/loeschen': $ich = $z->ich('team'); json(200, $v()->loeschen(angaben(['auftrag', 'art', 'id', 'fassung']), $ich));
       case 'POST v1/etikettiert': $ich = $z->ich('team'); json(200, $v()->etikettiert(angaben(['auftrag', 'boxen', 'gegenstaende', 'packlisten']), $ich));
-      case 'POST v1/absagen': $ich = $z->ich('team'); json(200, $v()->absagen(angaben(['auftrag', 'vormerkung']), $ich));
+      case 'POST v1/absagen': $ich = $z->ich('team'); json(200, $v()->absagen(angaben(['auftrag', 'vormerkung', 'grund']), $ich));
+      case 'PUT v1/vormerkungen/*': $ich = $z->ich('team'); json(200, $v()->vormerkungAendern((int) $ziel, angaben(['auftrag', 'fassung', 'von', 'bis', 'positionen']), $ich));
+      case 'POST v1/gruppen': $ich = $z->ich('team'); json(201, $u()->gruppeSpeichern(null, angaben(['auftrag', 'kennwert', 'geheim']), $ich));
+      case 'PUT v1/gruppen/*': $ich = $z->ich('team'); json(200, $u()->gruppeSpeichern((int) $ziel, angaben(['auftrag', 'fassung', 'geheim', 'gesperrt']), $ich));
       case 'POST v1/verlaengern': $ich = $z->ich('team'); json(200, $v()->verlaengern(angaben(['auftrag', 'vorgang', 'bis']), $ich));
       case 'POST v1/erledigt': $ich = $z->ich('team'); json(200, $v()->erledigt(angaben(['auftrag', 'art', 'id', 'offen']), $ich));
       case 'POST v1/geklaert/*': $ich = $z->ich('team'); json(200, $b()->geklaert((int) $ziel, angaben(['auftrag']), $ich));
@@ -114,6 +121,7 @@ final class Schnittstelle {
       case 'GET v1/status':
         $ich = $z->ich('leitung');
         json(200, ['geraete' => $z->geraete($ich['id']), 'sicherung' => $b()->sicherungZuletzt(), 'fassung' => basename(__DIR__), 'php' => PHP_VERSION, 'zeit' => date('c')]);
+      case 'POST v1/katalog': $ich = $z->ich('leitung'); json(200, $u()->freigeben(angaben(['auftrag', 'fassung', 'offen', 'kontakt']), $ich));
       case 'POST v1/sperren': $ich = $z->ich('leitung'); $z->sperren(zahl(angaben(['geraet'])['geraet'] ?? null) ?? 0, $ich['id']); json(200, ['ok' => true]);
       case 'POST v1/tresor': $ich = $z->ich('leitung'); json(200, ['tresor' => $z->tresor($ich, angaben(['eigenerBeweis']))]);
       case 'POST v1/pin': $z->ich('leitung'); $z->pinSetzen(angaben(['pin'])); json(200, ['ok' => true]);

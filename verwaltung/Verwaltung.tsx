@@ -16,6 +16,7 @@ import { LagerSeite } from './Lager.tsx';
 import { Geraete, Zugaenge } from './Leitung.tsx';
 import { Sicherungen } from './Sicherungen.tsx';
 import { Uebersicht } from './Uebersicht.tsx';
+import { VonUnterwegs } from './Unterwegs.tsx';
 import { Meldungen, Verleih } from './Verleih.tsx';
 import { Kamera, kameraDa } from '../bausteine/Kamera.tsx';
 import { platzText } from '../kern/regeln.ts';
@@ -25,7 +26,7 @@ import { gescannt, useScan } from '../kiosk/gemeinsam.tsx';
 const PUNKTE: (MenuePunkt & { nurLeitung?: true })[] = [
   { id: 'start', name: 'Übersicht', symbol: 'haus' },
   { id: 'boxen', name: 'Boxen', symbol: 'box', gruppe: 'Bestand' }, { id: 'gegenstaende', name: 'Gegenstände', symbol: 'teil' }, { id: 'packlisten', name: 'Packlisten', symbol: 'liste' }, { id: 'lager', name: 'Lager und Plätze', symbol: 'plan' }, { id: 'anleitungen', name: 'Anleitungen', symbol: 'buch' },
-  { id: 'verleih', name: 'Ausgeliehen', symbol: 'hoch', gruppe: 'Verleih' }, { id: 'meldungen', name: 'Schäden und Wünsche', symbol: 'werkzeug' },
+  { id: 'verleih', name: 'Ausgeliehen', symbol: 'hoch', gruppe: 'Verleih' }, { id: 'meldungen', name: 'Schäden und Wünsche', symbol: 'werkzeug' }, { id: 'unterwegs', name: 'Von unterwegs', symbol: 'welt' },
   { id: 'etiketten', name: 'Etiketten', symbol: 'schild', gruppe: 'Werkzeuge' }, { id: 'inventur', name: 'Inventur', symbol: 'ok' }, { id: 'auswertung', name: 'Auswertung', symbol: 'zahlen' },
   { id: 'sicherung', name: 'Sicherung', symbol: 'runter', gruppe: 'Leitung', nurLeitung: true }, { id: 'einstellungen', name: 'Einstellungen', symbol: 'regler', nurLeitung: true }, { id: 'geraete', name: 'Geräte', symbol: 'geraet', nurLeitung: true }, { id: 'zugaenge', name: 'Zugänge', symbol: 'person', nurLeitung: true }, { id: 'einlesen', name: 'Daten einlesen', symbol: 'einlesen', nurLeitung: true },
   { id: 'baukasten', name: 'Baukasten', symbol: 'farbe', nurLeitung: true },
@@ -54,6 +55,7 @@ function Seite({ r, n: k, ansehen }: { r: Rahmen; n: number; ansehen: () => void
     case 'anleitungen': return <Anleitungen key={k} r={r} />;
     case 'verleih': return <Verleih key={k} r={r} />;
     case 'meldungen': return <Meldungen key={k} r={r} />;
+    case 'unterwegs': return <VonUnterwegs key={k} r={r} />;
     case 'etiketten': return <Etiketten key={k} r={r} />;
     case 'inventur': return <Inventur key={k} r={r} />;
     case 'auswertung': return <Auswertung key={k} r={r} />;

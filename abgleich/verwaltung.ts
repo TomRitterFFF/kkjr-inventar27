@@ -17,13 +17,16 @@ export interface Mittelgeber extends Kopf { id: number; name: string; jahr?: str
 export interface Inventur extends Kopf { id: number; bereich: string; status?: string; start?: string; ende?: string; erstellt_am?: string; gezaehlt?: { id: number; menge: number }[]; ergebnis?: { gezaehlt?: number; richtig?: number; verliehen?: number; fehlt?: number } }
 export interface Wunsch extends Kopf { id: number; zeit?: string; erstellt_am?: string; status?: string; erledigt_am?: string }
 export interface Vorgang { id: number; art: 'ausleihe' | 'rueckgabe'; auftrag: string; datum: string; status: string; rueckgabe_geplant: string | null; geheim: string | null; mehr: string; positionen: Position[]; von?: { auftrag: string; geheim: string | null }[] }
+export interface Gruppe { id: number; geheim: string; zu: string; gesperrt: boolean; seit: string; fassung: number }
+/** Katalog für alle mit dem Link */
+export interface Freigabe { offen: boolean; kontakt: string; fassung: number; gruppen: Gruppe[] }
 export interface Einstellung { inhalt: unknown; geheim: string | null; fassung: number }
 export interface Verwaltungslage {
   lage: Lage; da: boolean; gegenstaende: VGegenstand[]; boxen: VBox[]; packlisten: VPackliste[]; anleitungen: VAnleitung[]; mittelgeber: Mittelgeber[]; inventuren: Inventur[]; wuensche: Wunsch[]; vormerkungen: Vormerkung[];
-  meldungen: Vorgang[]; ausleihen: Ausleihe[]; plan: Plan; einstellungen: Record<string, Einstellung | undefined>; sicherung: { tagesstand: string | null; kopie: string | null; pin: boolean };
+  meldungen: Vorgang[]; ausleihen: Ausleihe[]; plan: Plan; unterwegs: Freigabe; einstellungen: Record<string, Einstellung | undefined>; sicherung: { tagesstand: string | null; kopie: string | null; pin: boolean };
 }
 interface Zeile { id: number; mehr: string; geheim: string | null; zu: string; fassung: number }
-interface Antwort { stand: string; unveraendert?: true; sicherung: Verwaltungslage['sicherung']; gegenstaende: Zeile[]; boxen: Zeile[]; eintraege: { art: string; id: number; inhalt: string; geheim: string | null; zu: string | null; fassung: number }[]; einstellungen: { name: string; inhalt: string; geheim: string | null; fassung: number }[]; meldungen: Vorgang[]; ausleihen: Ausleihe[] }
+interface Antwort { stand: string; unveraendert?: true; sicherung: Verwaltungslage['sicherung']; gegenstaende: Zeile[]; boxen: Zeile[]; eintraege: { art: string; id: number; inhalt: string; geheim: string | null; zu: string | null; fassung: number }[]; unterwegs: Freigabe; einstellungen: { name: string; inhalt: string; geheim: string | null; fassung: number }[]; meldungen: Vorgang[]; ausleihen: Ausleihe[] }
 
 let roh: Antwort | null = null; let laeuft: Promise<void> | null = null; const hoerer = new Set<() => void>();
 async function holen(): Promise<void> {
@@ -45,7 +48,7 @@ function zusammen(lage: Lage): Verwaltungslage {
   return {
     lage, da: !!roh, gegenstaende: lage.gegenstaende.map((x) => ({ ...x, ...zusatz(g.get(x.id), 'gegenstand', x.id, x.fassung) })), boxen: [...lage.boxen.values()].map((x) => ({ ...x, ...zusatz(b.get(x.id), 'box', x.id, x.fassung) })).sort((x, y) => x.name.localeCompare(y.name, 'de', { numeric: true })),
     packlisten: e('packliste'), anleitungen: e('anleitung'), mittelgeber: e('mittelgeber'), inventuren: e('inventur'), wuensche: e('wunsch'), vormerkungen: lage.vormerkungen, meldungen: roh?.meldungen ?? [], ausleihen: roh?.ausleihen ?? [],
-    plan: planLesen(JSON.stringify(einstellungen.raumplan?.inhalt ?? null), lage.lager) ?? { raeume: [], dinge: [] }, einstellungen, sicherung: roh?.sicherung ?? { tagesstand: null, kopie: null, pin: true },
+    plan: planLesen(JSON.stringify(einstellungen.raumplan?.inhalt ?? null), lage.lager) ?? { raeume: [], dinge: [] }, einstellungen, unterwegs: roh?.unterwegs ?? { offen: false, kontakt: '', fassung: 0, gruppen: [] }, sicherung: roh?.sicherung ?? { tagesstand: null, kopie: null, pin: true },
   };
 }
 export function useVerwaltung(): Verwaltungslage {

@@ -22,7 +22,7 @@ function Pin({ r, oben }: Teil) {
     <div class="spalten"><Karte><h2>{erste ? 'Zur Sicherheit noch einmal' : r.v.sicherung.pin ? 'Neue PIN' : 'PIN festlegen'}</h2><PinFeld wert={pin} setzen={setPin} aus={tun.laeuft} /><Knopf art="tat" aus={pin.length < 4 || tun.laeuft} onClick={fertig}>{erste ? 'PIN speichern' : 'Weiter'}</Knopf></Karte>
       <Karte><h2>Gut zu wissen</h2><p>{r.v.sicherung.pin ? 'Es ist eine PIN festgelegt. Nachsehen kann man sie nicht, nur ändern.' : 'Es ist noch keine PIN festgelegt. Bis dahin geht die Verwaltung nur an anderen Geräten.'}</p><p>Nach fünf falschen Versuchen ist die Eingabe 15 Minuten gesperrt. Ist fünf Minuten niemand am Tablet, schließt sich die Verwaltung von selbst.</p><p>Zugänge, Sicherungen und diese Einstellungen gibt es am Tablet auch mit PIN nicht.</p></Karte></div></VSeite>;
 }
-const WAS: [string, string][] = [['meldung', 'Etwas ist kaputt oder fehlt'], ['wunsch', 'Neue Wünsche'], ['taeglich', 'Einmal am Tag: Überfälliges, Prüftermine und fehlende Kopien']];
+const WAS: [string, string][] = [['meldung', 'Etwas ist kaputt oder fehlt'], ['wunsch', 'Neue Wünsche'], ['reservierung', 'Reservierungen von unterwegs'], ['taeglich', 'Einmal am Tag: Überfälliges, Prüftermine und fehlende Kopien']];
 function Mails({ r, oben }: Teil) {
   const tun = useTun(r.sitzung); const [an, setAn] = useState(''); const [was, setWas] = useState<string[]>([]); const [da, setDa] = useState(false);
   useEffect(() => { lesen<{ an: string[]; was: string[] }>('benachrichtigung').then((x) => { setAn(x.an.join('\n')); setWas(x.an.length ? x.was : WAS.map(([w]) => w)); setDa(true); }, (e: Error) => tun.setFehler(e.message)); }, []);

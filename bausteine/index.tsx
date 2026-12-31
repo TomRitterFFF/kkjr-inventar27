@@ -55,6 +55,15 @@ export const Zaehler = ({ wert, bis, was, setzen }: { wert: number; bis: number;
 );
 export const Steckbrief = ({ zeilen }: { zeilen: [string, ComponentChildren][] }) => <dl class="steckbrief">{zeilen.map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>;
 
+export interface Tagfeld { text: string; art?: 'wenig' | 'weg' }
+/** Ein Monat als Kalenderblatt. feld liefert, was am Tag steht, null: Tag liegt außerhalb. Wochen ganz ohne Angaben fallen weg */
+export const Monat = ({ monat, feld }: { monat: string; feld: (tag: string) => Tagfeld | null }) => {
+  const [j, m] = monat.split('-').map(Number) as [number, number]; const leer = (new Date(j, m - 1, 1).getDay() + 6) % 7; const tage = new Date(j, m, 0).getDate();
+  const felder = [...Array(leer).fill(0), ...Array.from({ length: tage }, (_, i) => i + 1)]; while (felder.length % 7) felder.push(0);
+  return <table class="monat"><thead><tr>{['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((t) => <th key={t}>{t}</th>)}</tr></thead>
+    <tbody>{Array.from({ length: felder.length / 7 }, (_, w) => felder.slice(w * 7, w * 7 + 7).map((t: number) => ({ t, f: t ? feld(`${monat}-${String(t).padStart(2, '0')}`) : null }))).filter((w) => w.some((x) => x.f)).map((woche, w) => <tr key={w}>{woche.map(({ t, f }, i) => { return <td key={i} class={f ? f.art ?? 'frei' : ''}>{!!t && <><small>{t}.</small>{f && <b>{f.text}</b>}</>}</td>; })}</tr>)}</tbody></table>;
+};
+
 /** Kachel im Katalog */
 export const Stueck = ({ symbol, foto, farbe, titel, text, onClick }: { symbol: SymbolName; foto?: string | null; farbe?: string | null; titel: string; text: string; onClick?: () => void }) => (
   <button type="button" class="stueck" onClick={onClick}><Bild symbol={symbol} foto={foto} farbe={farbe} /><b>{titel}</b><small>{text}</small></button>

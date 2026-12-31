@@ -10,6 +10,7 @@ import { Knopf, Leer, Seite } from '../bausteine/index.tsx';
 import { probeBericht } from '../geraet/laufen.ts';
 import { Kiosk } from '../kiosk/Kiosk.tsx';
 import { Geraeteprobe } from '../probe/Geraeteprobe.tsx';
+import { Unterwegs, vonAussen } from '../unterwegs/Unterwegs.tsx';
 import { Verwaltung } from '../verwaltung/Verwaltung.tsx';
 import { Anmelden } from './Anmelden.tsx';
 import { Baukasten } from './Baukasten.tsx';
@@ -18,7 +19,12 @@ import { Einrichten } from './Einrichten.tsx';
 type Zustand = { art: 'laedt' | 'weg' | 'speicher' | 'ohneServer' | 'einrichten' } | { art: 'anmelden'; grund?: string } | { art: 'da'; sitzung: Sitzung };
 
 const TASTATUR = eigeneTastatur();
-export const App = () => <><Inhalt />{TASTATUR && <Tastatur />}</>;
+/** Wer nur den Katalog ansieht, ist nirgends angemeldet. Von der übrigen App läuft dann nichts */
+export function App() {
+  const [weg, setWeg] = useState(location.hash);
+  useEffect(() => { const h = () => setWeg(location.hash); addEventListener('hashchange', h); return () => removeEventListener('hashchange', h); }, []);
+  return vonAussen(weg) ? <Unterwegs weg={weg} /> : <><Inhalt />{TASTATUR && <Tastatur />}</>;
+}
 function Inhalt() {
   const [weg, setWeg] = useState(location.hash);
   const [z, setZ] = useState<Zustand>({ art: 'laedt' });

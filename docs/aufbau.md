@@ -10,6 +10,7 @@ importieren/  Übernahme aus der bisherigen App: lesen, umwandeln, verschlüssel
 probe/        Geräteprobe: Taugt das Tablet? Zum Ansehen: #/geraeteprobe
 start/        Einstieg, Anmelden, Einrichten
 kiosk/        Tablet          verwaltung/   Laptop und Smartphone
+unterwegs/    Katalog und Reservieren für alle mit dem Link, ohne Anmeldung
 werkzeuge/    Starten, Packen, Hochladen, Lasttest, Geheimnis-Suche
 test/         Abläufe im echten Browser gegen den echten Server
 ```

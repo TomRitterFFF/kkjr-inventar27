@@ -59,6 +59,8 @@ final class Zugang {
     });
     return $ich;
   }
+  /** Für alle ohne Anmeldung: höchstens so viele Versuche je Anschluss in 15 Minuten, auch erfolgreiche zählen */
+  public function bremse(string $art): void { $this->versuch($art); }
   private function kontoPruefen(string $name, string $beweis): array {
     $ich = $this->versuch('anmelden');
     $k = frage($this->db, 'SELECT * FROM konten WHERE name = ?', [self::kontoName($name)])->fetch();

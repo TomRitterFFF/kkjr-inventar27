@@ -16,6 +16,7 @@ export const antworten = (): Record<string, Antwort[]> => ({
   ausleiheNachtrag: faelle.ausleiheNachtrag.map((f) => antwort(() => { const r = R.ausleiheNachtrag(f.positionen, alsMap(f.bestand)); return { mengen: alsObjekt(r.mengen), klaeren: r.klaeren }; })),
   rueckgabeNachtrag: faelle.rueckgabeNachtrag.map((f) => antwort(() => { const r = R.rueckgabeNachtrag(f.positionen, alsMap(f.offen)); return { ...zurueck(r), klaeren: r.klaeren }; })),
   freiImZeitraum: faelle.freiImZeitraum.map((f) => antwort(() => R.freiImZeitraum(f.gegenstand as R.Bestandszahl, f.ausleihen as R.Belegt[], f.vormerkungen as R.Vorgemerkt[], f.von, f.bis, f.heute))),
+  reservierung: faelle.reservierung.map((f) => antwort(() => R.reservierung(f.von, f.bis, f.mengen, f.heute))),
   gesamtzahl: faelle.gesamtzahl.map((f) => antwort(() => R.gesamtzahl(f.neu, f.ausgeliehen))),
   code: faelle.code.map((f) => antwort(() => ({ code: R.code(f.code), form: R.codeForm(f.code) }))),
   gesperrt: faelle.gesperrt.map((f) => antwort(() => R.gesperrt(f.pruefungen, f.heute))),

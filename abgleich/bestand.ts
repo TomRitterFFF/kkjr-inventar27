@@ -32,7 +32,7 @@ let uhr: ReturnType<typeof setTimeout> | undefined;
 let laeuft: Promise<void> | null = null;
 
 function rechnen(verbindung: Lage['verbindung']): Lage {
-  const eintraege = <T,>(art: Eintrag['art']): T[] => [...roh.eintraege.values()].filter((e) => e.art === art && !e.geloescht).map((e) => ({ ...JSON.parse(e.inhalt), id: e.id, geheim: e.geheim, zu: e.art === 'anleitung' ? JSON.parse(e.inhalt).zu : e.zu ?? `${e.art}:${e.id}` }));
+  const eintraege = <T,>(art: Eintrag['art']): T[] => [...roh.eintraege.values()].filter((e) => e.art === art && !e.geloescht).map((e) => ({ ...JSON.parse(e.inhalt), id: e.id, fassung: e.fassung, geheim: e.geheim, zu: e.art === 'anleitung' ? JSON.parse(e.inhalt).zu : e.zu ?? `${e.art}:${e.id}` }));
   const wartend = wartende();
   const x = ueberlagern([...roh.gegenstaende.values()], roh.ausleihen ?? [], wartend);
   return {
