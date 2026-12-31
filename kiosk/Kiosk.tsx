@@ -9,20 +9,22 @@ import { wachHalten } from '../geraet/wach.ts';
 import { neueFassung } from '../start/offline.ts';
 import { Ausleihen, type Anfang } from './Ausleihen.tsx';
 import { beimWeggehen, gescannt, Notbetrieb, unbekannt, useScan, ZEITEN, type KioskAngaben } from './gemeinsam.tsx';
+import { Ruhe } from './Ruhe.tsx';
 import { TeamFenster } from './Team.tsx';
 import { Verwaltung } from '../verwaltung/Verwaltung.tsx';
 import { Kalender, Katalog } from './Stoebern.tsx';
 import { enthaelt, Zurueckgeben } from './Zurueckgeben.tsx';
 
-type Ort = { art: 'start' | 'katalog' | 'kalender' | 'vormerken' | 'verwaltung' } | { art: 'ausleihen'; anfang?: Anfang } | { art: 'zurueckgeben'; anfang?: Fund };
+type Ort = { art: 'start' | 'katalog' | 'kalender' | 'verwaltung' } | { art: 'ausleihen' | 'vormerken'; anfang?: Anfang } | { art: 'zurueckgeben'; anfang?: Fund };
 
 export function Kiosk({ sitzung, abmelden }: { sitzung: Sitzung; abmelden: () => void }) {
   const lage = useBestand();
   const [ort, setOrt] = useState<Ort>({ art: 'start' });
   const [frage, setFrage] = useState(0); // Sekunden, bis es von selbst zur Startseite geht
+  const [ruhe, setRuhe] = useState(false);
   const jetzt = useRef(lage); jetzt.current = lage;
   const getan = useRef(Date.now());
-  useLayoutEffect(() => scannerHoeren((s) => { getan.current = Date.now(); gescannt(s.code, jetzt.current); }), []);
+  useLayoutEffect(() => scannerHoeren((s) => { getan.current = Date.now(); setRuhe(false); gescannt(s.code, jetzt.current); }), []);
   useEffect(() => { const h = () => { getan.current = Date.now(); }; addEventListener('pointerdown', h, true); addEventListener('keydown', h, true); return () => { removeEventListener('pointerdown', h, true); removeEventListener('keydown', h, true); }; }, []);
   useEffect(wachHalten, []);
   const zuStart = () => { pinSperren(); setOrt({ art: 'start' }); }; // Wer weggeht, lässt nie eine offene Verwaltung zurück
@@ -31,8 +33,9 @@ export function Kiosk({ sitzung, abmelden }: { sitzung: Sitzung; abmelden: () =>
     setFrage(0);
     const u = setInterval(() => {
       const still = (Date.now() - getan.current) / 1000;
-      if (start) { if (still > 30 && neueFassung() && jetzt.current.verbindung === 'da') location.reload(); return; } // neue Fassung nur, wenn gerade niemand da ist
-      if (still > ZEITEN.nochDa + ZEITEN.nochDaFrage) { const retten = beimWeggehen(); if (!retten) return zuStart(); getan.current = Date.now(); setFrage(0); retten(); } else setFrage(still > ZEITEN.nochDa ? Math.ceil(ZEITEN.nochDa + ZEITEN.nochDaFrage - still) : 0);
+      if (start) { if (still > 30 && neueFassung() && jetzt.current.verbindung === 'da') location.reload(); const r = jetzt.current.wartezeiten.ruhe; if (r && still > r * 60) setRuhe(true); return; } // neue Fassung nur, wenn gerade niemand da ist
+      const nochDa = jetzt.current.wartezeiten.nachfrage * 60;
+      if (still > nochDa + ZEITEN.nochDaFrage) { const retten = beimWeggehen(); if (!retten) return zuStart(); getan.current = Date.now(); setFrage(0); retten(); } else setFrage(still > nochDa ? Math.ceil(nochDa + ZEITEN.nochDaFrage - still) : 0);
     }, 1000);
     return () => clearInterval(u);
   }, [start]);
@@ -41,14 +44,14 @@ export function Kiosk({ sitzung, abmelden }: { sitzung: Sitzung; abmelden: () =>
     switch (ort.art) {
       case 'start': return <Start {...angaben} gehe={setOrt} abmelden={abmelden} />;
       case 'ausleihen': return <Ausleihen key="a" {...angaben} anfang={ort.anfang} />;
-      case 'vormerken': return <Ausleihen key="v" {...angaben} vormerken />;
+      case 'vormerken': return <Ausleihen key="v" {...angaben} vormerken anfang={ort.anfang} />;
       case 'zurueckgeben': return <Zurueckgeben {...angaben} anfang={ort.anfang} />;
       case 'verwaltung': return <Verwaltung sitzung={sitzung} abmelden={abmelden} zurueck={zuStart} />;
-      case 'katalog': return <Katalog {...angaben} ausleihen={(g) => setOrt({ art: 'ausleihen', anfang: { fund: { art: 'gegenstand', gegenstand: g } } })} />;
-      case 'kalender': return <Kalender {...angaben} vormerken={() => setOrt({ art: 'vormerken' })} abholen={(id) => setOrt({ art: 'ausleihen', anfang: { vormerkung: id } })} />;
+      case 'katalog': return <Katalog {...angaben} ausleihen={(fund) => setOrt({ art: 'ausleihen', anfang: { fund } })} />;
+      case 'kalender': return <Kalender {...angaben} vormerken={(a) => setOrt({ art: 'vormerken', anfang: a })} abholen={(id) => setOrt({ art: 'ausleihen', anfang: { vormerkung: id } })} />;
     }
   };
-  return <>{seite()}{!start && frage > 0 && <Rueckfrage titel="Bist du noch da?" text={beimWeggehen() ? `Sonst speichert die App deine Rückgabe in ${frage} Sekunden von selbst.` : `Sonst geht es in ${frage} Sekunden zur Startseite. Noch nicht Gespeichertes ist dann weg.`} ok="Ja, weitermachen" nein={beimWeggehen() ? 'Rückgabe abschließen' : 'Zur Startseite'} zu={() => { const retten = beimWeggehen(); if (!retten) return zuStart(); getan.current = Date.now(); setFrage(0); retten(); }} ja={() => setFrage(0)} />}</>;
+  return <>{seite()}{start && ruhe && <Ruhe zu={() => setRuhe(false)} />}{!start && frage > 0 && <Rueckfrage titel="Bist du noch da?" text={beimWeggehen() ? `Sonst speichert die App deine Rückgabe in ${frage} Sekunden von selbst.` : `Sonst geht es in ${frage} Sekunden zur Startseite. Noch nicht Gespeichertes ist dann weg.`} ok="Ja, weitermachen" nein={beimWeggehen() ? 'Rückgabe abschließen' : 'Zur Startseite'} zu={() => { const retten = beimWeggehen(); if (!retten) return zuStart(); getan.current = Date.now(); setFrage(0); retten(); }} ja={() => setFrage(0)} />}</>;
 }
 
 function Start({ gehe, abmelden, ...angaben }: KioskAngaben & { gehe: (o: Ort) => void; abmelden: () => void }) {

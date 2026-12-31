@@ -9,7 +9,7 @@ const eintrag = async (id: number) => { const e = (await team.ruf('GET v1/verwal
 const mehr = async (art: 'boxen' | 'gegenstaende', id: number) => { const x = (await team.ruf('GET v1/verwaltung')).o[art].find((y: any) => y.id === id); return { ...JSON.parse(x.mehr), fassung: x.fassung }; };
 const ding = async (name: string, d: object = {}) => (await tu(team, 'POST v1/gegenstaende', { name, ...d })).o.gegenstand.id as number;
 beforeAll(async () => {
-  php = await phpStarten({ port: 8812, app: APP, version: 'test' }); await einrichten(php);
+  php = await phpStarten({ port: 8817, app: APP, version: 'test' }); await einrichten(php);
   [team, tablet] = await Promise.all([anmelden(php.adresse, TEAM, 'Laptop'), anmelden(php.adresse, TABLET, 'Tablet')]);
   const l = (await team.ruf('GET v1/verwaltung')).o.einstellungen.find((x: any) => x.name === 'lager');
   expect((await tu(team, 'PUT v1/einstellungen', { name: 'lager', fassung: l?.fassung ?? 0, inhalt: { regale: [{ id: 'K', name: 'Regal K', ebenen: 3 }], orte: [] } })).s).toBe(200);

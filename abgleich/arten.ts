@@ -19,7 +19,9 @@ export interface Stil { farbe?: string; gross?: boolean; foto?: boolean; strichc
 /** schein und gruppe: von unterwegs reserviert */
 export interface Vormerkung { id: number; fassung: number; schein?: string; gruppe?: number; von: string; bis: string; status: string; box_id?: number; geheim: string | null; zu: string; positionen: { artikel_id: number; artikel_name: string; menge: number }[] }
 export interface Klaerung { id: number; was: 'ausleihe' | 'rueckgabe'; vorgang: number | null; zeit: string; erledigt_am?: string; punkte: { art: string; gegenstand?: number; name: string | null; menge: number }[] }
-export interface Bestandsantwort { stand: string; unveraendert?: true; alles: boolean; gegenstaende: Gegenstand[]; boxen: Box[]; eintraege: Eintrag[]; bilder: Record<string, string>; vertrag?: string | null; lager?: Lager; raumplan?: string | null }
+export interface Bestandsantwort { stand: string; unveraendert?: true; alles: boolean; gegenstaende: Gegenstand[]; boxen: Box[]; eintraege: Eintrag[]; bilder: Record<string, string>; vertrag?: string | null; lager?: Lager; raumplan?: string | null; wartezeiten?: Wartezeiten | null }
+/** In Minuten. nachfrage: „Bist du noch da?“, ruhe: Ruhebildschirm auf der Startseite, 0 ist aus */
+export interface Wartezeiten { nachfrage: number; ruhe: number }
 /** Maße in Zentimetern. bezug: Kennung des Regals oder Ortes */
 export interface Ding { id: string; art: 'regal' | 'ort' | 'tuer' | 'fenster' | 'moebel' | 'tablet'; bezug?: string | null; name: string; x: number; y: number; b: number; t: number }
 export interface Raum { id: string; name: string; x: number; y: number; b: number; t: number }

@@ -113,6 +113,7 @@ final class Bestand {
         + ($ab ? [] : ['vertrag' => frage($this->db, "SELECT geheim FROM einstellungen WHERE name = 'vertrag'")->fetchColumn() ?: null])
         + (!$ab || frage($this->db, "SELECT 1 FROM einstellungen WHERE name = 'lager' AND stand > ?", [$ab])->fetchColumn() ? ['lager' => $this->lager()] : [])
         + (!$ab || frage($this->db, "SELECT 1 FROM einstellungen WHERE name = 'raumplan' AND stand > ?", [$ab])->fetchColumn() ? ['raumplan' => frage($this->db, "SELECT inhalt FROM einstellungen WHERE name = 'raumplan'")->fetchColumn() ?: null] : [])
+        + (!$ab || frage($this->db, "SELECT 1 FROM einstellungen WHERE name = 'wartezeiten' AND stand > ?", [$ab])->fetchColumn() ? ['wartezeiten' => json_decode((string) frage($this->db, "SELECT inhalt FROM einstellungen WHERE name = 'wartezeiten'")->fetchColumn(), true) ?: null] : [])
         + ($ab && ($v = frage($this->db, "SELECT geheim FROM einstellungen WHERE name = 'vertrag' AND stand > ?", [$ab])->fetchColumn()) ? ['vertrag' => $v] : []);
     });
   }
@@ -313,8 +314,8 @@ final class Bestand {
     return [$mengen, $bestand];
   }
   public function wuenschen(array $d, array $ich): array {
-    $geheim = $this->geheim($d);
-    return $this->auftrag($d, $ich, fn (string $nr, int $stand) => ['wunsch' => $this->eintragNeu('wunsch', ['zeit' => jetzt(), 'art' => 'sonst', 'stimmen' => 1, 'status' => 'offen'], $geheim, $nr, $stand)]);
+    $geheim = $this->geheim($d); $offen = Angaben::pruefen('wunsch', array_filter(['art' => $d['art'] ?? null, 'hex' => $d['hex'] ?? null], fn ($x) => $x !== null) ?: ['art' => 'sonst']);
+    return $this->auftrag($d, $ich, fn (string $nr, int $stand) => ['wunsch' => $this->eintragNeu('wunsch', $offen + ['zeit' => jetzt(), 'art' => 'sonst', 'stimmen' => 1, 'status' => 'offen'], $geheim, $nr, $stand)]);
   }
   /** Ein Punkt unter „Zu klären“ ist erledigt */
   public function geklaert(int $id, array $d, array $ich): array {

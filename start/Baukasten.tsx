@@ -5,6 +5,7 @@ import { useState } from 'preact/hooks';
 import { Anleitungskopf, Anleitungstext } from '../bausteine/Anleitungstext.tsx';
 import { KameraRahmen } from '../bausteine/Kamera.tsx';
 import { Raumbild, Regalbild } from '../bausteine/Raumbild.tsx';
+import { Ruhe } from '../kiosk/Ruhe.tsx';
 import { HILFE } from '../bausteine/hilfe.ts';
 import { HilfeFenster, Auswahl, Balken, Chip, DateiFeld, Farbwahl, Feld, Fenster, FensterFertig, Geschafft, Hinweis, Kachel, Karte, Kennzeichen, Knopf, Leer, Monat, PinFeld, Reiter, Rueckfrage, Schritte, Seite, Steckbrief, Stueck, UebungsStreifen, Unterschrift, VerwaltungsSeite, Zaehler, Zahl, Zeile, type MenuePunkt } from '../bausteine/index.tsx';
 
@@ -47,6 +48,7 @@ export const MUSTER: Record<string, { name: string; verwaltung?: true; bild: () 
   hilfe: { name: 'Hilfe', bild: () => <Waehlen><HilfeFenster hilfe={HILFE.auswahl} /></Waehlen> },
   regal: { name: 'Regal mit Fächern', bild: () => <Seite hilfe="start" bereich="stoebern" links={zurueck}><h1>Hier findest du es</h1><Karte><div class="wegweiser"><Regalbild regal={{ id: 'G', name: 'Graffitiregal', ebenen: 7, faecher: 8 }} inhalt={[{ platz: 'R:G:5:1', name: 'Hellblau', hex: '#6fc8e6' }, { platz: 'R:G:2:6', name: 'Rot', hex: '#af151a' }, { platz: 'R:G:2:6', name: 'Weiß', hex: '#ffffff' }]} /><Regalbild regal={{ id: 'H', name: 'Regal H', ebenen: 5, faecher: 4 }} aktiv="R:H:3:2" wahl={() => {}} inhalt={[{ platz: 'R:H:3:2', name: 'Pinsel' }]} /></div></Karte></Seite> },
   wegweiser: { name: 'Wegweiser', bild: () => <Seite hilfe="start" bereich="stoebern" links={zurueck}><h1>Hier findest du es</h1><Karte><div class="wegweiser"><Raumbild ziele={['R:A']} plan={{ raeume: [{ id: 'r', name: 'Lager', x: 0, y: 0, b: 600, t: 400 }], dinge: [{ id: 'a', art: 'regal', bezug: 'A', name: 'Regal A', x: 20, y: 60, b: 60, t: 300 }, { id: 'b', art: 'regal', bezug: 'B', name: 'Regal B', x: 200, y: 50, b: 300, t: 60 }, { id: 't', art: 'tuer', name: 'Tür', x: 590, y: 200, b: 20, t: 90 }] }} /></div></Karte></Seite> },
+  ruhe: { name: 'Ruhebildschirm', bild: () => <>{MUSTER.start!.bild()}<Ruhe zu={() => {}} /></> },
   uebung: { name: 'Übungsmodus', bild: () => <UebungsStreifen>{MUSTER.start!.bild()}</UebungsStreifen> },
   rueckfrage: { name: 'Rückfrage', bild: () => <Waehlen><Rueckfrage titel="Ausleihe verwerfen?" text="Es wurde noch nichts gespeichert. Deine Auswahl geht verloren." ok="Verwerfen" nein="Weiter ausleihen" gefahr /></Waehlen> },
   kamera: { name: 'Kamera am Handy', verwaltung: true, bild: () => <><VerwaltungsSeite punkte={PUNKTE} aktiv="start" titel="Inventur" text="Regal A" scannen={() => {}}><Hinweis art="gut">Fußball: 2 gezählt.</Hinweis><div class="liste">{DINGE.slice(0, 2).map(([n, t]) => <Zeile key={n} symbol="teil" titel={n} text={t} />)}</div></VerwaltungsSeite><KameraRahmen treffer text="Gelesen: Fußball. Fürs nächste Mal kurz wegschwenken." /></> },

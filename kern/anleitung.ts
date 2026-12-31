@@ -29,5 +29,16 @@ export function zerlegen(text: string): Teil[] {
   }
   return r;
 }
+/** Für „Schritt für Schritt“: jeder Schritt eine Seite, Punkte zum Abhaken zusammen. Überschriften beginnen eine neue */
+export function seiten(teile: Teil[]): Teil[][] {
+  const r: Teil[][] = []; let s: Teil[] = []; let voll = false; const neu = () => { if (s.length) r.push(s); s = []; voll = false; };
+  for (const t of teile) {
+    if (t.art === 'linie') continue;
+    if (t.art === 'titel' && s.some((x) => x.art !== 'titel')) neu();
+    if (t.art === 'schritte') t.punkte.forEach((p, i) => { if (voll) neu(); s.push({ art: 'schritte', ab: t.ab + i, punkte: [p] }); voll = true; });
+    else { if (t.art === 'haken') { if (voll && s.at(-1)!.art !== 'haken') neu(); voll = true; } s.push(t); }
+  }
+  neu(); return r;
+}
 /** „**fett**“: jedes zweite Stück ist fett */
 export const fett = (t: string): string[] => t.split(/\*\*(.+?)\*\*/);

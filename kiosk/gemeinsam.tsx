@@ -2,7 +2,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Sitzung } from '../abgleich/ablage.ts';
-import { finden, type Ausleihe, type Fund, type Gegenstand, type Lage } from '../abgleich/bestand.ts';
+import { finden, nameVonFund, type Ausleihe, type Fund, type Gegenstand, type Lage } from '../abgleich/bestand.ts';
 import { BEREICH } from '../abgleich/server.ts';
 import { useOffen } from '../abgleich/verwaltung.ts';
 import { Hinweis, Knopf, type SymbolName } from '../bausteine/index.tsx';
@@ -11,7 +11,8 @@ import { istDose } from '../kern/farben.ts';
 import { doseImBestand, dosenLaden, eanGut } from '../kern/medien.ts';
 import { oeffnen } from '../kern/schluessel.ts';
 
-export const ZEITEN = { fertig: 10, fertigMitCode: 30, nochDa: 5 * 60, nochDaFrage: 25 };
+/** In Sekunden. Wie lange die App auf jemanden wartet, stellt das Team ein: lage.wartezeiten */
+export const ZEITEN = { fertig: 10, fertigMitCode: 30, nochDaFrage: 25 };
 const z2 = (n: number) => String(n).padStart(2, '0');
 export const alsTag = (d: Date) => `${d.getFullYear()}-${z2(d.getMonth() + 1)}-${z2(d.getDate())}`;
 export const tag = (n: number, ab = new Date()) => { const d = new Date(ab); d.setDate(d.getDate() + n); return alsTag(d); };
@@ -39,8 +40,11 @@ const uebergeben = (h: (typeof hoerer)[number] | undefined, f: Fund, code: strin
   if (!h) return; const a = h.tun(f, code); const melden = (x: Antwort) => { if (x !== null) gleichMelden(x ?? !!f); };
   if (a instanceof Promise) void a.then(melden); else melden(a);
 };
+/** Hilft bei der Fehlersuche, wenn „der Scanner nichts macht“. Bleibt nur bis zum Neuladen */
+let letzter: { code: string; was: string; zeit: Date } | null = null;
+export const zuletztGescannt = () => letzter;
 export function gescannt(code: string, lage: Lage): void {
-  const f = finden(code, lage); const h = hoerer.at(-1);
+  const f = finden(code, lage); letzter = { code: code.slice(0, 40), was: f?.art === 'platz' ? 'ein Platz' : nameVonFund(f), zeit: new Date() }; const h = hoerer.at(-1);
   if (f || !h?.farbe || !eanGut(code.trim()) || !lage.gegenstaende.some(istDose)) return uebergeben(h, f, code);
   void dosenLaden().then((alle) => doseImBestand(alle, code, lage.gegenstaende), () => []).then((l) => { const g = l.find((x) => x.ausgeliehen) ?? l.find((x) => x.frei) ?? l[0]; uebergeben(hoerer.includes(h) ? h : hoerer.at(-1), g ? { art: 'gegenstand', gegenstand: g } : null, code); });
 }
@@ -49,7 +53,7 @@ export function useScan(tun: Gelesen, farbe = false): void {
   const r = useRef({ tun, farbe }); r.current.tun = tun;
   useLayoutEffect(() => { const h = r.current; hoerer.push(h); return () => { hoerer.splice(hoerer.indexOf(h), 1); }; }, []);
 }
-export const unbekannt = (code: string) => `Den Code „${code.slice(0, 30)}“ kenne ich nicht. Such den Gegenstand bitte über seinen Namen.`;
+export const unbekannt = (code: string) => `Den Code „${code.slice(0, 30)}“ kenne ich nicht. Such bitte nach dem Namen oder tippe die Nummer vom Etikett in die Suche.`;
 
 /** Zu welcher Ausleihe gehört welcher Name? Nur auf diesem Gerät geöffnet */
 export function useNamen(ausleihen: Ausleihe[], sitzung: Sitzung): Map<string, string> {

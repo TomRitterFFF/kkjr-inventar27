@@ -190,6 +190,11 @@ describe('Rückgabe mit Verbrauch und Meldung, Vormerken, Wünschen', () => {
     const r = await Promise.all([t1, t2].map(async (t) => { const nr = auftrag(); return t.ruf(`POST v1/vormerkungen?${P}`, { auftrag: nr, von: '2027-06-01', positionen: [{ gegenstand: 13, menge: 1 }], geheim: await geheim(nr) }); }));
     expect(r.map((x) => x.s).sort()).toEqual([201, 409]);
   });
+  test('Wunsch mit Art und Farbe, der Text bleibt verschlüsselt', async () => {
+    const senden = async (mehr: object) => { const nr = auftrag(); return t1.ruf(`POST v1/wuensche?${P}`, { auftrag: nr, geheim: await S.verschliessen({ text: 'Türkis' }, schloss, nr), ...mehr }); };
+    expect((await senden({ art: 'farbe', hex: '#00acc1' })).s).toBe(201); expect((await senden({ art: 'anleitung' })).s).toBe(201);
+    for (const falsch of [{ art: 'Türkis bitte' }, { art: 'farbe', hex: 'türkis' }, { text: 'offen' }]) expect((await senden(falsch)).s).toBe(400);
+  });
   test('Wunsch und frühere Namen: nur verschlüsselt', async () => {
     const nr = auftrag();
     expect((await t1.ruf(`POST v1/wuensche?${P}`, { auftrag: nr, geheim: await S.verschliessen({ text: 'Mehr Bälle' }, schloss, nr) })).s).toBe(201);

@@ -24,6 +24,8 @@ final class Angaben {
       'ergebnis' => ['gezaehlt' => 'zahl', 'richtig' => 'zahl', 'woanders' => 'zahl', 'verliehen' => 'zahl', 'fehlt' => 'zahl', 'offen' => 'zahl']],
     'raumplan' => ['raeume' => ['*' => ['id' => 't20', 'name' => 't60', 'x' => 'mass', 'y' => 'mass', 'b' => 'mass', 't' => 'mass']],
       'dinge' => ['*' => ['id' => 't20', 'art' => ['regal', 'ort', 'tuer', 'fenster', 'moebel', 'tablet'], 'bezug' => 't20', 'name' => 't60', 'x' => 'mass', 'y' => 'mass', 'b' => 'mass', 't' => 'mass', 'raum' => 't20']]],
+    'wartezeiten' => ['nachfrage' => 'zahl', 'ruhe' => 'zahl'], // in Minuten
+    'wunsch' => ['art' => ['farbe', 'buch', 'film', 'sonst', 'anleitung'], 'hex' => 'farbe'],
     'etiketten' => ['format' => 't30', 'kopfzeile' => 't80', 'praefix' => 't40', 'name' => 'ja'],
   ];
   /** Diese Angabe muss da sein */

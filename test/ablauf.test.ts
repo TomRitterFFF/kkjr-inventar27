@@ -110,7 +110,7 @@ test('Zwei Tablets wollen gleichzeitig den einzigen Beamer: genau eines bekommt 
   const [sieger, verlierer] = ausgang[0] === 'bekommen' ? [t1, t2] : [t2, t1];
   await seite(sieger!, 'fertig', true);
   expect(await sieger!.locator('body').textContent()).not.toMatch(/Jugendclub|Pfadfinder/); // kein Name bleibt stehen
-  await verlierer!.getByText('gerade nichts frei').waitFor(); // die Liste ist gleich auf dem neuen Stand
+  await verlierer!.locator('.zeile', { hasText: 'Beamer' }).getByText('ausgeliehen bis etwa').waitFor(); // die Liste ist gleich auf dem neuen Stand
   await seite(verlierer!, 'zu-spaet', true);
   await laptop.getByRole('button', { name: 'Gegenstände' }).click();
   await laptop.getByText('1 ausgeliehen', { exact: true }).waitFor(); // erscheint am Laptop von selbst

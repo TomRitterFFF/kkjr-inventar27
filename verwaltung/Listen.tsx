@@ -2,10 +2,9 @@
 import { useState } from 'preact/hooks';
 import type { Stil, Verweis } from '../abgleich/bestand.ts';
 import type { VAnleitung, VPackliste } from '../abgleich/verwaltung.ts';
-import { Anleitungskopf, anleitungsangaben, Anleitungstext, BLATTFARBEN, ZEICHEN } from '../bausteine/Anleitungstext.tsx';
+import { Anleitungsblatt, Anleitungskopf, Anleitungstext, BLATTFARBEN, ZEICHEN } from '../bausteine/Anleitungstext.tsx';
 import { drucken } from '../bausteine/drucken.ts';
 import { Chip, DateiFeld, Feld, Fenster, Kennzeichen, Knopf, Leer, Reiter, Rueckfrage, Steckbrief, Zaehler, Zeile } from '../bausteine/index.tsx';
-import { THEMA } from '../bausteine/themen.ts';
 import { foto, symbolVon, useScan } from '../kiosk/gemeinsam.tsx';
 import { fotoHochladen, Kameraknopf, mehrzahl, passt, Tippt, useGemeinsam, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
 
@@ -42,12 +41,6 @@ function PacklisteFenster({ r, p, zu }: { r: Rahmen; p: VPackliste | null; zu: (
 }
 
 export const bildVon = (bilder: Record<string, string>) => (k: string) => foto(bilder[`anbild:${k}`]);
-function Anleitungsblatt({ r, a }: { r: Rahmen; a: VAnleitung }) {
-  const s = a.stil ?? {}; const { info, achtung } = anleitungsangaben(s); const zu = (a.zu ?? []).map((x) => verweisName(r, x));
-  return <div class="blatt" style={{ '--blatt': (BLATTFARBEN[s.farbe ?? ''] ?? BLATTFARBEN.tuerkis!)[1] } as never}><div class="kopf"><h1>{a.titel}</h1><img src={`./logos/${THEMA.logoDunkel}`} alt="" /></div>
-    {!!zu.length && <p>Gehört zu: {zu.join(', ')}</p>}{!!(info.length + achtung.length) && <p><b>{[...info, ...achtung].join(' · ')}</b></p>}
-    <Anleitungstext text={a.text ?? ''} bild={bildVon(r.v.lage.bilder)} gross={s.gross} farbe={s.farbe} />{anhaenge(r, a.id).map((f) => <img key={f} src={f} alt="" crossOrigin="anonymous" height={260} />)}</div>;
-}
 /** Fotos, die nicht im Text stehen, sondern dahinter */
 const anhaenge = (r: Rahmen, id: number) => Object.entries(r.v.lage.bilder).filter(([n]) => n.startsWith(`anleitung:${id}:`)).map(([, f]) => foto(f)!);
 export function Anleitungen({ r }: { r: Rahmen }) {
@@ -57,7 +50,7 @@ export function Anleitungen({ r }: { r: Rahmen }) {
     {offen && <AnleitungFenster r={r} a={offen === 'neu' ? null : offen} zu={(id) => { setOffen(null); if (id) { setWahl(id); tun.setGut('Gespeichert.'); } }} />}
     {frage && a && <Rueckfrage titel={`Anleitung „${a.titel}“ löschen?`} text="Sie verschwindet auch aus dem Katalog. Schon gedruckte Blätter gelten natürlich weiter." ok="Anleitung löschen" gefahr zu={() => setFrage(false)} ja={loeschen} />}</>}>
     {v.anleitungen.length ? <div class="spalten"><div class="liste">{v.anleitungen.map((x) => <Zeile key={x.id} symbol="buch" titel={x.titel} text={(x.zu ?? []).map((y) => verweisName(r, y)).join(', ') || 'gehört zu nichts Bestimmtem'} aktiv={x.id === wahl} onClick={() => setWahl(x.id)} />)}</div>
-      {a ? <section class="karte"><h2>{a.titel}</h2><div class="liste"><Anleitungskopf stil={a.stil} /><Anleitungstext text={a.text ?? ''} bild={bildVon(v.lage.bilder)} farbe={a.stil?.farbe} />{anhaenge(r, a.id).map((f) => <img key={f} src={f} alt="" crossOrigin="anonymous" width="100%" />)}</div><div class="reihe unten"><Knopf dehnen onClick={() => setOffen(a)}>Bearbeiten</Knopf><Knopf dehnen onClick={() => void drucken(<Anleitungsblatt r={r} a={a} />)}>Drucken</Knopf><Knopf dehnen aus={tun.laeuft} onClick={() => setFrage(true)}>Löschen</Knopf></div></section> : <Tippt was="eine Anleitung" />}</div> : <Leer symbol="buch" titel="Noch keine Anleitungen"><p>Schreibt zum Beispiel auf, wie der Pavillon aufgebaut wird.</p></Leer>}
+      {a ? <section class="karte"><h2>{a.titel}</h2><div class="liste"><Anleitungskopf stil={a.stil} /><Anleitungstext text={a.text ?? ''} bild={bildVon(v.lage.bilder)} farbe={a.stil?.farbe} />{anhaenge(r, a.id).map((f) => <img key={f} src={f} alt="" crossOrigin="anonymous" width="100%" />)}</div><div class="reihe unten"><Knopf dehnen onClick={() => setOffen(a)}>Bearbeiten</Knopf><Knopf dehnen onClick={() => void drucken(<Anleitungsblatt a={a} zu={(a.zu ?? []).map((x) => verweisName(r, x))} bild={bildVon(v.lage.bilder)} anhaenge={anhaenge(r, a.id)} />)}>Drucken</Knopf><Knopf dehnen aus={tun.laeuft} onClick={() => setFrage(true)}>Löschen</Knopf></div></section> : <Tippt was="eine Anleitung" />}</div> : <Leer symbol="buch" titel="Noch keine Anleitungen"><p>Schreibt zum Beispiel auf, wie der Pavillon aufgebaut wird.</p></Leer>}
   </VSeite>;
 }
 function AnleitungFenster({ r, a, zu }: { r: Rahmen; a: VAnleitung | null; zu: (id?: number) => void }) {
