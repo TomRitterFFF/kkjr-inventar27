@@ -52,7 +52,7 @@ final class Post {
       ];
       $reihe = merker($b->db, 'reihe');
       if (($bis['reihe'] ?? null) !== $reihe) $bis = ['reihe' => $reihe, 'tag' => $bis['tag'] ?? ''] + $neu; // Daten wurden ersetzt: Altes nicht noch einmal melden
-      foreach (['meldung' => ['neue Meldung über etwas Kaputtes oder Fehlendes', 'neue Meldungen über Kaputtes oder Fehlendes'], 'wunsch' => ['neuer Wunsch', 'neue Wünsche'], 'reservierung' => ['neue Reservierung von unterwegs', 'neue Reservierungen von unterwegs']] as $art => $worte) {
+      foreach (['meldung' => ['neue Meldung bei einer Rückgabe', 'neue Meldungen bei Rückgaben'], 'wunsch' => ['neuer Wunsch', 'neue Wünsche'], 'reservierung' => ['neue Reservierung von unterwegs', 'neue Reservierungen von unterwegs']] as $art => $worte) {
         $bis[$art] ??= $neu[$art]; // diese Art gibt es erst seit einer neueren Fassung
         $n = $neu[$art] > $bis[$art] ? (int) frage($b->db, ['meldung' => "SELECT COUNT(*) FROM vorgaenge WHERE art = 'rueckgabe' AND geheim IS NOT NULL AND id > ?", 'wunsch' => "SELECT COUNT(*) FROM eintraege WHERE art = 'wunsch' AND id > ?",
           'reservierung' => "SELECT COUNT(*) FROM eintraege WHERE art = 'vormerkung' AND geloescht = 0 AND json_extract(inhalt, '$.schein') IS NOT NULL AND id > ?"][$art], [$bis[$art]])->fetchColumn() : 0;

@@ -158,6 +158,16 @@ describe('Rückgabe mit Verbrauch und Meldung, Vormerken, Wünschen', () => {
     expect(await g(15)).toMatchObject({ gesamtzahl: 9, frei: 9, fassung: 2 });
     expect((await t2.ruf(`POST v1/rueckgaben?${P}`, { auftrag: auftrag(), positionen: [], kaputt: true, geheim: 'Deckel fehlt' })).o.art).toBe('geheim');
   });
+  test('Ganze Box: Was fehlt, steht mit Grund bei der Ausleihe. Alles aufgebraucht schließt sie ab, Bitten und Schäden stehen je Gegenstand dabei', async () => {
+    const leihen = async (positionen: object[], boxen: number[]) => { const nr = auftrag(); const r = await t1.ruf(`POST v1/ausleihen?${P}`, { auftrag: nr, positionen, boxen, geheim: await geheim(nr) }); expect(r.s).toBe(201); return (await t1.ruf(`GET v1/ausleihen?${P}`)).o.ausleihen.find((x: any) => x.auftrag === nr); };
+    const a = await leihen([{ gegenstand: 2, menge: 1 }], []); const b = await leihen([{ gegenstand: 2, menge: 3 }, { gegenstand: 3, menge: 5 }], [1, 2]); // aus Box 2 geht doch nichts mit
+    expect(a).toMatchObject({ boxen: [], nicht_dabei: [] }); expect(b.boxen).toEqual([1]);
+    expect(b.nicht_dabei).toEqual([{ gegenstand: 2, name: 'Fußball', menge: 1, grund: 'verliehen' }, { gegenstand: 3, name: 'Frisbee', menge: 1, grund: 'weggelassen' }]);
+    const k = await leihen([{ gegenstand: 15, menge: 2 }], []); const vorher = (await g(15)).gesamtzahl; const pos = (x: any, menge: number, verbraucht = 0) => ({ position: x.id, menge, verbraucht });
+    const zu = auftrag(); const r = await t2.ruf(`POST v1/rueckgaben?${P}`, { auftrag: zu, positionen: [pos(a.positionen[0], 1), pos(b.positionen[0], 3), pos(b.positionen[1], 5), pos(k.positionen[0], 0, 2)], gemeldet: [{ gegenstand: 2, kaputt: true }, { gegenstand: 2, fehlt: true }, { gegenstand: 1, kaputt: true }, 'x'], bitten: ['reinigen', 'Freitext'], geheim: await S.verschliessen({ name: 'x' }, schloss, zu) });
+    expect(r.o).toMatchObject({ stueck: 9, verbraucht: 2, ausleihen: { [a.id]: 'abgeschlossen', [b.id]: 'abgeschlossen', [k.id]: 'abgeschlossen' } }); expect((await g(15)).gesamtzahl).toBe(vorher - 2);
+    const m = (await team.ruf(`GET v1/verwaltung?${P}`)).o.meldungen.find((x: any) => x.auftrag === zu); expect(JSON.parse(m.mehr)).toEqual({ defekt: 1, gemeldet: [{ gegenstand: 2, kaputt: true, fehlt: true }], bitten: ['reinigen'] });
+  });
   test('Vormerken zählt mit, was in der Zeit schon weg ist', async () => {
     const tag = (n: number) => new Date(Date.now() + n * 86400000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
     const vor = async (d: object) => { const nr = auftrag(); return t1.ruf(`POST v1/vormerkungen?${P}`, { auftrag: nr, geheim: await geheim(nr, 'Kim'), ...d }); };

@@ -120,9 +120,13 @@ final class Bestand {
     return lesend($this->db, fn () => $seit !== '' && $seit === $this->standText() ? ['stand' => $seit, 'unveraendert' => true] : ['stand' => $this->standText(), 'ausleihen' => $this->offene()]);
   }
   public function offene(): array {
-    $v = frage($this->db, "SELECT id, auftrag, datum, status, rueckgabe_geplant, geheim FROM vorgaenge WHERE art = 'ausleihe' AND status IN ('offen', 'teilweise') ORDER BY id")->fetchAll();
+    $v = frage($this->db, "SELECT id, auftrag, datum, status, rueckgabe_geplant, geheim, mehr FROM vorgaenge WHERE art = 'ausleihe' AND status IN ('offen', 'teilweise') ORDER BY id")->fetchAll();
     $p = frage($this->db, "SELECT p.vorgang, p.id, p.gegenstand, p.name, p.menge, p.menge_zurueck FROM positionen p JOIN vorgaenge v ON v.id = p.vorgang WHERE v.art = 'ausleihe' AND v.status IN ('offen', 'teilweise') ORDER BY p.id")->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_ASSOC);
-    return array_map(fn ($x) => $x + ['positionen' => $p[$x['id']] ?? []], $v);
+    return array_map(function ($x) use ($p) {
+      $m = json_decode($x['mehr'], true) ?: []; unset($x['mehr']);
+      $boxen = self::nummern($m['ganze_box_ids'] ?? (isset($m['ganze_box_id']) ? [$m['ganze_box_id']] : null));
+      return $x + ['boxen' => $boxen, 'nicht_dabei' => is_array($m['nicht_dabei'] ?? null) ? $m['nicht_dabei'] : [], 'positionen' => $p[$x['id']] ?? []];
+    }, $v);
   }
 
   /** Frühere Namen, nur verschlüsselt. Das Tablet öffnet sie und schlägt sie ab zwei Buchstaben vor */
@@ -200,7 +204,9 @@ final class Bestand {
       $wann = self::wann($d);
       $vorgang = null;
       if ($mengen) {
-        $mehr = array_filter(['ganze_box_ids' => self::nummern($d['boxen'] ?? null), 'pakete' => array_values(array_filter(array_map(fn ($id) => ($n = $this->eintrag('packliste', $id)) ? ['id' => $id, 'name' => $n->name ?? ''] : null, self::nummern($d['packlisten'] ?? null)))),
+        $inhalt = ($ids = self::nummern($d['boxen'] ?? null)) ? $this->gegenstaende('g.geloescht = 0 AND g.box IN (' . implode(',', $ids) . ')') : [];
+        $ganze = array_values(array_filter($ids, fn ($id) => array_filter($inhalt, fn ($g) => $g['box'] === $id && isset($mengen[$g['id']])))); // Nimmt jemand doch nichts daraus mit, zählt die Box nicht
+        $mehr = array_filter(['ganze_box_ids' => $ganze, 'nicht_dabei' => Regeln::nichtDabei(array_filter($inhalt, fn ($g) => in_array($g['box'], $ganze, true)), $mengen), 'pakete' => array_values(array_filter(array_map(fn ($id) => ($n = $this->eintrag('packliste', $id)) ? ['id' => $id, 'name' => $n->name ?? ''] : null, self::nummern($d['packlisten'] ?? null)))),
           'fsk_bestaetigt' => in_array($d['fsk'] ?? null, [12, 16, 18], true) ? $d['fsk'] : null]) + (self::nachtrag() ? ['nachgetragen_am' => jetzt()] : []);
         $vm = zahl($d['vormerkung'] ?? null);
         $abgeholt = $vm && ($this->eintrag('vormerkung', $vm)->status ?? '') === 'aktiv';
@@ -226,6 +232,8 @@ final class Bestand {
   public static function nummern(mixed $x): array { return is_array($x) ? array_values(array_unique(array_filter(array_map('zahl', array_slice($x, 0, 500))))) : []; }
   private function eintrag(string $art, int $id): ?object { $t = frage($this->db, 'SELECT inhalt FROM eintraege WHERE art = ? AND id = ? AND geloescht = 0', [$art, $id])->fetchColumn(); return $t === false ? null : json_decode($t) ?? new stdClass; }
 
+  /** Bitten ans Team bei der Rückgabe. Der Wortlaut steht verschlüsselt dabei */
+  const BITTEN = ['auffuellen', 'reinigen', 'neu', 'sonst'];
   /** positionen: [{ position, menge, verbraucht }]. Statt position geht auch { ausleihe: Auftragsnummer, gegenstand }, denn nach einem Ausfall kennt das Tablet die Nummer noch nicht */
   public function zurueckgeben(array $d, array $ich): array {
     $geheim = isset($d['geheim']) ? $this->geheim($d) : null;
@@ -243,11 +251,19 @@ final class Bestand {
       $r = self::nachtrag() ? Regeln::rueckgabeNachtrag($genannt, $offen) : Regeln::rueckgabe($genannt, $offen);
       $klaeren = $r['klaeren'] ?? [];
       $wann = self::wann($d);
-      $defekt = ($d['kaputt'] ?? null) === true;
+      $gemeldet = [];
+      foreach (array_slice(is_array($d['gemeldet'] ?? null) ? $d['gemeldet'] : [], 0, 500) as $x) {
+        $g = is_array($x) ? zahl($x['gegenstand'] ?? null) : null;
+        if (!$g || !in_array($g, array_column($offen, 'gegenstand'), true)) continue; // nur, was zu diesen Ausleihen gehört
+        $was = array_filter(['kaputt' => ($x['kaputt'] ?? null) === true, 'fehlt' => ($x['fehlt'] ?? null) === true]);
+        if ($was) $gemeldet[$g] = ['gegenstand' => $g] + $was + ($gemeldet[$g] ?? []);
+      }
+      $bitten = array_values(array_intersect(self::BITTEN, is_array($d['bitten'] ?? null) ? $d['bitten'] : []));
+      $defekt = ($d['kaputt'] ?? null) === true || array_filter($gemeldet, fn ($x) => isset($x['kaputt']));
       $meldung = $geheim !== null;
       $vorgang = null;
       if ($r['mengen'] || $meldung) {
-        frage($this->db, "INSERT INTO vorgaenge (art, auftrag, datum, status, geheim, geraet, mehr, stand) VALUES ('rueckgabe', ?, ?, ?, ?, ?, ?, ?)", [$nr, $wann, $meldung ? 'meldung_offen' : 'abgeschlossen', $geheim, $ich['id'], self::alsText(($defekt ? ['defekt' => 1] : []) + (self::nachtrag() ? ['nachgetragen_am' => jetzt()] : [])), $stand]);
+        frage($this->db, "INSERT INTO vorgaenge (art, auftrag, datum, status, geheim, geraet, mehr, stand) VALUES ('rueckgabe', ?, ?, ?, ?, ?, ?, ?)", [$nr, $wann, $meldung ? 'meldung_offen' : 'abgeschlossen', $geheim, $ich['id'], self::alsText(($defekt ? ['defekt' => 1] : []) + ($gemeldet ? ['gemeldet' => array_values($gemeldet)] : []) + ($bitten ? ['bitten' => $bitten] : []) + (self::nachtrag() ? ['nachgetragen_am' => jetzt()] : [])), $stand]);
         $vorgang = (int) $this->db->lastInsertId();
       }
       foreach ($r['mengen'] as $id => $n) {

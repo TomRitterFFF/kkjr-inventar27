@@ -102,7 +102,7 @@ test('Zwei Tablets wollen gleichzeitig den einzigen Beamer: genau eines bekommt 
     await seite(p, 'kiosk-start', true);
   }
   await Promise.all([bisPruefen(t1, 'Beamer', 'Jugendclub Nord'), bisPruefen(t2, 'Beamer', 'Pfadfinder Süd')]);
-  await Promise.all([t1, t2].map((p) => knopf(p, 'Ausleihe abschließen').click()));
+  await Promise.all([t1, t2].map(async (p) => { await knopf(p, 'Ausleihe abschließen').click(); await knopf(p, 'Ja, alles dabei').click(); }));
   const ausgang = await Promise.all([t1, t2].map((p) => Promise.race([
     p.getByText('Viel Spaß damit!').waitFor().then(() => 'bekommen'), p.getByText('„Beamer“ ist leider nicht mehr frei.').waitFor().then(() => 'zu spät'),
   ])));
@@ -124,7 +124,7 @@ test('Internet weg mitten in der Buchung: sie wird nachgetragen und zählt nur e
   // Die Buchung kommt an, aber die Antwort nie
   let gesendet = 0;
   await p.route('**/v1/ausleihen?*', async (r) => { if (r.request().method() === 'POST') { gesendet++; await r.fetch().catch(() => undefined); await r.abort(); } else await r.continue(); });
-  await knopf(p, 'Ausleihe abschließen').click();
+  await knopf(p, 'Ausleihe abschließen').click(); await knopf(p, 'Ja, alles dabei').click();
   await p.getByText('Viel Spaß damit!').waitFor();
   await p.getByText('wird von selbst nachgetragen').waitFor(); // nicht so tun, als wäre es schon beim Server
   expect(gesendet).toBeGreaterThanOrEqual(2);

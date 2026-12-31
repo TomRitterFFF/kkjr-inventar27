@@ -106,6 +106,7 @@ html, body { height: 100%; }
 button.zeile { cursor: pointer; }
 .zeile.aktiv { border-color: var(--akzent); background: var(--akzent-zart); }
 .zeile small { display: block; color: var(--leise); font-size: var(--s-klein); }
+.zeile.aktiv small { color: var(--text); }
 .bild { width: 48px; height: 48px; display: grid; place-items: center; flex: none; border-radius: 12px; background: var(--akzent-zart); color: var(--akzent); }
 button.zeile { flex: none; }
 .bild img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }

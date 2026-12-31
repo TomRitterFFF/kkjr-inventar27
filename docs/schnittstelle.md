@@ -21,10 +21,10 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `GET fotos/<Nummer>` | alle | Bild. Die Nummer ist sein Prüfwert |
 | `GET bestand` | tablet | Gegenstände, Boxen, `eintraege` (Packlisten, Anleitungen, Vormerkungen, Klärungen; `inhalt` ist JSON als Text), Fotos der Anleitungen, verschlüsselter Leihvertrag, `lager`, wenn neu |
 | `POST nachschlagen` | tablet | `codes` (bis 500) → `treffer`: Platz, Box, Gegenstand oder Packliste, `art: null` = unbekannt |
-| `GET ausleihen` | tablet | Was gerade unterwegs ist, mit `seit` nur, wenn sich etwas geändert hat |
+| `GET ausleihen` | tablet | Was gerade unterwegs ist, mit `seit` nur, wenn sich etwas geändert hat. `boxen`: ganze Boxen, `nicht_dabei`: was darin schon beim Ausleihen fehlte (`gegenstand, name, menge, grund`: verliehen, defekt oder weggelassen) |
 | `GET namen` | tablet | Verschlüsselte Namen der letzten 400 Ausleihen, für Vorschläge ab zwei Buchstaben |
 | `POST ausleihen` | tablet | `auftrag, positionen: [{ gegenstand, menge }], rueckgabeGeplant, geheim`, dazu `zeit, boxen, packlisten, vormerkung, fsk, unterschrift` (verschlüsselt) |
-| `POST rueckgaben` | tablet | `auftrag, positionen: [{ position, menge, verbraucht }]`, dazu `zeit, kaputt, geheim`. Statt `position` geht `ausleihe` (Auftragsnummer) mit `gegenstand` |
+| `POST rueckgaben` | tablet | `auftrag, positionen: [{ position, menge, verbraucht }]`, dazu `zeit, geheim`, `gemeldet: [{ gegenstand, kaputt, fehlt }]`, `bitten` (auffuellen, reinigen, neu, sonst) und `kaputt` (ältere Geräte). Der Wortlaut steht nur in `geheim`. Eine Rückgabe darf mehrere Ausleihen umfassen, `menge: 0` mit `verbraucht` heißt: alles aufgebraucht. Statt `position` geht `ausleihe` (Auftragsnummer) mit `gegenstand` |
 | `POST vormerkungen` | tablet | `auftrag, von, bis, positionen, geheim`, dazu `box` |
 | `POST wuensche` | tablet | `auftrag, geheim` |
 | `POST geklaert/<id>` | team | Punkt unter „Zu klären“ ist erledigt |

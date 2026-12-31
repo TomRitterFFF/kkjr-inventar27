@@ -8,10 +8,10 @@ export { Symbol, type SymbolName };
 type Kinder = { children?: ComponentChildren };
 export type Bereich = 'zurueck' | 'verwaltung' | 'stoebern';
 
-interface KnopfAngaben extends Kinder { art?: 'haupt' | 'tat' | 'gefahr'; symbol?: SymbolName; symbolRechts?: SymbolName; dehnen?: boolean; aus?: boolean; onClick?: () => void; senden?: boolean }
-/** art „haupt“ genau einmal je Seite; „gefahr“ nur für Löschen, Verwerfen, Ausmustern und Ersetzen */
-export const Knopf = ({ art, symbol, symbolRechts, dehnen, aus, onClick, senden, children }: KnopfAngaben) => (
-  <button type={senden ? 'submit' : 'button'} class={['knopf', art, dehnen && 'dehnen'].filter(Boolean).join(' ')} disabled={aus} onClick={onClick}>
+interface KnopfAngaben extends Kinder { art?: 'haupt' | 'tat' | 'gefahr'; symbol?: SymbolName; symbolRechts?: SymbolName; dehnen?: boolean; aus?: boolean; onClick?: () => void; senden?: boolean; name?: string }
+/** name: wenn der Text allein nicht sagt, worum es geht, z. B. in einer Liste. art „haupt“ genau einmal je Seite; „gefahr“ nur für Löschen, Verwerfen, Ausmustern und Ersetzen */
+export const Knopf = ({ art, symbol, symbolRechts, dehnen, aus, onClick, senden, name, children }: KnopfAngaben) => (
+  <button type={senden ? 'submit' : 'button'} class={['knopf', art, dehnen && 'dehnen'].filter(Boolean).join(' ')} aria-label={name} disabled={aus} onClick={onClick}>
     {symbol && <Symbol name={symbol} />}{children}{symbolRechts && <Symbol name={symbolRechts} />}
   </button>
 );

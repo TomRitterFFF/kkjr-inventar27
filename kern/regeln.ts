@@ -98,15 +98,22 @@ export function rueckgabeNachtrag(positionen: unknown, offen: Map<number, Offene
 function abrechnen(m: Map<number, number>, verbraucht: Map<number, number>, offen: Map<number, OffenePosition>): Zurueck {
   const rest = (id: number, p: OffenePosition) => p.menge - p.menge_zurueck - (m.get(id) ?? 0) - (verbraucht.get(id) ?? 0);
   const vorgaenge = [...new Set([...m.keys()].map((id) => offen.get(id)!.vorgang))];
-  const boxen = new Set([...m.keys()].map((id) => offen.get(id)!.box).filter(Boolean));
+  const boxen = new Set([...m.keys()].map((id) => offen.get(id)!).filter((p) => p.box).map((p) => `${p.vorgang}:${p.box}`));
   const status: Zurueck['status'] = new Map();
   for (const v of vorgaenge) {
     const alle = [...offen].filter(([, p]) => p.vorgang === v);
     const nurVerbrauch = alle.every(([id, p]) => !rest(id, p) || p.verbrauch);
-    for (const [id, p] of alle) if (p.verbrauch && rest(id, p) && (nurVerbrauch || m.has(id) || boxen.has(p.box))) { verbraucht.set(id, (verbraucht.get(id) ?? 0) + rest(id, p)); if (!m.has(id)) m.set(id, 0); }
+    for (const [id, p] of alle) if (p.verbrauch && rest(id, p) && (nurVerbrauch || m.has(id) || boxen.has(`${v}:${p.box}`))) { verbraucht.set(id, (verbraucht.get(id) ?? 0) + rest(id, p)); if (!m.has(id)) m.set(id, 0); }
     status.set(v, alle.some(([id, p]) => rest(id, p)) ? 'teilweise' : 'abgeschlossen');
   }
   return { mengen: m, verbraucht, status };
+}
+
+export interface Fehlteil { gegenstand: number; name: string; menge: number; grund: 'verliehen' | 'defekt' | 'weggelassen' }
+/** Eine ganze Box geht mit: Was ist nicht dabei, und warum? Danach muss bei der Rückgabe niemand suchen. mengen: was mitgeht */
+export function nichtDabei(inhalt: (Bestandszahl & { id: number })[], mengen: Map<number, number>): Fehlteil[] {
+  return inhalt.filter((g) => g.status !== 'ausgemustert' && g.gesamtzahl > (mengen.get(g.id) ?? 0))
+    .map((g) => ({ gegenstand: g.id, name: g.name, menge: g.gesamtzahl - (mengen.get(g.id) ?? 0), grund: g.status !== 'verfuegbar' || g.gesperrt ? 'defekt' : g.ausgeliehen ? 'verliehen' : 'weggelassen' }));
 }
 
 export interface Belegt { menge: number; bis: string | null }

@@ -102,14 +102,21 @@ final class Regeln {
   private static function abrechnen(array $m, array $verbraucht, array $offen): array {
     $rest = function (int $id) use (&$m, &$verbraucht, $offen): int { return $offen[$id]['menge'] - $offen[$id]['menge_zurueck'] - ($m[$id] ?? 0) - ($verbraucht[$id] ?? 0); };
     $vorgaenge = $boxen = $status = [];
-    foreach ($m as $id => $_) { $vorgaenge[$offen[$id]['vorgang']] = true; if (!empty($offen[$id]['box'])) $boxen[$offen[$id]['box']] = true; }
+    foreach ($m as $id => $_) { $vorgaenge[$offen[$id]['vorgang']] = true; if (!empty($offen[$id]['box'])) $boxen[$offen[$id]['vorgang'] . ':' . $offen[$id]['box']] = true; }
     foreach ($vorgaenge as $v => $_) {
       $alle = array_keys(array_filter($offen, fn ($p) => $p['vorgang'] === $v));
       $nurVerbrauch = !array_filter($alle, fn ($id) => $rest($id) && empty($offen[$id]['verbrauch']));
-      foreach ($alle as $id) if (!empty($offen[$id]['verbrauch']) && $rest($id) && ($nurVerbrauch || isset($m[$id]) || isset($boxen[$offen[$id]['box'] ?? 0]))) { $verbraucht[$id] = ($verbraucht[$id] ?? 0) + $rest($id); $m[$id] ??= 0; }
+      foreach ($alle as $id) if (!empty($offen[$id]['verbrauch']) && $rest($id) && ($nurVerbrauch || isset($m[$id]) || isset($boxen[$v . ':' . ($offen[$id]['box'] ?? 0)]))) { $verbraucht[$id] = ($verbraucht[$id] ?? 0) + $rest($id); $m[$id] ??= 0; }
       $status[$v] = array_filter($alle, $rest) ? 'teilweise' : 'abgeschlossen';
     }
     return ['mengen' => $m, 'verbraucht' => $verbraucht, 'status' => $status];
+  }
+
+  /** Eine ganze Box geht mit: Was ist nicht dabei, und warum? Danach muss bei der Rückgabe niemand suchen. $mengen: was mitgeht */
+  public static function nichtDabei(array $inhalt, array $mengen): array {
+    $da = array_filter($inhalt, fn ($g) => $g['status'] !== 'ausgemustert' && $g['gesamtzahl'] > ($mengen[$g['id']] ?? 0));
+    return array_values(array_map(fn ($g) => ['gegenstand' => $g['id'], 'name' => $g['name'], 'menge' => $g['gesamtzahl'] - ($mengen[$g['id']] ?? 0),
+      'grund' => $g['status'] !== 'verfuegbar' || !empty($g['gesperrt']) ? 'defekt' : ($g['ausgeliehen'] ? 'verliehen' : 'weggelassen')], $da));
   }
 
   /**
