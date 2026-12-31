@@ -14,7 +14,7 @@ export type VGegenstand = Gegenstand & Zusatz; export type VBox = Box & Zusatz;
 interface Kopf { fassung: number; geheim: string | null; zu: string }
 export type VPackliste = Packliste & Kopf & { etikett_am?: string }; export type VAnleitung = Anleitung & { fassung: number };
 export interface Mittelgeber extends Kopf { id: number; name: string; jahr?: string; zweckbindung_bis?: string }
-export interface Inventur extends Kopf { id: number; bereich: string; status?: string; start?: string; ende?: string; erstellt_am?: string; gezaehlt?: { id: number; menge: number; platz?: string }[]; boxen?: { id: number; platz: string }[]; ergebnis?: { gezaehlt?: number; richtig?: number; woanders?: number; verliehen?: number; fehlt?: number } }
+export interface Inventur extends Kopf { id: number; bereich: string; status?: string; start?: string; ende?: string; erstellt_am?: string; gezaehlt?: { id: number; menge: number; platz?: string }[]; boxen?: { id: number; platz: string }[]; ergebnis?: { gezaehlt?: number; richtig?: number; woanders?: number; verliehen?: number; fehlt?: number; /** nicht gezählt. Fehlt die Angabe, steckt die Zahl in „fehlt“ */ offen?: number } }
 export interface Wunsch extends Kopf { id: number; zeit?: string; erstellt_am?: string; status?: string; erledigt_am?: string }
 export interface Vorgang { id: number; art: 'ausleihe' | 'rueckgabe'; auftrag: string; datum: string; status: string; rueckgabe_geplant: string | null; geheim: string | null; mehr: string; positionen: Position[]; von?: { auftrag: string; geheim: string | null }[] }
 export interface Gruppe { id: number; geheim: string; zu: string; gesperrt: boolean; seit: string; fassung: number }

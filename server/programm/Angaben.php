@@ -21,7 +21,7 @@ final class Angaben {
     'inventur' => ['bereich' => 't80', 'status' => ['laeuft', 'abgeschlossen'], 'start' => 't20', 'ende' => 't20', 'gezaehlt' => ['*' => ['id' => 'zahl', 'menge' => 'zahl', 'platz' => 't80']], 'boxen' => ['*' => ['id' => 'zahl', 'platz' => 't80']],
       // So sah es beim Abschließen aus. Der Bericht bleibt damit richtig, auch wenn sich der Bestand später ändert. platz und fund als Text
       'bericht' => ['*' => ['art' => ['box'], 'id' => 'zahl', 'name' => 't120', 'code' => 't40', 'platz' => 't300', 'fund' => 't120', 'soll' => 'zahl', 'ist' => 'zahl', 'weg' => 'zahl']],
-      'ergebnis' => ['gezaehlt' => 'zahl', 'richtig' => 'zahl', 'woanders' => 'zahl', 'verliehen' => 'zahl', 'fehlt' => 'zahl']],
+      'ergebnis' => ['gezaehlt' => 'zahl', 'richtig' => 'zahl', 'woanders' => 'zahl', 'verliehen' => 'zahl', 'fehlt' => 'zahl', 'offen' => 'zahl']],
     'raumplan' => ['raeume' => ['*' => ['id' => 't20', 'name' => 't60', 'x' => 'mass', 'y' => 'mass', 'b' => 'mass', 't' => 'mass']],
       'dinge' => ['*' => ['id' => 't20', 'art' => ['regal', 'ort', 'tuer', 'fenster', 'moebel', 'tablet'], 'bezug' => 't20', 'name' => 't60', 'x' => 'mass', 'y' => 'mass', 'b' => 'mass', 't' => 'mass', 'raum' => 't20']]],
     'etiketten' => ['format' => 't30', 'kopfzeile' => 't80', 'praefix' => 't40', 'name' => 'ja'],

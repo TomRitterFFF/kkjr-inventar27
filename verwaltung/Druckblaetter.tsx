@@ -26,7 +26,7 @@ export const Inventurbericht = ({ a, was, start, ende, zahlen, zeilen, hinweis }
   return <div class="blatt"><Kopf a={a} /><h1>Inventurbericht</h1>
     <Angaben zeilen={[['Gezählt wurde', was], ['Begonnen', start && datum(start)], ['Abgeschlossen', ende ? datum(ende) : 'nicht abgeschlossen'], ...zahlen]} />
     {hinweis && <p>{hinweis}</p>}
-    {!!offen.length && <><h2>Was nicht gestimmt hat</h2>{tabelle(offen)}</>}
+    {!!offen.length && <><h2>Was nicht gestimmt hat{offen.some((z) => z.ergebnis.startsWith('nicht gezählt')) && ' oder nicht gezählt wurde'}</h2>{tabelle(offen)}</>}
     {!!zeilen.length && <><h2>{offen.length ? 'Was gestimmt hat' : 'Alles hat gestimmt'}</h2>{zeilen.length > offen.length ? tabelle(zeilen.filter((z) => z.gut)) : <p>Nichts.</p>}</>}
     <Unterschreiben>Diese Inventur wurde durchgeführt und die Angaben wurden geprüft.</Unterschreiben><p class="stand">Gedruckt am {heute()}</p></div>;
 };
