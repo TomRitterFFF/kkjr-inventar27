@@ -1,5 +1,5 @@
 /* Der Kiosk am Wand-Tablet: Startseite, Scannen und der Weg zu den Abläufen */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Sitzung } from '../abgleich/ablage.ts';
 import { dingeVon, nameVonFund, useBestand, type Fund } from '../abgleich/bestand.ts';
 import { Fenster, Hinweis, Kachel, Knopf, Rueckfrage, Seite } from '../bausteine/index.tsx';
@@ -22,7 +22,7 @@ export function Kiosk({ sitzung, abmelden }: { sitzung: Sitzung; abmelden: () =>
   const [frage, setFrage] = useState(0); // Sekunden, bis es von selbst zur Startseite geht
   const jetzt = useRef(lage); jetzt.current = lage;
   const getan = useRef(Date.now());
-  useEffect(() => scannerHoeren((s) => { getan.current = Date.now(); gescannt(s.code, jetzt.current); }), []);
+  useLayoutEffect(() => scannerHoeren((s) => { getan.current = Date.now(); gescannt(s.code, jetzt.current); }), []);
   useEffect(() => { const h = () => { getan.current = Date.now(); }; addEventListener('pointerdown', h, true); addEventListener('keydown', h, true); return () => { removeEventListener('pointerdown', h, true); removeEventListener('keydown', h, true); }; }, []);
   useEffect(wachHalten, []);
   const zuStart = () => { pinSperren(); setOrt({ art: 'start' }); }; // Wer weggeht, lässt nie eine offene Verwaltung zurück

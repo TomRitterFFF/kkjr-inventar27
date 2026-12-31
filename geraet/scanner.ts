@@ -31,7 +31,8 @@ export function scannerHoeren(tun: (s: Scan) => void): () => void {
   let vorher: { feld: HTMLInputElement; wert: string } | null = null; let zuletzt = 0;
   const h = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
-    const jetzt = performance.now(); const feld = tippbar(e.target) ? e.target : null;
+    const jetzt = e.timeStamp; // wann getippt wurde, nicht wann die Seite dazu kam: Hakt das Tablet kurz, zerfiele der Code sonst
+    const feld = tippbar(e.target) ? e.target : null;
     if (feld && e.key.length === 1 && (jetzt - zuletzt > 100 || vorher?.feld !== feld)) { vorher = { feld, wert: feld.value }; s.leeren(); }
     zuletzt = jetzt;
     const r = s.taste(e.key, jetzt);

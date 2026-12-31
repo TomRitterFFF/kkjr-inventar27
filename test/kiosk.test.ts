@@ -62,6 +62,14 @@ test('Scannen meldet sich: Ton und Rand, grün oder rot, abschaltbar', async () 
   // Gleich nach dem Start, noch ohne Berührung, darf ein Scan auch keinen Fehler machen
   await t1.reload(); await t1.getByText('Was möchtest du tun?').waitFor(); await scannen(t1, 'GIBTSNICHT'); await t1.locator('.aufleuchten.schlecht').waitFor(); if (bilder) await t1.screenshot({ path: path.join(bilder, 'k-aufleuchten.png') }); await t1.reload(); await t1.getByText('Was möchtest du tun?').waitFor();
 }, 60000);
+test('Gleich nach dem Start gescannt, oder während das Tablet hakt: Kein Zeichen geht verloren', async () => {
+  const p = await t1.context().newPage(); p.setDefaultTimeout(8000);
+  await p.addInitScript(() => { const w = new MutationObserver(() => { if (!document.body?.textContent?.includes('Was möchtest du tun?')) return; w.disconnect(); for (const key of [...'ART-0011', 'Enter']) document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); }); w.observe(document, { childList: true, subtree: true }); });
+  await p.goto(u.adresse); await p.getByText('ist dabei.').waitFor(); await knopf(p, 'Abbrechen').click(); await knopf(p, 'Verwerfen').click(); await p.getByText('Was möchtest du tun?').waitFor();
+  // Die Tasten kommen im üblichen Takt an, die Seite kommt aber erst eine halbe Sekunde später dazu, sie zu verarbeiten
+  await p.evaluate(() => { const tasten = [...'ART-0011', 'Enter'].map((key) => new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); tasten.forEach((t, i) => { if (i === 4) { const bis = performance.now() + 500; while (performance.now() < bis); } document.body.dispatchEvent(t); }); });
+  await p.getByText('ist dabei.').waitFor(); await p.close();
+});
 test('Ausgeliehen an Tablet 1, zurückgegeben an Tablet 2, mit dem Scanner', async () => {
   const beamer = await code('Beamer'); const ball = await code('Fußball');
   await scannen(t1, beamer);
