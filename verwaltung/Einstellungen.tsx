@@ -7,13 +7,14 @@ import { drucken } from '../bausteine/drucken.ts';
 import { Chip, Feld, Hinweis, Karte, Knopf, PinFeld, Reiter } from '../bausteine/index.tsx';
 import { Vertragsblatt } from '../bausteine/Vertragsblatt.tsx';
 import { uhrzeit } from '../abgleich/warteschlange.ts';
+import { signal, toeneAn, toeneSetzen } from '../geraet/signal.ts';
 import { tag } from '../kiosk/gemeinsam.tsx';
 import { useGemeinsam, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
 
 type Teil = { r: Rahmen; oben: preact.ComponentChildren };
 export function Einstellungen({ r }: { r: Rahmen }) {
-  const [reiter, setReiter] = useState('PIN fürs Tablet'); const oben = <Reiter namen={['PIN fürs Tablet', 'Benachrichtigungen', 'Leihvertrag']} aktiv={reiter} wahl={setReiter} />;
-  return reiter === 'Benachrichtigungen' ? <Mails r={r} oben={oben} /> : reiter === 'Leihvertrag' ? <Leihvertrag r={r} oben={oben} /> : <Pin r={r} oben={oben} />;
+  const [reiter, setReiter] = useState('PIN fürs Tablet'); const oben = <Reiter namen={['PIN fürs Tablet', 'Benachrichtigungen', 'Leihvertrag', 'Töne']} aktiv={reiter} wahl={setReiter} />;
+  return reiter === 'Benachrichtigungen' ? <Mails r={r} oben={oben} /> : reiter === 'Leihvertrag' ? <Leihvertrag r={r} oben={oben} /> : reiter === 'Töne' ? <Toene r={r} oben={oben} /> : <Pin r={r} oben={oben} />;
 }
 function Pin({ r, oben }: Teil) {
   const tun = useTun(r.sitzung); const [erste, setErste] = useState(''); const [pin, setPin] = useState('');
@@ -30,6 +31,12 @@ function Mails({ r, oben }: Teil) {
   const probe = () => tun.los(async () => { await senden('benachrichtigung-probe', {}); return 'Die Probe-Mail ist abgeschickt. Kommt sie nicht an, schaut im Spam-Ordner nach.'; });
   return <VSeite r={r} tun={tun} titel="Einstellungen" text="Mails ans Team. Sie enthalten nie Namen.">{oben}<Karte><Feld mehrzeilig name="An welche Adressen?" platzhalter="Eine Adresse je Zeile" wert={an} setzen={setAn} hilfe="Höchstens fünf. Leer lassen, wenn keine Mails kommen sollen." /><b>Worüber?</b><div class="umbruch">{WAS.map(([w, t]) => <Chip key={w} an={was.includes(w)} onClick={() => setWas(was.includes(w) ? was.filter((x) => x !== w) : [...was, w])}>{t}</Chip>)}</div>
     <div class="reihe"><Knopf aus={!da || tun.laeuft} onClick={probe}>Probe-Mail schicken</Knopf><span class="dehnen" /><Knopf art="tat" aus={!da || tun.laeuft} onClick={speichern}>Speichern</Knopf></div></Karte></VSeite>;
+}
+function Toene({ r, oben }: Teil) {
+  const [an, setAn] = useState(toeneAn); const setzen = (x: boolean) => { toeneSetzen(x); setAn(x); };
+  return <VSeite r={r} titel="Einstellungen" text="Was ihr beim Scannen hört.">{oben}<Karte><b>Töne beim Scannen an diesem Gerät</b><div class="umbruch"><Chip an={an} onClick={() => setzen(true)}>An</Chip><Chip an={!an} onClick={() => setzen(false)}>Aus</Chip></div>
+    <div class="reihe"><Knopf onClick={() => signal(true)}>Hat geklappt</Knopf><Knopf onClick={() => signal(false)}>Hat nicht geklappt</Knopf></div>
+    <p class="leise">Tippt auf die Knöpfe, um beides auszuprobieren. Der Rand leuchtet auch ohne Ton auf. Am Tablet stellt ihr die Töne über „Team“ auf der Startseite um.</p></Karte></VSeite>;
 }
 type Voll = Vertrag & Record<string, unknown>;
 function Leihvertrag({ r, oben }: Teil) {

@@ -276,6 +276,10 @@ button.zeile { flex: none; }
 .anleitung hr { width: 100%; border: 0; border-top: 2px solid var(--linie); }
 
 /* Mit Adresszeile von Chrome bleiben nur etwa 650 von 800 Punkten: Dann darf auch eine Karte rollen, sonst fehlen ihre Knöpfe */
+/* Nach einem Scan: kurz ein Rand um den ganzen Bildschirm */
+.aufleuchten { position: fixed; inset: 0; z-index: 9; pointer-events: none; border: 10px solid var(--gut); animation: verglimmen .7s ease-in forwards; }
+.aufleuchten.schlecht { border-color: var(--gefahr); }
+@keyframes verglimmen { 40% { opacity: 1; } to { opacity: 0; } }
 @media (max-height: 760px) {
   .spalten > .karte { overflow-y: auto; }
   .spalten > .karte > * { flex-shrink: 0; }

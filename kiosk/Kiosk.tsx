@@ -52,7 +52,7 @@ export function Kiosk({ sitzung, abmelden }: { sitzung: Sitzung; abmelden: () =>
 
 function Start({ gehe, abmelden, ...angaben }: KioskAngaben & { gehe: (o: Ort) => void; abmelden: () => void }) {
   const { lage } = angaben; const [team, setTeam] = useState(false);
-  const [fehler, setFehler] = useState('');
+  const [fehler, zeigeFehler] = useState(''); const setFehler = (t: string) => { zeigeFehler(t); return false as const; };
   const [beides, setBeides] = useState<Fund>(null);
   useScan((f, code) => {
     setFehler('');

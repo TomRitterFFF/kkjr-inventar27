@@ -46,6 +46,17 @@ beforeAll(async () => {
 });
 afterAll(async () => { const p = [...(u?.probleme ?? []), ...(u?.php.probleme() ?? [])]; await u?.ende(); expect(p).toEqual([]); });
 
+test('Scannen meldet sich: Ton und Rand, grün oder rot, abschaltbar', async () => {
+  const [ball, beamer] = [await code('Fußball'), await code('Beamer')]; await t1.evaluate(() => { const w = window as any; w.toene = []; const f = AudioContext.prototype.createOscillator; AudioContext.prototype.createOscillator = function () { const o = f.call(this); const s = o.start.bind(o); o.start = (z?: number) => { w.toene.push(o.frequency.value); s(z); }; return o; }; });
+  const melden = async (c: string, art: 'gut' | 'schlecht' | null, toene: number[]) => { await t1.evaluate(() => { (window as any).toene = []; }); await scannen(t1, c); if (art) await t1.locator(`.aufleuchten.${art}`).waitFor(); else { await t1.waitForTimeout(250); expect(await t1.locator('.aufleuchten').count()).toBe(0); } await expect.poll(() => t1.evaluate(() => (window as any).toene.map(Math.round))).toEqual(toene); await t1.locator('.aufleuchten').waitFor({ state: 'detached' }); };
+  const GUT = [1046, 1568]; const SCHLECHT = [196];
+  await melden('GIBTSNICHT', 'schlecht', SCHLECHT); await melden(ball, 'gut', GUT); await t1.getByText('„Fußball“ ist dabei.').waitFor(); await melden('GIBTSNICHT', 'schlecht', SCHLECHT); await melden('GIBTSNICHT', 'schlecht', SCHLECHT); await melden('PLATZ-A1', 'schlecht', SCHLECHT); await melden(beamer, 'gut', GUT); await melden(beamer, 'schlecht', SCHLECHT); // davon gibt es nur einen
+  await knopf(t1, 'Weiter').click(); await melden(ball, null, []); await knopf(t1, 'Abbrechen').click(); await t1.getByRole('dialog').getByRole('button').last().click(); await t1.getByText('Was möchtest du tun?').waitFor(); // beim Namen wird nicht gescannt
+  await knopf(t1, 'Team').click(); await seite(t1, 'team'); await knopf(t1, 'Töne ausschalten').click(); await knopf(t1, 'Töne einschalten').waitFor(); await knopf(t1, 'Schließen').click(); await melden('GIBTSNICHT', 'schlecht', []); await t1.reload(); await t1.getByText('Was möchtest du tun?').waitFor();
+  await knopf(t1, 'Team').click(); await knopf(t1, 'Töne einschalten').click(); await knopf(t1, 'Schließen').click();
+  // Gleich nach dem Start, noch ohne Berührung, darf ein Scan auch keinen Fehler machen
+  await t1.reload(); await t1.getByText('Was möchtest du tun?').waitFor(); await scannen(t1, 'GIBTSNICHT'); await t1.locator('.aufleuchten.schlecht').waitFor(); if (bilder) await t1.screenshot({ path: path.join(bilder, 'k-aufleuchten.png') }); await t1.reload(); await t1.getByText('Was möchtest du tun?').waitFor();
+}, 60000);
 test('Ausgeliehen an Tablet 1, zurückgegeben an Tablet 2, mit dem Scanner', async () => {
   const beamer = await code('Beamer'); const ball = await code('Fußball');
   await scannen(t1, beamer);

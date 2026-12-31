@@ -2,6 +2,7 @@
 import { QrCode } from '../bausteine/QrCode.tsx';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { auffrischen, nachladen, personen, vorschlaege, faecherVon, orteText, platzVon, woLiegt, type Fund, type Gegenstand, type Person } from '../abgleich/bestand.ts';
+import { dochNicht } from '../geraet/signal.ts';
 import { auftragBauen, auftragSenden, KeineVerbindung, ServerAbsage, type Auftrag } from '../abgleich/server.ts';
 import { buchen, uhrzeit } from '../abgleich/warteschlange.ts';
 import { Chip, Farbwahl, Feld, Fenster, Geschafft, Hinweis, Karte, Knopf, Rueckfrage, Schritte, Seite, Steckbrief, Unterschrift, Zaehler, Zeile, type Strich } from '../bausteine/index.tsx';
@@ -38,7 +39,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
   const [striche, setStriche] = useState<Strich[]>([]);
   const [vertrag, setVertrag] = useState<Vertrag>(VERTRAG);
   const [lesen, setLesen] = useState(false);
-  const [fehler, setFehler] = useState('');
+  const [fehler, zeigeFehler] = useState(''); const setFehler = (t: string) => { zeigeFehler(t); return false as const; };
   const [meldung, setMeldung] = useState('');
   const [laeuft, setLaeuft] = useState(false);
   const [offen, setOffen] = useState<Auftrag | null>(null); // Vormerkung gesendet, aber ohne Antwort: nur noch dieselbe wiederholen
@@ -110,9 +111,9 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
     const n = Math.min(e.soll, (gepackt[e.k] ?? 0) + 1); if ((gepackt[e.k] ?? 0) >= e.soll) return setMeldung(`„${was}“ ist schon abgehakt.`);
     setGepackt((x) => ({ ...x, [e.k]: n })); setMeldung(n < e.soll ? `„${was}“: ${n} von ${e.soll} gescannt.` : `„${was}“ ist eingepackt.`);
   };
-  useScan((f, code) => { if (laeuft || offen || fertig || trotzdem || lesen) return; if (schritt === 1) nehmen(f, code); else if (schritt === 3 && !vormerken) einpacken(f, code); }, true);
+  useScan((f, code) => (laeuft || offen || fertig || trotzdem || lesen ? null : schritt === 1 ? nehmen(f, code) : schritt === 3 && !vormerken ? einpacken(f, code) : null), true);
   useEffect(() => {
-    if (anfang?.fund) nehmen(anfang.fund);
+    if (anfang?.fund && nehmen(anfang.fund) === false) dochNicht();
     const v = lage.vormerkungen.find((x) => x.id === anfang?.vormerkung);
     if (v) { dazu('Dein Vorgemerktes', v.positionen.map((p) => [p.artikel_id, p.menge])); if (v.bis >= heute) setBis(v.bis); }
     if (sitzung.schluessel) void personen(sitzung.schluessel).then(setLeute);

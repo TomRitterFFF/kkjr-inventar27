@@ -2,6 +2,7 @@
 import { farbSchluessel, gleiche, istDose } from '../kern/farben.ts';
 import { useEffect, useState } from 'preact/hooks';
 import { auffrischen, faecherVon, nachladen, orteText, woLiegt, type Ausleihe, type Fund, type Gegenstand, type Position } from '../abgleich/bestand.ts';
+import { dochNicht, gleichMelden } from '../geraet/signal.ts';
 import { auftragBauen, auftragSenden, pinSperren } from '../abgleich/server.ts';
 import { wegZu, Wegweiser } from '../bausteine/Raumbild.tsx';
 import { buchen, uhrzeit } from '../abgleich/warteschlange.ts';
@@ -37,7 +38,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
   const [auch, setAuch] = useState<{ was: string; ids: Set<number>; liste: Ausleihe[] } | null>(null); // gehört zu einer anderen Ausleihe
   const [weggelegt, setWeggelegt] = useState(new Set<string>()); const [aktuell, setAktuell] = useState<string | null>(null); const [dazu, setDazu] = useState<string[]>([]); // davor gescannt und für denselben Platz
   const [falsch, setFalsch] = useState<{ k: string; platz: string } | null>(null); const [pinFuer, setPinFuer] = useState<{ k: string; platz: string } | null>(null);
-  const [fehler, setFehler] = useState(''); const [meldung, setMeldung] = useState('');
+  const [fehler, zeigeFehler] = useState(''); const setFehler = (t: string) => { zeigeFehler(t); return false as const; }; const [meldung, setMeldung] = useState('');
   const [laeuft, setLaeuft] = useState(false);
   const [weg, setWeg] = useState(false);
   const [verwerfen, setVerwerfen] = useState(false);
@@ -97,7 +98,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
     if (f.art === 'platz') {
       const hier = platzText(f.platz, lage.lager) ?? 'Dieser Platz';
       if (!jetzt) { const l = alle.filter((s) => s.plaetze.includes(f.platz) && !weggelegt.has(s.k)); return l.length ? setMeldung(`Auf „${hier}“ gehört: ${l.map((s) => s.titel).join(', ')}.`) : setFehler('Hierhin gehört nichts aus deiner Rückgabe. Scanne zuerst, was du wegräumst.'); }
-      return jetzt.plaetze.includes(f.platz) ? (() => { const l = [...alle.filter((s) => dazu.includes(s.k) && s.k !== jetzt.k && s.plaetze.includes(f.platz)), jetzt]; erledigt(l, l.length > 1 ? `Richtig! Hier stehen jetzt: ${l.map((s) => s.titel).join(', ')}.` : `Richtig! „${jetzt.titel}“ liegt an seinem Platz.`); })() : setFalsch({ k: jetzt.k, platz: f.platz });
+      return jetzt.plaetze.includes(f.platz) ? (() => { const l = [...alle.filter((s) => dazu.includes(s.k) && s.k !== jetzt.k && s.plaetze.includes(f.platz)), jetzt]; erledigt(l, l.length > 1 ? `Richtig! Hier stehen jetzt: ${l.map((s) => s.titel).join(', ')}.` : `Richtig! „${jetzt.titel}“ liegt an seinem Platz.`); })() : (setFalsch({ k: jetzt.k, platz: f.platz }), false as const);
     }
     if (f.art === 'packliste') return setFehler('Scanne bitte den Code auf der Box, dem Gegenstand oder am Platz.');
     if (f.art === 'box') { const hinein = alle.filter((s) => s.k !== `b${f.box.id}` && s.box === f.box.id && !boxWeg(f.box.id)); if (hinein.length && !alle.some((s) => s.k === `b${f.box.id}`)) return erledigt(hinein, `Richtig! In „${f.box.name}“ gehört: ${hinein.map((s) => s.titel).join(', ')}.`); }
@@ -117,14 +118,14 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
   // ---------- Scannen ----------
   const [sucht, setSucht] = useState(false); const [erneut, setErneut] = useState<{ f: Fund; code: string } | null>(null);
   const scan = (f: Fund, code = '', nachgesehen = false) => {
-    if (laeuft || sucht && !nachgesehen || fertig || melden || auch || pinFuer) return;
+    if (laeuft || sucht && !nachgesehen || fertig || melden || auch || pinFuer) return null;
     if (!f) return setFehler(unbekannt(code));
     if (schritt === 3) return raeumen(f);
     if (f.art !== 'box' && f.art !== 'gegenstand') return setFehler('Scanne bitte den Code auf der Box oder dem Gegenstand.');
     const ids = new Set(f.art === 'box' ? lage.gegenstaende.filter((g) => g.box === f.box.id).map((g) => g.id) : lage.ausleihen.some((x) => enthaelt(x, new Set([f.gegenstand.id]))) ? [f.gegenstand.id] : gleiche(f.gegenstand, lage.gegenstaende).map((g) => g.id)); // Dosen: Dieselbe Farbe aus einer anderen Box zählt genauso
     const was = f.art === 'box' ? f.box.name : f.gegenstand.name; ruhig();
     if (schritt === 2 && f.art === 'gegenstand' && offene.some((o) => o.dose) && f.gegenstand.art === 'spray') {
-      if (!doseLeer(f.gegenstand)) setFehler(offene.some((o) => o.dose && o.p.gegenstand === f.gegenstand.id) ? `Mehr Dosen von „${was}“ gehören nicht zu dieser Rückgabe.` : `„${was}“ gehört nicht zu dieser Rückgabe. Stell die Dose bitte zum Team.`);
+      if (!doseLeer(f.gegenstand)) return setFehler(offene.some((o) => o.dose && o.p.gegenstand === f.gegenstand.id) ? `Mehr Dosen von „${was}“ gehören nicht zu dieser Rückgabe.` : `„${was}“ gehört nicht zu dieser Rückgabe. Stell die Dose bitte zum Team.`);
       return;
     }
     if (schritt === 2 && ausleihen.length) {
@@ -137,14 +138,14 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
       if (treffer.length) return setAuch({ was, ids, liste: treffer });
       return setFehler(offene.some((x) => x.p.gegenstand && ids.has(x.p.gegenstand)) ? `Mehr von „${was}“ ist nicht ausgeliehen.` : `„${was}“ ist laut Liste gar nicht ausgeliehen.`);
     }
-    if (!treffer.length && !nachgesehen) { setSucht(true); return void nachladen().then(() => { setSucht(false); setErneut({ f, code }); }); } // vielleicht gerade erst an einem anderen Tablet ausgeliehen
+    if (!treffer.length && !nachgesehen) { setSucht(true); void nachladen().then(() => { setSucht(false); setErneut({ f, code }); }); return null; } // vielleicht gerade erst an einem anderen Tablet ausgeliehen
     if (!treffer.length) return setFehler(`„${was}“ ist laut Liste gar nicht ausgeliehen. Leg es bitte hierhin: ${woLiegt(f.art === 'box' ? { box: f.box.id, platz: null } : f.gegenstand, lage)}.`);
     if (treffer.length === 1) return oeffnen(treffer[0]!, ids);
     setSuche(''); setGescannte(ids);
   };
   useScan(scan, true);
-  useEffect(() => { if (anfang) scan(anfang); }, []);
-  useEffect(() => { if (erneut) scan(erneut.f, erneut.code, true); }, [erneut]);
+  useEffect(() => { if (anfang && scan(anfang) === false) dochNicht(); }, []);
+  useEffect(() => { if (erneut) gleichMelden(scan(erneut.f, erneut.code, true) !== false); }, [erneut]);
 
   const gemeldete = dabei.concat(offene.filter((o) => !dabei.includes(o))).filter((o) => probleme[o.k]);
   const meldetext = () => [...gemeldete.flatMap((o) => { const x = probleme[o.k]!; return [x.kaputt !== undefined && `${o.p.name}: kaputt – ${x.kaputt}`, x.fehlt !== undefined && `${o.p.name}: fehlt – ${x.fehlt}`]; }), ...BITTEN.filter(([b]) => bitten.has(b)).map(([b, t]) => (b === 'sonst' ? text.trim() : t))].filter(Boolean).join('\n');

@@ -23,7 +23,7 @@ export function Katalog({ sitzung, lage, zurStartseite, ausleihen }: KioskAngabe
   const [offen, setOffen] = useState<number | null>(null);
   const [wunsch, setWunsch] = useState(false);
   const [fehler, setFehler] = useState(''); const [weg, setWeg] = useState(false);
-  useScan((f, code) => { setFehler(''); if (f?.art === 'gegenstand') setOffen(f.gegenstand.id); else if (f?.art === 'box') setSuche(f.box.name); else setFehler(f ? 'Scanne bitte den Code auf der Box oder dem Gegenstand.' : unbekannt(code)); }, true);
+  useScan((f, code) => { setFehler(''); if (f?.art === 'gegenstand') setOffen(f.gegenstand.id); else if (f?.art === 'box') setSuche(f.box.name); else { setFehler(f ? 'Scanne bitte den Code auf der Box oder dem Gegenstand.' : unbekannt(code)); return false; } }, true);
   const dosen = lage.gegenstaende.filter(istDose);
   const passend = lage.gegenstaende.filter((g) => (art === null || artVon(g) === art) && (!nurFrei || g.frei) && (art !== 'spray' || !farbe || familie(g.hex) === farbe) && enthaelt(suche, g.name, g.code, g.beschreibung, g.autoren, g.box ? lage.boxen.get(g.box)?.name : null, farbworte(g)));
   const liste = zusammen(art === 'spray' ? farblich(passend) : passend);
