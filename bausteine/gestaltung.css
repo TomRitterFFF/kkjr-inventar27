@@ -314,6 +314,7 @@ button.zeile { flex: none; }
   .fuss .leise { font-size: var(--s-klein); }
   .leiste { grid-template-columns: auto 1fr auto; gap: var(--a2); padding: 10px 12px; }
   .leiste > .rechts { gap: var(--a2); }
+  .leiste > .rechts .marke { display: none; }
   .leiste .marke { gap: var(--a2); font-size: 1rem; }
   .knopf.frage { width: 48px; }
   .verwaltung .inhalt > .reihe:first-child { position: relative; }
