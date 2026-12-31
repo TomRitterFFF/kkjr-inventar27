@@ -181,17 +181,26 @@ final class Regeln {
   /**
    * Etikett eines Regalfachs oder Ortes → Platz. $form ist eine Vergleichsform aus codeForm.
    * „PLATZ-A12“ kann Regal A, Ebene 12 oder Regal A1, Ebene 2 sein: Es gilt das erste passende Regal der Liste, deshalb nie umsortieren
-   * @param array $lager regale: [{ id, name, ebenen }], orte: [{ id, name }]
+   * @param array $lager regale: [{ id, name, ebenen, faecher? }] (Fächer nebeneinander auf jeder Ebene), orte: [{ id, name }]
    */
   public static function platzAusCode(string $form, array $lager): ?string {
     if (!str_starts_with($form, 'PLATZ-')) return null;
-    foreach ($lager['regale'] ?? [] as $r) for ($e = 1; $e <= $r['ebenen']; $e++) if ($form === self::codeForm("PLATZ-{$r['id']}$e")) return "R:{$r['id']}:$e";
+    foreach ($lager['regale'] ?? [] as $r) for ($e = 1; $e <= $r['ebenen']; $e++) {
+      $ebene = self::codeForm("PLATZ-{$r['id']}$e");
+      if ($form === $ebene) return "R:{$r['id']}:$e";
+      if (str_starts_with($form, "$ebene-")) for ($f = 1; $f <= ($r['faecher'] ?? 0); $f++) if ($form === "$ebene-$f") return "R:{$r['id']}:$e:$f";
+    }
     foreach ($lager['orte'] ?? [] as $o) if ($form === self::codeForm("PLATZ-O-{$o['id']}")) return "O:{$o['id']}";
     return null;
   }
-  /** „Regal A · Ebene 3“ oder null, wenn es den Platz nicht gibt */
+  /** „Regal A · Ebene 3“, „Graffitiregal · Ebene 3, Fach 5“ oder null, wenn es den Platz nicht gibt */
   public static function platzText(string $platz, array $lager): ?string {
-    if (preg_match('/^R:([^:]+):(\d{1,3})$/', $platz, $m)) { foreach ($lager['regale'] ?? [] as $r) if ((string) $r['id'] === $m[1]) return $m[2] >= 1 && $m[2] <= $r['ebenen'] ? "{$r['name']} · Ebene " . (int) $m[2] : null; }
+    if (preg_match('/^R:([^:]+):(\d{1,3})(?::(\d{1,3}))?$/D', $platz, $m)) {
+      foreach ($lager['regale'] ?? [] as $r) if ((string) $r['id'] === $m[1]) {
+        if ($m[2] < 1 || $m[2] > $r['ebenen'] || (isset($m[3]) && ($m[3] < 1 || $m[3] > ($r['faecher'] ?? 0)))) return null;
+        return "{$r['name']} · Ebene " . (int) $m[2] . (isset($m[3]) ? ', Fach ' . (int) $m[3] : '');
+      }
+    }
     elseif (str_starts_with($platz, 'O:')) foreach ($lager['orte'] ?? [] as $o) if ("O:{$o['id']}" === $platz) return (string) $o['name'];
     return null;
   }
@@ -202,10 +211,13 @@ final class Regeln {
     if ($p === '1234') nein(400, 'pin', '1234 errät jeder sofort. Nehmt bitte eine andere PIN.');
     return $p;
   }
-  /** Alle Plätze mit dem Code auf ihrem Etikett */
+  /** Alle Plätze mit dem Code auf ihrem Etikett. Auch die ganze Ebene bleibt ein Platz, wenn sie Fächer hat */
   private static function plaetze(array $lager): array {
     $m = [];
-    foreach ($lager['regale'] as $r) for ($e = 1; $e <= $r['ebenen']; $e++) $m["R:{$r['id']}:$e"] = self::codeForm("PLATZ-{$r['id']}$e");
+    foreach ($lager['regale'] as $r) for ($e = 1; $e <= $r['ebenen']; $e++) {
+      $m["R:{$r['id']}:$e"] = self::codeForm("PLATZ-{$r['id']}$e");
+      for ($f = 1; $f <= ($r['faecher'] ?? 0); $f++) $m["R:{$r['id']}:$e:$f"] = self::codeForm("PLATZ-{$r['id']}$e-$f");
+    }
     foreach ($lager['orte'] as $o) $m["O:{$o['id']}"] = self::codeForm("PLATZ-O-{$o['id']}");
     return $m;
   }
@@ -232,6 +244,9 @@ final class Regeln {
         if ($was === 'regale') {
           $e['ebenen'] = zahl($x['ebenen'] ?? null) ?? 0;
           if ($e['ebenen'] < 1 || $e['ebenen'] > 50) nein(400, 'ebenen', 'Ein Regal hat 1 bis 50 Ebenen.');
+          $f = array_key_exists('faecher', $x) ? zahl($x['faecher']) ?? 0 : 1;
+          if ($f < 1 || $f > 30) nein(400, 'faecher', 'Eine Ebene hat 1 bis 30 Fächer nebeneinander.');
+          if ($f > 1) $e['faecher'] = $f;
         }
         $sauber[$was][] = $e;
       }

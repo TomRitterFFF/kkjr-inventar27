@@ -4,7 +4,7 @@ import { woLiegt, type Gegenstand, type Lage } from '../abgleich/bestand.ts';
 import { auftragBauen, auftragSenden, KeineVerbindung, type Auftrag } from '../abgleich/server.ts';
 import { Bild, Chip, Farbwahl, Feld, Fenster, FensterFertig, Hinweis, Karte, Knopf, Leer, Seite, Steckbrief, Stueck, Zeile } from '../bausteine/index.tsx';
 import { Anleitungstext } from '../bausteine/Anleitungstext.tsx';
-import { imPlan, Wegweiser } from '../bausteine/Raumbild.tsx';
+import { wegZu, Wegweiser } from '../bausteine/Raumbild.tsx';
 import { platzVon } from '../abgleich/bestand.ts';
 import { aehnliche, dosenKurz, enthaelt, familie, familienVon, farblich, farbworte, gleiche, istDose, zusammen } from '../kern/farben.ts';
 import { freiImZeitraum } from '../kern/regeln.ts';
@@ -31,18 +31,18 @@ export function Katalog({ sitzung, lage, zurStartseite, ausleihen }: KioskAngabe
   const g = lage.gegenstaende.find((x) => x.id === offen);
   const alle = g ? gleiche(g, lage.gegenstaende) : []; const zuerst = alle.find((x) => x.frei) ?? g; const boxen = [...new Set(alle.map((x) => x.box && lage.boxen.get(x.box)?.name).filter(Boolean))].join(', '); // dieselbe Farbe kann in mehreren Boxen liegen
   const aehnlich = g && istDose(g) ? aehnliche(g, dosen.filter((x) => x.frei)) : [];
-  const ziele = g ? imPlan(lage.plan, alle.filter((x) => x.frei || alle.length === 1).map((x) => platzVon(x, lage))) : [];
+  const dorthin = g ? wegZu(lage.plan, lage.lager, alle.filter((x) => x.frei || alle.length === 1).map((x) => ({ platz: platzVon(x, lage), name: x.name, hex: x.hex }))) : null;
   const anleitungen = g ? lage.anleitungen.filter((a) => a.zu?.some((z) => (z.typ === 'artikel' ? z.id === g.id : z.id === g.box))) : [];
   return <Seite bereich="stoebern" links={<Knopf symbol="zurueck" onClick={zurStartseite}>Zurück</Knopf>} mitte={<b class="gross">Katalog</b>} rechts={<Knopf aus={lage.verbindung !== 'da' || !sitzung.schluessel} onClick={() => setWunsch(true)}>Etwas wünschen</Knopf>}>
     {fehler ? <Hinweis art="gefahr">{fehler}</Hinweis> : <Notbetrieb lage={lage} />}
     <div class="reihe"><Feld name="Im Katalog suchen" ohneTitel art="search" platzhalter="Suchen" wert={suche} setzen={setSuche} /><Chip an={art === null} onClick={() => setArt(null)}>Alles</Chip>{ARTEN.filter(([a]) => lage.gegenstaende.some((x) => artVon(x) === a)).map(([a, n]) => <Chip key={a} an={art === a} onClick={() => setArt(a)}>{n}</Chip>)}<Chip an={nurFrei} onClick={() => setNurFrei(!nurFrei)}>Gerade frei</Chip></div>
     {art === 'spray' && <Farbwahl farben={familienVon(dosen)} aktiv={farbe} wahl={setFarbe} />}
     {liste.length ? <div class="liste raster">{liste.map((l) => ({ l, x: l[0]! })).map(({ l, x }) => <Stueck key={x.id} symbol={symbolVon(x)} foto={foto(x.foto)} farbe={x.hex} titel={x.name} text={freiText(l)} onClick={() => setOffen(x.id)} />)}</div> : <Leer symbol="lupe" titel="Dazu passt nichts"><p>Versuch es mit einem anderen Wort.</p></Leer>}
-    {g && <Fenster titel={g.name} fuss={<><Knopf onClick={() => setOffen(null)}>Schließen</Knopf>{!!ziele.length && <Knopf symbol="plan" onClick={() => setWeg(true)}>Wo ist das?</Knopf>}<Knopf art="tat" symbol="hoch" aus={!freie(alle)} onClick={() => ausleihen(zuerst!)}>Ausleihen</Knopf></>}><div class="felder">{g.foto && <div class="grossbild"><Bild symbol={symbolVon(g)} foto={foto(g.foto)} /></div>}{g.beschreibung && <p class="absatz">{g.beschreibung}</p>}
+    {g && <Fenster titel={g.name} fuss={<><Knopf onClick={() => setOffen(null)}>Schließen</Knopf>{dorthin && <Knopf symbol="plan" onClick={() => setWeg(true)}>Wo ist das?</Knopf>}<Knopf art="tat" symbol="hoch" aus={!freie(alle)} onClick={() => ausleihen(zuerst!)}>Ausleihen</Knopf></>}><div class="felder">{g.foto && <div class="grossbild"><Bild symbol={symbolVon(g)} foto={foto(g.foto)} /></div>}{g.beschreibung && <p class="absatz">{g.beschreibung}</p>}
       <Steckbrief zeilen={[['Frei', !freie(alle) && kaputt(g) || `${freie(alle)} von ${alle.reduce((n, x) => n + x.gesamtzahl, 0)}`], ...(g.autoren ? [['Von', g.autoren] as [string, string]] : []), ...(g.fsk ? [['Ab', `${g.fsk} Jahren`] as [string, string]] : []), ...(boxen ? [['Box', boxen] as [string, string]] : []), ['Platz', [...new Set(alle.map((x) => woLiegt(x, lage)))].join(', ')]]} />
       {!!aehnlich.length && <><h3>Ähnliche Farben, die da sind</h3><div class="raster klein">{aehnlich.map((x) => <Stueck key={x.id} symbol="farbe" farbe={x.hex} titel={dosenKurz(x)} text={freiText(gleiche(x, dosen))} onClick={() => setOffen(x.id)} />)}</div></>}
       {anleitungen.map((a) => <div key={a.id}><h3>{a.titel}</h3>{Object.entries(lage.bilder).filter(([n]) => n.startsWith(`anleitung:${a.id}:`)).map(([n, f]) => <div class="grossbild" key={n}><Bild symbol="info" foto={foto(f)} /></div>)}<Anleitungstext text={a.text ?? ''} bild={(k) => foto(lage.bilder[`anbild:${k}`])} farbe={a.stil?.farbe} /></div>)}</div></Fenster>}
-    {g && weg && lage.plan && <Wegweiser plan={lage.plan} ziele={ziele} zu={() => setWeg(false)} />}
+    {dorthin && weg && <Wegweiser weg={dorthin} zu={() => setWeg(false)} />}
     {wunsch && <Wunsch schloss={sitzung.schluessel!.schloss} zu={() => setWunsch(false)} />}
   </Seite>;
 }

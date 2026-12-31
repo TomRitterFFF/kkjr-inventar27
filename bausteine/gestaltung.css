@@ -308,6 +308,8 @@ button.zeile { flex: none; }
   .paar { grid-template-columns: minmax(0, 1fr); }
   .zahlen { grid-template-columns: 1fr 1fr; }
   .plan-flaeche { min-height: 320px; }
+  .wegweiser { grid-auto-flow: row; height: auto; }
+  .wegweiser .plan { height: 260px; }
   .verwaltung { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .menue { padding: 6px 10px; }
   .menue button { min-height: 48px; }
@@ -360,4 +362,17 @@ button.zeile { flex: none; }
   .blatt .anleitung img { max-height: 70mm; }
   .blatt .hinweis { border: .5mm solid #000; background: none; }
 }
-.wegweiser { height: min(460px, 55vh); }
+.wegweiser { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--a5); height: min(460px, 55vh); }
+.wegweiser > div:not(.regalbild) { display: flex; flex-direction: column; gap: var(--a2); min-height: 0; }
+/* Regal von vorn: eine Zeile je Ebene, ein Kasten je Fach, ein Punkt je Farbe */
+.regalbild { display: grid; grid-auto-rows: minmax(0, 1fr); flex: 1; min-height: 0; gap: var(--a1); align-items: center; padding: var(--a2); border-radius: var(--r-klein); background: var(--flaeche-2); }
+.regalbild > .leise { padding-right: var(--a1); font-size: var(--s-klein); white-space: nowrap; }
+.regalbild > .mitte { padding: 0; text-align: center; }
+.regalbild button, .regalbild .fach { display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%; height: 100%; min-width: 0; min-height: 26px; padding: 2px; overflow: hidden; border: 2px solid var(--linie); border-radius: 8px; background: var(--flaeche); }
+.regalbild .ziel { border-color: var(--text); border-width: 3px; }
+.regalbild i { flex: 0 1 26px; min-width: 6px; aspect-ratio: 1; border: 1px solid var(--linie); border-radius: 50%; }
+.regalbild .ohne { background: var(--leise); }
+.regalbild.waehlbar { grid-auto-rows: auto; flex: none; }
+.wegweiser h3 { margin: 0; }
+.regalbild button { min-height: var(--t-min); cursor: pointer; }
+.regalbild button[aria-pressed="true"] { border-color: var(--akzent); border-width: 3px; background: var(--akzent-zart); }

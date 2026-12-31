@@ -3,10 +3,10 @@ import { farbSchluessel, gleiche } from '../kern/farben.ts';
 import { useEffect, useState } from 'preact/hooks';
 import { auffrischen, nachladen, platzVon, woLiegt, type Ausleihe, type Fund, type Gegenstand, type Position } from '../abgleich/bestand.ts';
 import { auftragBauen, auftragSenden, pinSperren } from '../abgleich/server.ts';
-import { imPlan, Wegweiser } from '../bausteine/Raumbild.tsx';
+import { wegZu, Wegweiser } from '../bausteine/Raumbild.tsx';
 import { buchen, uhrzeit } from '../abgleich/warteschlange.ts';
 import { Chip, Feld, Fenster, Geschafft, Hinweis, Karte, Kennzeichen, Knopf, Leer, Rueckfrage, Schritte, Seite, Zaehler, Zeile } from '../bausteine/index.tsx';
-import { platzText, rueckgabe, type OffenePosition } from '../kern/regeln.ts';
+import { fachVon, platzText, rueckgabe, type OffenePosition } from '../kern/regeln.ts';
 import { verschliessen } from '../kern/schluessel.ts';
 import { FertigKnopf, foto, kurz, NOCH_NICHT, Notbetrieb, stueck, symbolVon, tag, unbekannt, useNamen, useScan, type KioskAngaben } from './gemeinsam.tsx';
 import { PinFenster } from './Team.tsx';
@@ -17,7 +17,7 @@ export const enthaelt = (a: Ausleihe, ids: Set<number>) => a.positionen.some((p)
 /** Eine Position, die noch offen ist. k bleibt gleich, auch wenn die Ausleihe währenddessen erst beim Server ankommt */
 interface Offen { k: string; a: Ausleihe; p: Position; n: number; g?: Gegenstand; dose: boolean }
 interface Problem { kaputt?: string; fehlt?: string }
-/** Eine Station beim Wegräumen: eine ganze Box, die Spraydosen einer Box oder ein Gegenstand */
+/** Eine Station beim Wegräumen: eine ganze Box, die Spraydosen einer Box oder Ebene, eine Farbe in ihrem Fach oder ein Gegenstand */
 interface Station { k: string; box?: number; ding?: Gegenstand; titel: string; text: string; menge: string; platz: string | null; ids: Set<number> }
 const BITTEN: [string, string][] = [['auffuellen', 'Bitte auffüllen'], ['reinigen', 'Bitte reinigen'], ['neu', 'Neues Teil nötig'], ['sonst', 'Etwas anderes']];
 const umschalten = <T,>(s: Set<T>, x: T): Set<T> => { const y = new Set(s); if (!y.delete(x)) y.add(x); return y; };
@@ -83,13 +83,13 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
   const stationen = (): Station[] => {
     const m = new Map<string, { box?: number; ganz?: boolean; l: Offen[] }>();
     for (const o of dabei.filter((x) => gezaehlt(x).menge)) {
-      const box = o.g?.box ?? undefined; const ganz = !!box && !!o.a.boxen?.includes(box); const k = ganz ? `b${box}` : o.dose ? `d${box ?? 0}` : `g${o.p.gegenstand ?? o.k}`;
+      const box = o.g?.box ?? undefined; const ganz = !!box && !!o.a.boxen?.includes(box); const k = ganz ? `b${box}` : o.dose && !fachVon(o.g?.platz) ? `d${box ?? o.g?.platz ?? ''}` : `g${o.p.gegenstand ?? o.k}`;
       const da = m.get(k); if (da) da.l.push(o); else m.set(k, { box, ganz, l: [o] });
     }
     return [...m].map(([k, { box, ganz, l }]): Station => {
-      const g = l[0]!.g; const n = l.reduce((x, o) => x + gezaehlt(o).menge, 0); const name = box ? lage.boxen.get(box)?.name ?? 'Box' : ''; const verliehen = !!box && !ganz && boxWeg(box);
+      const g = l[0]!.g; const n = l.reduce((x, o) => x + gezaehlt(o).menge, 0); const name = box ? lage.boxen.get(box)?.name ?? 'Box' : ''; const verliehen = !!box && !ganz && boxWeg(box); const dosen = k.startsWith('d');
       const wo = !g ? 'Leg es bitte zum Team' : verliehen ? `Die Box „${name}“ ist gerade verliehen. Leg es bitte zum Team` : woLiegt(g, lage);
-      return { k, box, ding: ganz || l[0]!.dose ? undefined : g, titel: ganz ? name : l[0]!.dose ? 'Spraydosen' : l[0]!.p.name, text: ganz ? `Ganze Box · ${wo}` : [!verliehen && name, wo].filter(Boolean).join(' · '), menge: stueck(n), platz: verliehen || !g ? null : platzVon(g, lage), ids: new Set(l.map((o) => o.p.gegenstand!)) };
+      return { k, box, ding: ganz || dosen ? undefined : g, titel: ganz ? name : dosen ? 'Spraydosen' : l[0]!.p.name, text: ganz ? `Ganze Box · ${wo}` : [!verliehen && name, wo].filter(Boolean).join(' · '), menge: stueck(n), platz: verliehen || !g ? null : platzVon(g, lage), ids: new Set(l.map((o) => o.p.gegenstand!)) };
     }).sort((x, y) => (x.platz ?? 'zz').localeCompare(y.platz ?? 'zz', 'de', { numeric: true }));
   };
   const raeumen = (f: NonNullable<Fund>) => {
@@ -101,7 +101,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
     }
     if (f.art === 'packliste') return setFehler('Scanne bitte den Code auf der Box, dem Gegenstand oder am Platz.');
     if (f.art === 'box') { const hinein = alle.filter((s) => s.k !== `b${f.box.id}` && s.box === f.box.id && !boxWeg(f.box.id)); if (hinein.length && !alle.some((s) => s.k === `b${f.box.id}`)) return erledigt(hinein, `Richtig! In „${f.box.name}“ gehört: ${hinein.map((s) => s.titel).join(', ')}.`); }
-    const s = alle.find((x) => (f.art === 'box' ? x.k === `b${f.box.id}` : x.ids.has(f.gegenstand.id)));
+    const s = alle.find((x) => (f.art === 'box' ? x.k === `b${f.box.id}` : x.ids.has(f.gegenstand.id))) ?? (f.art === 'gegenstand' ? alle.find((x) => gleiche(f.gegenstand, lage.gegenstaende).some((g) => x.ids.has(g.id))) : undefined); // dieselbe Farbe aus einem anderen Fach
     if (!s) return setFehler(`„${f.art === 'box' ? f.box.name : f.gegenstand.name}“ ist nicht in deiner Rückgabe. Tippe auf „Zurück“, wenn es dazugehört.`);
     setAktuell(s.k); setMeldung(s.platz || s.ding && !s.box ? `Jetzt „${s.titel}“ wegräumen und den Code am Platz scannen.` : `Für „${s.titel}“ gibt es keinen Platz zum Scannen. ${s.text}.`);
   };
@@ -175,7 +175,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
   const liste = [...lage.ausleihen].sort((x, y) => (x.rueckgabe_geplant ?? '9999').localeCompare(y.rueckgabe_geplant ?? '9999')).filter((x) => (gescannte ? enthaelt(x, gescannte) : !t || nachName(x) || x.positionen.some((p) => offenVon(p) > 0 && p.name.toLowerCase().includes(t))));
   const dinge = (x: Ausleihe) => { const l = alsOffen(x); const dosen = l.filter((o) => o.dose).reduce((n, o) => n + o.n, 0); const n = [...l.filter((o) => !o.dose).map((o) => o.p.name), ...(dosen ? [`${dosen} Spraydosen`] : [])]; return n.length > 3 ? `${n.slice(0, 3).join(', ')} und ${n.length - 3} mehr` : n.join(', '); };
   const mitName = (x: Ausleihe) => (namen.get(x.auftrag) ? `${namen.get(x.auftrag)}: ${dinge(x)}` : dinge(x));
-  const raeum = schritt === 3 ? stationen() : []; const ab = schritt === 3 && dabei.length ? abrechnung() : { rest: 0, verbraucht: [] as string[] }; const ziele = imPlan(lage.plan, raeum.map((s) => s.platz)); const falschBei = falsch && raeum.find((s) => s.k === falsch.k);
+  const raeum = schritt === 3 ? stationen() : []; const ab = schritt === 3 && dabei.length ? abrechnung() : { rest: 0, verbraucht: [] as string[] }; const dorthin = wegZu(lage.plan, lage.lager, raeum.map((s) => ({ platz: s.platz, name: s.titel, hex: s.ding?.hex }))); const falschBei = falsch && raeum.find((s) => s.k === falsch.k);
   const fehlen = ausleihen.flatMap((a) => a.nicht_dabei ?? []).map((x) => `${x.menge} × ${x.name}`); const zaehlen = dosenZaehlen ? offene.filter((o) => o.dose && o.a.auftrag === dosenZaehlen) : [];
   const dosenZeile = (a: Ausleihe) => { const l = offene.filter((o) => o.dose && o.a === a); if (!l.length) return null; const n = l.reduce((x, o) => x + o.n, 0); const da = dosenDa.has(a.auftrag); const leere = l.reduce((x, o) => x + gezaehlt(o).verbraucht, 0);
     return <Zeile key={`dosen${a.auftrag}`} symbol="teil" titel={`${n} Spraydosen`} text={da ? `${leere} leer, ${n - leere} kommen zurück. Scanne nur die leeren` : 'Scanne nur die leeren Dosen, volle zählen von selbst mit'} rechts={<><Knopf onClick={() => { ruhig(); setDosenDa((d) => new Set([...d, a.auftrag])); setDosenZaehlen(a.auftrag); }}>Leere zählen</Knopf><Chip an={da} onClick={() => { ruhig(); setDosenDa((d) => umschalten(d, a.auftrag)); }}>Dabei</Chip></>} />; };
@@ -198,14 +198,14 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
         <Karte><h2>Ist etwas kaputt oder fehlt etwas?</h2><p class="leise">Tippe beim Gegenstand auf „Melden“. Niemand ist dir böse, so kann das Team es reparieren.</p>{!!fehlen.length && <Hinweis>Darf in der Box fehlen, das musst du nicht suchen: {fehlen.join(', ')}</Hinweis>}
           <h2>Noch etwas fürs Team?</h2><div class="umbruch">{BITTEN.map(([b, x]) => <Chip key={b} an={bitten.has(b)} onClick={() => { ruhig(); setBitten((s) => umschalten(s, b)); }}>{x}</Chip>)}</div>
           {bitten.has('sonst') && <Feld gross mehrzeilig name="Was soll das Team wissen?" wert={text} setzen={(x) => { setFehler(''); setText(x); }} />}</Karte></div>}
-      {schritt === 3 && <><div class="reihe"><h1 class="dehnen">{raeum.length ? 'Bring alles an seinen Platz' : 'Stimmt das so?'}</h1>{!!ziele.length && <Knopf symbol="plan" onClick={() => setWeg(true)}>Wo ist das?</Knopf>}</div>{!!raeum.length && <><p class="leise">Tippe an, was du weggeräumt hast. Oder scanne erst die Sache und dann den Code am Platz.</p><Karte><div class="liste">{raeum.map((s) => <Zeile key={s.k} symbol={s.k.startsWith('b') ? 'box' : symbolVon(s.ding ?? { art: null })} foto={foto(s.ding ? s.ding.foto : s.box && s.k.startsWith('b') ? lage.boxen.get(s.box)?.foto : null)} farbe={s.ding?.hex} titel={s.titel} text={s.text} rechts={<b>{s.menge}</b>} aktiv={s.k === aktuell} haken={weggelegt.has(s.k)} onClick={() => { ruhig(); setWeggelegt((w) => umschalten(w, s.k)); }} />)}</div></Karte></>}
+      {schritt === 3 && <><div class="reihe"><h1 class="dehnen">{raeum.length ? 'Bring alles an seinen Platz' : 'Stimmt das so?'}</h1>{dorthin && <Knopf symbol="plan" onClick={() => setWeg(true)}>Wo ist das?</Knopf>}</div>{!!raeum.length && <><p class="leise">Tippe an, was du weggeräumt hast. Oder scanne erst die Sache und dann den Code am Platz.</p><Karte><div class="liste">{raeum.map((s) => <Zeile key={s.k} symbol={s.k.startsWith('b') ? 'box' : symbolVon(s.ding ?? { art: null })} foto={foto(s.ding ? s.ding.foto : s.box && s.k.startsWith('b') ? lage.boxen.get(s.box)?.foto : null)} farbe={s.ding?.hex} titel={s.titel} text={s.text} rechts={<b>{s.menge}</b>} aktiv={s.k === aktuell} haken={weggelegt.has(s.k)} onClick={() => { ruhig(); setWeggelegt((w) => umschalten(w, s.k)); }} />)}</div></Karte></>}
         {!!ab.verbraucht.length && <Hinweis>Aufgebraucht: {ab.verbraucht.length > 4 ? `${ab.verbraucht.slice(0, 4).join(', ')} und ${ab.verbraucht.length - 4} mehr` : ab.verbraucht.join(', ')}</Hinweis>}
         {!!meldetext() && <Hinweis art="achtung">Fürs Team: {meldetext().split('\n').slice(0, 2).join(' · ')}{meldetext().split('\n').length > 2 && ` und ${meldetext().split('\n').length - 2} mehr`}</Hinweis>}{!!ab.rest && <Hinweis>{stueck(ab.rest)} {ab.rest === 1 ? 'fehlt' : 'fehlen'} noch und {ab.rest === 1 ? 'bleibt' : 'bleiben'} auf deinen Namen ausgeliehen.</Hinweis>}</>}
       {melden && <Melden o={melden} alt={probleme[melden.k]} zu={() => setMelden(null)} merken={(x) => { setProbleme(({ [melden.k]: _, ...rest }) => (x ? { ...rest, [melden.k]: x } : rest)); setMelden(null); }} />}
       {!!zaehlen.length && <Fenster titel="Welche Dosen sind leer?" fuss={<Knopf art="tat" onClick={() => setDosenZaehlen(null)}>Fertig gezählt</Knopf>}><p>Am schnellsten scannst du jede leere Dose einmal. Alle anderen gelten als zurückgebracht.</p>{fehler ? <Hinweis art="gefahr">{fehler}</Hinweis> : meldung && <Hinweis art="gut">{meldung}</Hinweis>}<div class="liste">{zaehlen.map((o) => <Zeile key={o.k} symbol="teil" farbe={o.g?.hex} titel={o.p.name} text={`${stueck(o.n)} mitgenommen`} rechts={<Zaehler was={`${o.p.name} leer`} wert={leereDosen[o.k] ?? 0} bis={o.n} setzen={(n) => { ruhig(); setLeereDosen((l) => ({ ...l, [o.k]: n })); }} />} />)}</div></Fenster>}
       {auch && <Fenster titel={`Auch „${auch.was}“ zurückgeben?`} fuss={<Knopf onClick={() => setAuch(null)}>Nicht dazunehmen</Knopf>}><p>Das gehört zu einer anderen Ausleihe. Tippe sie an, wenn du sie auch zurückbringst.</p><div class="liste">{auch.liste.map((x) => <Zeile key={x.auftrag} symbol="hoch" titel={mitName(x)} text={`ausgeliehen am ${kurz(x.datum)}`} onClick={() => oeffnen(x, auch.ids)} />)}</div></Fenster>}
       {pinFuer && <PinFenster zu={() => setPinFuer(null)} gesperrt={() => {}} offen={() => void platzMerken(pinFuer)} />}
-      {weg && lage.plan && <Wegweiser plan={lage.plan} ziele={ziele} zu={() => setWeg(false)} />}
+      {weg && dorthin && <Wegweiser weg={dorthin} zu={() => setWeg(false)} />}
       {verwerfen && <Rueckfrage titel="Rückgabe verwerfen?" text="Es wurde noch nichts gespeichert. Alles bleibt ausgeliehen." ok="Verwerfen" nein="Weiter zurückgeben" gefahr zu={() => setVerwerfen(false)} ja={zurStartseite} />}
     </Seite>
   );

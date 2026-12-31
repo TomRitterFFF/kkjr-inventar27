@@ -42,7 +42,7 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `PUT vormerkungen/<id>` | team | `fassung, von, bis, positionen`. Menge 0 nimmt etwas heraus |
 | `POST`/`PUT gruppen` | team | Neu: `kennwert, geheim`. Ändern mit `/<id>` und `fassung`: `geheim` oder `gesperrt`. Der Server kennt vom Code nur den Prüfwert |
 | `POST katalog` | leitung | `fassung, offen, kontakt` |
-| `PUT einstellungen` | team | `name` (lager, raumplan, etiketten, vertrag), `fassung, inhalt` oder `geheim` |
+| `PUT einstellungen` | team | `name` (lager, raumplan, etiketten, vertrag), `fassung, inhalt` oder `geheim`. Im Lager hat ein Regal `id, name, ebenen` und, wenn die Ebenen unterteilt sind, `faecher` (2 bis 30). Plätze heißen `R:G:3` (Ebene) oder `R:G:3:5` (Ebene 3, Fach 5; unten und links beginnt es mit 1), das Etikett dazu `PLATZ-G3` oder `PLATZ-G3-5` |
 | `POST bilder` | team | `name, foto`: Bilder in Anleitungen |
 | `POST pin` | leitung | PIN fürs Tablet |
 | `GET`/`POST benachrichtigung`, `POST benachrichtigung-probe` | leitung | `an` (höchstens 5), `was`. Mails enthalten nie Namen |

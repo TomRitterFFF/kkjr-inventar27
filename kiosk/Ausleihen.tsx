@@ -8,7 +8,7 @@ import { Chip, Farbwahl, Feld, Fenster, Geschafft, Hinweis, Karte, Knopf, Rueckf
 import { THEMA } from '../bausteine/themen.ts';
 import { dosenKurz, enthaelt, familie, familienVon, farblich, farbworte, gleiche, inhaltText, istDose, verteilen, zusammen } from '../kern/farben.ts';
 import { freiImZeitraum, nichtDabei, platzText, type Fehlteil } from '../kern/regeln.ts';
-import { imPlan, Wegweiser } from '../bausteine/Raumbild.tsx';
+import { wegZu, Wegweiser } from '../bausteine/Raumbild.tsx';
 import { drucken } from '../bausteine/drucken.ts';
 import { Vertragsblatt, type Blattangaben } from '../bausteine/Vertragsblatt.tsx';
 import { VERTRAG, vertragLesen, type Vertrag } from '../abgleich/vertrag.ts';
@@ -85,7 +85,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
     if (!nimm) { setMeldung(''); return setFehler(kaputt(g) ? `„${g.name}“ ${kaputt(g)}. Nimm bitte etwas anderes.` : summe(l) ? `Mehr von „${g.name}“ ist gerade nicht frei.` : `„${g.name}“ ist gerade nicht frei.`); }
     setFehler(''); setWahl({ ...wahl, [nimm.id]: (wahl[nimm.id] ?? 0) + 1 }); setMeldung(`„${g.name}“ ist dabei.`);
   };
-  /** Mehrere einzelne Dosen aus derselben Box: beim Einpacken eine Zeile */
+  /** Mehrere einzelne Dosen aus derselben Box oder demselben Fach: beim Einpacken eine Zeile. Im Regal mit Fächern steht sonst jede Farbe woanders */
   const dosenstapel = [...liste.filter((g) => istDose(g) && !ganzeBoxen.includes(g.box ?? 0)).reduce((m, g) => { const k = `d${g.box ?? g.platz ?? ''}`; m.set(k, [...(m.get(k) ?? []), g]); return m; }, new Map<string, Gegenstand[]>())].filter(([, l]) => l.length > 1); const imStapel = new Set(dosenstapel.flatMap(([, l]) => l.map((g) => g.id)));
   /** Zum Einpacken: Eine ganze Box ist ein Eintrag, alles andere einzeln. Von Verbrauchsmaterial wird nicht jedes Stück gescannt */
   const eintraege = [...ganzeBoxen.map((id) => { const b = boxen.get(id)!; const l = liste.filter((g) => g.box === id); return { k: `b${id}`, box: b, ding: undefined, dosen: undefined as Gegenstand[] | undefined, titel: b?.name ?? 'Box', text: `${woLiegt({ box: id, platz: null }, lage)} · mit ${inhaltText(l, 3)}`, platz: b?.platz ?? null, stueck: l.reduce((n, g) => n + wahl[g.id]!, 0), soll: 1 }; }),
@@ -183,7 +183,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
   const gruppen = art === 'dosen' ? zusammen(farblich(dosen.filter((g) => findet(g) && (!farbe || familie(g.hex) === farbe)))) : art === 'einzeln' ? zusammen(gegenstaende.filter(findet)) : [];
   const ohneSchluessel = !sitzung.schluessel; const vorgeschlagen = vorschlaege(leute, name).filter((p) => p.name !== name).slice(0, 4);
   const chip = (text: string, an: boolean, tun: () => void) => <Chip key={text} an={an} onClick={() => { setFehler(''); tun(); }}>{text}</Chip>;
-  const ziele = imPlan(lage.plan, liste.map((g) => platzVon(g, lage)));
+  const dorthin = wegZu(lage.plan, lage.lager, liste.map((g) => ({ platz: platzVon(g, lage), name: g.name, hex: g.hex })));
   return (
     <Seite bereich={vormerken ? 'stoebern' : undefined} links={<Knopf symbol="x" aus={laeuft || !!offen} onClick={() => (gesamt ? setVerwerfen(true) : zurStartseite())}>Abbrechen</Knopf>} mitte={<Schritte aktiv={schritt} />} fuss={<>
       {schritt > 1 ? <Knopf symbol="zurueck" aus={laeuft || !!offen} onClick={() => { setFehler(''); setMeldung(''); setSchritt(schritt - 1); }}>Zurück</Knopf> : <span />}
@@ -209,13 +209,13 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
             {bemerkung === null ? <Knopf onClick={() => setBemerkung('')}>Bemerkung dazuschreiben</Knopf> : <Feld gross mehrzeilig reihen={2} name="Bemerkung fürs Team" wert={bemerkung} setzen={setBemerkung} />}
             {!!zuWenig.length && <Hinweis art="achtung">Bis dahin schon für andere vorgemerkt: {zuWenig.map((g) => g.name).join(', ')}. Bring es bitte früher zurück.</Hinweis>}</>}</Karte></div>}
       {schritt === 3 && !vormerken && !!fehlt.length && <Hinweis art="achtung">Nicht mit dabei: {fehlt.slice(0, 3).map(warum).join(', ')}{fehlt.length > 3 && ` und ${fehlt.length - 3} mehr`}. Das musst du auch nicht zurückbringen.</Hinweis>}
-      {schritt === 3 && <><div class="reihe"><h1 class="dehnen">Stimmt das so?</h1>{!vormerken && !!ziele.length && <Knopf symbol="plan" onClick={() => setWeg(true)}>Wo ist das?</Knopf>}</div><div class="spalten"><Karte><h2>{vormerken ? 'Das merkst du vor' : 'Einpacken und abhaken'}</h2><div class="liste">{vormerken ? zusammen(liste).map((l) => ({ l, g: l[0]! })).map(({ l, g }) => <Zeile key={g.id} symbol={symbolVon(g)} foto={foto(g.foto)} farbe={g.hex} titel={g.name} rechts={<b>{stueck(summe(l))}</b>} />)
+      {schritt === 3 && <><div class="reihe"><h1 class="dehnen">Stimmt das so?</h1>{!vormerken && dorthin && <Knopf symbol="plan" onClick={() => setWeg(true)}>Wo ist das?</Knopf>}</div><div class="spalten"><Karte><h2>{vormerken ? 'Das merkst du vor' : 'Einpacken und abhaken'}</h2><div class="liste">{vormerken ? zusammen(liste).map((l) => ({ l, g: l[0]! })).map(({ l, g }) => <Zeile key={g.id} symbol={symbolVon(g)} foto={foto(g.foto)} farbe={g.hex} titel={g.name} rechts={<b>{stueck(summe(l))}</b>} />)
         : eintraege.map((e) => { const n = hat(e); return <Zeile key={e.k} symbol={e.ding ? symbolVon(e.ding) : e.dosen ? 'farbe' : 'box'} foto={foto((e.ding ?? e.box)?.foto)} farbe={e.ding?.hex} titel={e.titel} text={e.text} rechts={<b>{n && n < e.soll ? `${n} von ${e.soll}${e.dosen ? ' Farben' : ''}` : stueck(e.stueck)}</b>} haken={n >= e.soll} onClick={() => { setFehler(''); setMeldung(''); abhaken(e, n >= e.soll ? 0 : e.soll); }} />; })}</div></Karte>
         <Karte><h2>Angaben</h2><Steckbrief zeilen={vormerken ? [['Wer', name], ['Von', schoen(von)], ['Bis', schoen(bis)]] : [['Wer', name], ['Zurück am', schoen(bis)]]} />
           {unterschreiben ? <><Unterschrift striche={striche} setzen={(s) => { setFehler(''); setStriche(s); }} /><div class="reihe"><Knopf dehnen onClick={() => setLesen(true)}>Bedingungen</Knopf><Knopf dehnen aus={!striche.length} onClick={() => setStriche([])}>Neu schreiben</Knopf><Knopf dehnen onClick={() => { setFehler(''); setStriche([]); setAufPapier(true); }}>Auf Papier</Knopf></div></> : amTablet ? <><Hinweis>Nach dem Abschließen wird der Leihvertrag gedruckt. Unterschreib ihn und gib ihn dem Team.</Hinweis><Knopf onClick={() => setAufPapier(false)}>Doch hier unterschreiben</Knopf></> : <Hinweis>{vormerken ? 'Beim Abholen leihst du es ganz normal aus.' : 'Schau kurz nach, ob alles heil ist.'}</Hinweis>}</Karte></div></>}
       {trotzdem && <Rueckfrage titel="Hast du alles eingepackt?" text={`Noch nicht abgehakt: ${ungepackt.slice(0, 4).map((e) => e.titel).join(', ')}${ungepackt.length > 4 ? ` und ${ungepackt.length - 4} mehr` : ''}.`} ok="Ja, alles dabei" nein="Weiter einpacken" zu={() => setTrotzdem(false)} ja={() => void abschliessen(true)} />}
       {lesen && <Fenster titel="Unsere Bedingungen" fuss={<Knopf art="tat" onClick={() => setLesen(false)}>Schließen</Knopf>}><p class="absatz">{vertrag.bedingungen}</p></Fenster>}
-      {weg && lage.plan && <Wegweiser plan={lage.plan} ziele={ziele} zu={() => setWeg(false)} />}
+      {weg && dorthin && <Wegweiser weg={dorthin} zu={() => setWeg(false)} />}
       {verwerfen && <Rueckfrage titel={vormerken ? 'Vormerkung verwerfen?' : 'Ausleihe verwerfen?'} text="Es wurde noch nichts gespeichert. Deine Auswahl geht verloren." ok="Verwerfen" nein={vormerken ? 'Weiter vormerken' : 'Weiter ausleihen'} gefahr zu={() => setVerwerfen(false)} ja={zurStartseite} />}
     </Seite>
   );

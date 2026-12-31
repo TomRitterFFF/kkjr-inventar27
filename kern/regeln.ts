@@ -164,18 +164,31 @@ export const scanFormen = (code: string): string[] => {
   return [...new Set([code, strich, tauschen(code), tauschen(strich)].map(codeForm))];
 };
 
-export interface Lager { regale: { id: string; name: string; ebenen: number }[]; orte: { id: string; name: string }[] }
+/** faecher: So viele Fächer hat jede Ebene nebeneinander. Fehlt die Zahl, ist die Ebene nicht unterteilt */
+export interface Regal { id: string; name: string; ebenen: number; faecher?: number }
+export interface Lager { regale: Regal[]; orte: { id: string; name: string }[] }
 /** „PLATZ-A12“ kann Regal A, Ebene 12 oder Regal A1, Ebene 2 sein: Es gilt das erste passende Regal der Liste, deshalb nie umsortieren */
 export function platzAusCode(form: string, lager: Lager): string | null {
   if (!form.startsWith('PLATZ-')) return null;
-  for (const r of lager.regale) for (let e = 1; e <= r.ebenen; e++) if (form === codeForm(`PLATZ-${r.id}${e}`)) return `R:${r.id}:${e}`;
+  for (const r of lager.regale) for (let e = 1; e <= r.ebenen; e++) {
+    const ebene = codeForm(`PLATZ-${r.id}${e}`); if (form === ebene) return `R:${r.id}:${e}`;
+    if (r.faecher && form.startsWith(`${ebene}-`)) for (let f = 1; f <= r.faecher; f++) if (form === `${ebene}-${f}`) return `R:${r.id}:${e}:${f}`;
+  }
   for (const o of lager.orte) if (form === codeForm(`PLATZ-O-${o.id}`)) return `O:${o.id}`;
   return null;
 }
-/** „Regal A · Ebene 3“ oder null, wenn es den Platz nicht gibt */
+/** „R:G:3:5“ in Teilen. Ebene 1 ist unten, Fach 1 ist links */
+export function fachVon(platz: string | null | undefined): { regal: string; ebene: number; fach: number } | null {
+  const m = /^R:([^:]+):(\d{1,3}):(\d{1,3})$/.exec(platz ?? ''); return m && { regal: m[1]!, ebene: Number(m[2]), fach: Number(m[3]) };
+}
+/** „Regal A · Ebene 3“, „Graffitiregal · Ebene 3, Fach 5“ oder null, wenn es den Platz nicht gibt */
 export function platzText(platz: string, lager: Lager): string | null {
-  const m = /^R:([^:]+):(\d{1,3})$/.exec(platz);
-  if (m) { const r = lager.regale.find((x) => x.id === m[1]); const e = Number(m[2]); return r && e >= 1 && e <= r.ebenen ? `${r.name} · Ebene ${e}` : null; }
+  const m = /^R:([^:]+):(\d{1,3})(?::(\d{1,3}))?$/.exec(platz);
+  if (m) {
+    const r = lager.regale.find((x) => x.id === m[1]); const e = Number(m[2]); if (!r || e < 1 || e > r.ebenen) return null;
+    const f = m[3] === undefined ? null : Number(m[3]); if (f !== null && (f < 1 || f > (r.faecher ?? 0))) return null;
+    return `${r.name} · Ebene ${e}${f === null ? '' : `, Fach ${f}`}`;
+  }
   return lager.orte.find((o) => `O:${o.id}` === platz)?.name ?? null;
 }
 
@@ -185,9 +198,9 @@ export function pin(p: unknown): string {
   if (p === '1234') throw new Absage('pin', '1234 errät jeder sofort. Nehmt bitte eine andere PIN.');
   return p;
 }
-/** Alle Plätze mit dem Code auf ihrem Etikett, in der Reihenfolge der Regale */
+/** Alle Plätze mit dem Code auf ihrem Etikett, in der Reihenfolge der Regale. Auch die ganze Ebene bleibt ein Platz, wenn sie Fächer hat: Was dort schon lag, geht so nie verloren */
 export const plaetze = (l: Lager): { platz: string; code: string }[] => [
-  ...l.regale.flatMap((r) => Array.from({ length: r.ebenen }, (_, i) => ({ platz: `R:${r.id}:${i + 1}`, code: `PLATZ-${r.id}${i + 1}` }))),
+  ...l.regale.flatMap((r) => Array.from({ length: r.ebenen }, (_, i) => [{ platz: `R:${r.id}:${i + 1}`, code: `PLATZ-${r.id}${i + 1}` }, ...Array.from({ length: r.faecher ?? 0 }, (_, f) => ({ platz: `R:${r.id}:${i + 1}:${f + 1}`, code: `PLATZ-${r.id}${i + 1}-${f + 1}` }))]).flat()),
   ...l.orte.map((o) => ({ platz: `O:${o.id}`, code: `PLATZ-O-${o.id}` })),
 ];
 /**
@@ -205,7 +218,9 @@ export function lagerAendern(alt: Lager, neu: Lager, belegt: string[]): Lager {
       letzte = stelle; da.push(x.id);
       const name = x.name.trim(); if (!name) throw new Absage('name', 'Der Name fehlt.');
       if ('ebenen' in x && !((zahl(x.ebenen) ?? 0) >= 1 && (x.ebenen as number) <= 50)) throw new Absage('ebenen', 'Ein Regal hat 1 bis 50 Ebenen.');
-      return { ...x, name };
+      const { faecher, ...rest } = x as T & { faecher?: unknown }; const f = faecher === undefined ? 1 : zahl(faecher) ?? 0;
+      if (f < 1 || f > 30) throw new Absage('faecher', 'Eine Ebene hat 1 bis 30 Fächer nebeneinander.');
+      return { ...rest, name, ...(f > 1 ? { faecher: f } : {}) } as unknown as T;
     });
   };
   const sauber = {

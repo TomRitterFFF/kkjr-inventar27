@@ -5,7 +5,7 @@ import { Auswahl, Chip, Feld, Fenster, FensterFertig, Hinweis, Karte, Kennzeiche
 import { THEMA } from '../bausteine/themen.ts';
 import { drucken, kannBluetooth, laden, stand, verbinden } from '../geraet/etikettendrucker.ts';
 import { bogen, FORMATE, zeichnen, type Etikett, type Gestaltung } from '../geraet/etiketten.ts';
-import { plaetze, platzText } from '../kern/regeln.ts';
+import { fachVon, plaetze, platzText } from '../kern/regeln.ts';
 import { symbolVon, useScan } from '../kiosk/gemeinsam.tsx';
 import { mehrzahl, passt, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
 
@@ -18,11 +18,12 @@ export function Etiketten({ r }: { r: Rahmen }) {
   const { v } = r; const tun = useTun(r.sitzung);
   const alle = useMemo((): Stueck[] => {
     const mg = (id?: number) => { const m = v.mittelgeber.find((x) => x.id === id); return m && [m.name, m.jahr].filter(Boolean).join(' '); };
+    const geteilt = new Set(v.lage.lager.regale.filter((x) => x.faecher).map((x) => x.id)); // dort bekommt jedes Fach ein Etikett, nicht die ganze Ebene
     return [
       ...v.boxen.map((b): Stueck => ({ key: `b${b.id}`, art: 'boxen', id: b.id, symbol: 'box', name: b.name, code: b.code, am: b.mehr.etikett_am, druck: { titel: b.name, code: b.code, foerderung: mg(b.mehr.foerderer_id), inhalt: v.gegenstaende.filter((g) => g.box === b.id && g.status !== 'ausgemustert').map((g) => `${g.gesamtzahl} × ${g.name}`) } })),
       ...v.gegenstaende.filter((g) => g.status !== 'ausgemustert').map((g): Stueck => ({ key: `g${g.id}`, art: 'gegenstaende', id: g.id, symbol: symbolVon(g), name: g.name, code: g.code, am: g.mehr.etikett_am, druck: { titel: g.name, code: g.code ?? '', foerderung: mg(g.mehr.foerderer_id) } })),
       ...v.packlisten.map((p): Stueck => ({ key: `p${p.id}`, art: 'packlisten', id: p.id, symbol: 'liste', name: p.name, code: p.barcode ?? null, am: p.etikett_am, druck: { titel: `Packliste ${p.name}`, code: p.barcode ?? '' } })),
-      ...plaetze(v.lage.lager).map((p): Stueck => ({ key: p.platz, art: 'plaetze', id: 0, symbol: 'plan', name: platzText(p.platz, v.lage.lager)!, code: p.code, druck: { titel: platzText(p.platz, v.lage.lager)!, code: p.code } })),
+      ...plaetze(v.lage.lager).filter((p) => fachVon(p.platz) || !geteilt.has(p.platz.split(':')[1]!) || p.platz.startsWith('O:')).map((p): Stueck => ({ key: p.platz, art: 'plaetze', id: 0, symbol: 'plan', name: platzText(p.platz, v.lage.lager)!, code: p.code, druck: { titel: platzText(p.platz, v.lage.lager)!, code: p.code } })),
     ];
   }, [v]);
   const ziel = r.ziel?.art === 'etikett' ? String(r.ziel.id) : ''; const vorher = ziel ? alle.filter((x) => x.key === ziel || x.key.startsWith(`${ziel}:`)) : [];
