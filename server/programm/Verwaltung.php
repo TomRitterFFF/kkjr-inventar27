@@ -90,6 +90,11 @@ final class Verwaltung {
     if ($p === null || $p === '') return null;
     return is_string($p) && Regeln::platzText($p, $this->b->lager()) !== null ? $p : nein(404, 'platz', 'Diesen Platz gibt es nicht mehr.');
   }
+  /** Dosen einer Farbe stehen oft in mehreren Fächern und haben doch denselben Code. „platz“ ist das erste Fach, die übrigen stehen in „mehr“. Nur der Server ändert sie */
+  private function plaetzeSetzen(int $id, array $plaetze, int $stand): void {
+    $mehr = frage($this->db, 'SELECT mehr FROM gegenstaende WHERE id = ?', [$id])->fetchColumn();
+    frage($this->db, 'UPDATE gegenstaende SET box = NULL, platz = ?, mehr = ?, stand = ?, fassung = fassung + 1 WHERE id = ?', [$plaetze[0], self::ergaenzt($mehr, ['weitere_plaetze' => array_slice($plaetze, 1) ?: null]), $stand, $id]);
+  }
   private function platzName(?string $p): string { return $p === null ? 'kein Platz' : Regeln::platzText($p, $this->b->lager()) ?? 'unbekannter Platz'; }
   /** „neu“ vergibt der Server, so entsteht keiner doppelt */
   private function code(mixed $c, string $praefix): ?string {
@@ -151,6 +156,7 @@ final class Verwaltung {
       $foto = $this->foto($wert('foto', null));
       $code = $this->code($wert('code', null), 'ART');
       $mehr = self::ergaenzt($roh['mehr'], array_key_exists('mehr', $d) ? Angaben::pruefen('gegenstand', $d['mehr']) : []);
+      if ($alt && ($alt['box'] !== $box || $alt['platz'] !== $platz)) $mehr = self::ergaenzt($mehr, ['weitere_plaetze' => null]); // woanders hingeräumt: Die übrigen Fächer gelten nicht mehr
       [$geheim, $zu] = $this->notiz($d, $roh['geheim'], $roh['zu'], $nr);
       $werte = [$name, $gesamt, $status, $box, $platz, $beschreibung, $foto, $wert('unterwegs', true) ? 1 : 0, $code, $mehr, $geheim, $zu, $stand];
       if ($alt) frage($this->db, 'UPDATE gegenstaende SET name = ?, gesamtzahl = ?, status = ?, box = ?, platz = ?, beschreibung = ?, foto = ?, unterwegs = ?, code = ?, mehr = ?, geheim = ?, zu = ?, stand = ?, fassung = fassung + 1 WHERE id = ?', [...$werte, $id]);
@@ -166,23 +172,42 @@ final class Verwaltung {
   }
 
   /** Mehreres auf einmal an einen Platz oder in eine Box legen */
+  /** wie: ohne Angabe liegt es danach nur noch dort. „dazu“: steht auch in diesem Fach. „weg“: steht nicht mehr in diesem Fach */
   public function umraeumen(array $d, array $ich): array {
     return $this->b->auftrag($d, $ich, function (string $nr, int $stand) use ($d) {
+      $wie = $d['wie'] ?? null;
+      if (!in_array($wie, [null, 'dazu', 'weg'], true)) nein(400, 'wie', 'Das hat die App nicht verstanden.');
       $box = isset($d['box']) ? $this->box(zahl($d['box']) ?? 0) : null;
       $platz = $box ? null : ($this->platz($d['platz'] ?? null) ?? nein(400, 'platz', 'Sagt bitte, wohin es soll.'));
       $wohin = $box ? "Box „{$box['name']}“" : $this->platzName($platz);
       $boxen = Bestand::nummern($d['boxen'] ?? null); $dinge = Bestand::nummern($d['gegenstaende'] ?? null);
       if (!$boxen && !$dinge) nein(400, 'leer', 'Es ist noch nichts ausgewählt.');
       if ($box && $boxen) nein(400, 'box_in_box', 'Eine Box passt nicht in eine andere Box.');
+      if ($wie && ($box || $boxen || !Regeln::fachVon($platz))) nein(400, 'kein_fach', 'In mehreren Fächern kann nur ein Gegenstand stehen, keine Box.');
       foreach ($boxen as $id) {
         $this->box($id);
         frage($this->db, 'UPDATE boxen SET platz = ?, stand = ?, fassung = fassung + 1 WHERE id = ?', [$platz, $stand, $id]);
         $this->vermerken('box', $id, ["Umgeräumt: → $wohin"]);
       }
       foreach ($dinge as $id) {
-        $this->b->gegenstand($id);
-        frage($this->db, 'UPDATE gegenstaende SET box = ?, platz = ?, stand = ?, fassung = fassung + 1 WHERE id = ?', [$box['id'] ?? null, $platz, $stand, $id]);
-        $this->vermerken('gegenstand', $id, ["Umgeräumt: → $wohin"]);
+        $g = $this->b->gegenstand($id); $bisher = Regeln::fachVon($g['platz']) ? [$g['platz'], ...$g['auch']] : [];
+        if ($wie === 'weg') {
+          if (!in_array($platz, $bisher, true)) continue;
+          if (count($bisher) < 2) nein(409, 'letztes_fach', "„{$g['name']}“ steht nur in diesem Fach. Räumt es woandershin, dann ist es hier weg.");
+          $this->plaetzeSetzen($id, array_values(array_diff($bisher, [$platz])), $stand);
+          $this->vermerken('gegenstand', $id, ["Steht nicht mehr hier: $wohin"]);
+        } elseif ($wie === 'dazu' && $bisher) {
+          if (in_array($platz, $bisher, true)) continue;
+          if (count($bisher) >= 60) nein(400, 'zu_viele', 'Mehr als 60 Fächer für einen Gegenstand gehen nicht.');
+          $this->plaetzeSetzen($id, [...$bisher, $platz], $stand);
+          $this->vermerken('gegenstand', $id, ["Steht jetzt auch hier: $wohin"]);
+        } elseif ($box) {
+          frage($this->db, "UPDATE gegenstaende SET box = ?, platz = NULL, mehr = json_remove(mehr, '$.weitere_plaetze'), stand = ?, fassung = fassung + 1 WHERE id = ?", [$box['id'], $stand, $id]);
+          $this->vermerken('gegenstand', $id, ["Umgeräumt: → $wohin"]);
+        } else {
+          $this->plaetzeSetzen($id, [$platz], $stand);
+          $this->vermerken('gegenstand', $id, ["Umgeräumt: → $wohin"]);
+        }
       }
       return ['anzahl' => count($boxen) + count($dinge), 'wohin' => $wohin];
     });
@@ -284,7 +309,7 @@ final class Verwaltung {
       $geheim = null;
       if ($name === 'vertrag') { $inhalt = 'null'; $geheim = $this->b->verschlossen(text($d, 'geheim', 150000)); } // Er kann Namen und Anschriften nennen
       elseif ($name === 'lager') {
-        $belegt = $this->db->query('SELECT platz FROM boxen WHERE platz IS NOT NULL AND geloescht = 0 UNION SELECT platz FROM gegenstaende WHERE platz IS NOT NULL AND geloescht = 0')->fetchAll(PDO::FETCH_COLUMN);
+        $belegt = $this->db->query('SELECT platz FROM boxen WHERE platz IS NOT NULL AND geloescht = 0 UNION SELECT platz FROM gegenstaende WHERE platz IS NOT NULL AND geloescht = 0 UNION SELECT p.value FROM gegenstaende g, json_each(g.mehr, \'$.weitere_plaetze\') p WHERE g.geloescht = 0')->fetchAll(PDO::FETCH_COLUMN);
         $neu = Regeln::lager($this->b->lager(), is_array($d['inhalt'] ?? null) ? $d['inhalt'] : [], $belegt);
         $inhalt = self::ergaenzt($alt['inhalt'] ?? null, $neu);
       } else $inhalt = self::ergaenzt(null, Angaben::pruefen($name, $d['inhalt'] ?? null));

@@ -19,6 +19,7 @@ echo json_encode([
   'gesperrt' => array_map(fn ($x) => antwort(fn () => Regeln::gesperrt($x['pruefungen'], $x['heute'])), $f['gesperrt']),
   'scanFormen' => array_map(fn ($x) => antwort(fn () => Regeln::scanFormen($x['code'])), $f['scanFormen']),
   'platz' => array_map(fn ($x) => antwort(function () use ($x) { $p = Regeln::platzAusCode(Regeln::codeForm($x['code']), $x['lager']); return $p === null ? null : ['platz' => $p, 'text' => Regeln::platzText($p, $x['lager'])]; }), $f['platz']),
+  'fachVon' => array_map(fn ($x) => antwort(fn () => Regeln::fachVon($x['platz'])), $f['fachVon']),
   'platzText' => array_map(fn ($x) => antwort(fn () => Regeln::platzText($x['platz'], $x['lager'])), $f['platzText']),
   'naechsterCode' => array_map(fn ($x) => antwort(fn () => Regeln::naechsterCode($x['praefix'], $x['codes'])), $f['naechsterCode']),
   'pin' => array_map(fn ($x) => antwort(fn () => Regeln::pin($x['pin'])), $f['pin']),

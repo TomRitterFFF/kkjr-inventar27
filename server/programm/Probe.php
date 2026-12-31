@@ -12,7 +12,7 @@ final class Probe {
   /** Nummer in DINGE => Box oder Platz und weitere Angaben */
   const LIEGT = [0 => 'R:B:2', 1 => 1, 2 => 1, 3 => 'R:A:2', 4 => 2, 5 => 'R:B:1', 6 => 'R:B:1', 7 => 2, 8 => 'R:B:2', 9 => 'R:A:3', 10 => 'R:A:3', 11 => 'R:B:4', 12 => 'R:A:2', 13 => 'R:A:2', 14 => 3, 15 => 3, 16 => 'R:A:5', 17 => 'R:A:5'];
   const MEHR = [0 => ['anschaffung' => '2023-05-12', 'preis' => 549.9, 'foerderer_id' => 1], 5 => ['anschaffung' => '2022-04-01', 'preis' => 389.0, 'foerderer_id' => 1], 14 => ['verbrauch' => true, 'mindestbestand' => 20], 15 => ['verbrauch' => true, 'art' => 'spray', 'farbe' => ['name' => 'Rot', 'hex' => '#c62828']], 16 => ['art' => 'buch', 'buch' => ['autoren' => 'Ein Beispiel-Team', 'seiten' => 120]], 17 => ['art' => 'film', 'film' => ['fsk' => 12, 'jahr' => 2019]]];
-  /** Farbnummer, Farbname, Farbton, Anzahl, Box oder Fach im Graffitiregal, Mindestbestand. Baby Blue liegt absichtlich an zwei Stellen, in Fach 3 der Ebene 5 stehen zwei Marken */
+  /** Farbnummer, Farbname, Farbton, Anzahl, Box oder Fach im Graffitiregal, Mindestbestand. Baby Blue liegt absichtlich an zwei Stellen, in Fach 3 der Ebene 5 stehen zwei Marken, Stealth füllt zwei Fächer */
   const DOSEN = [
     ['G5020', 'Baby Blue', '#6fc8e6', 4, 'R:G:5:1', 4],
     ['G5020', 'Baby Blue', '#6fc8e6', 2, 4, 4],
@@ -56,7 +56,7 @@ final class Probe {
         [$marke, $kurz, $linie] = str_starts_with($nr, 'LP-') ? ['loop', 'LOOP', 'LOOP 400 ml'] : ['montana', 'Montana GOLD', 'Montana GOLD 400ml - Colors'];
         $id = ++$zahl; $code = sprintf('ART-%04d', $id);
         frage($db, 'INSERT INTO gegenstaende (id, code, name, gesamtzahl, box, platz, mehr, stand) VALUES (?, ?, ?, ?, ?, ?, ?, 1)', [$id, $code, "$kurz $nr $farbe", $menge, is_int($wo) ? $wo : null, is_string($wo) ? $wo : null,
-          json_encode(['verbrauch' => true, 'art' => 'spray', 'farbe' => ['marke' => $marke, 'linie' => $linie, 'code' => $nr, 'name' => $farbe, 'hex' => $hex]] + ($mindest ? ['mindestbestand' => $mindest] : []))]);
+          json_encode(['verbrauch' => true, 'art' => 'spray', 'farbe' => ['marke' => $marke, 'linie' => $linie, 'code' => $nr, 'name' => $farbe, 'hex' => $hex]] + ($mindest ? ['mindestbestand' => $mindest] : []) + ($nr === 'G7070' ? ['weitere_plaetze' => ['R:G:1:7']] : []))]);
         frage($db, 'INSERT INTO codes VALUES (?, ?, ?)', [$code, 'gegenstand', $id]);
       }
       foreach ([

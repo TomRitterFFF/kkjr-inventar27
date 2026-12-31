@@ -23,6 +23,7 @@ export const antworten = (): Record<string, Antwort[]> => ({
   gesperrt: faelle.gesperrt.map((f) => antwort(() => R.gesperrt(f.pruefungen, f.heute))),
   scanFormen: faelle.scanFormen.map((f) => antwort(() => R.scanFormen(f.code))),
   platz: faelle.platz.map((f) => antwort(() => { const p = R.platzAusCode(R.codeForm(f.code), f.lager); return p && { platz: p, text: R.platzText(p, f.lager) }; })),
+  fachVon: faelle.fachVon.map((f) => antwort(() => R.fachVon(f.platz))),
   platzText: faelle.platzText.map((f) => antwort(() => R.platzText(f.platz, f.lager))),
   pin: faelle.pin.map((f) => antwort(() => R.pin(f.pin))),
   lager: faelle.lager.map((f) => antwort(() => R.lagerAendern(f.alt, f.neu, f.belegt))),

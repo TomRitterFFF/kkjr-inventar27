@@ -1,6 +1,6 @@
 /* Statistik, Listen zum Drucken und Mittelgeber */
 import { useEffect, useState } from 'preact/hooks';
-import { woLiegt } from '../abgleich/bestand.ts';
+import { orteText, plaetzeVon, woLiegt } from '../abgleich/bestand.ts';
 import { lesen } from '../abgleich/server.ts';
 import { useOffen, type Mittelgeber } from '../abgleich/verwaltung.ts';
 import { dateiname, drucken, speichern } from '../bausteine/drucken.ts';
@@ -61,7 +61,7 @@ function Nachkaufen({ r, oben }: Teil) {
 function Listen({ r, oben }: Teil) {
   const { v } = r; const namen = useOffen<{ name?: string }>(v.ausleihen.map((a) => ({ zu: a.auftrag, geheim: a.geheim })), r.sitzung.schluessel); const mg = (id?: number) => v.mittelgeber.find((m) => m.id === id)?.name; const status = { verfuegbar: 'in Ordnung', defekt: 'defekt', ausgemustert: 'ausgemustert' };
   const listen: { titel: string; text: string; kopf: string[]; zeilen: Zelle[][]; datei: string; namen?: true }[] = [
-    { titel: 'Inventarliste', text: 'Alle Gegenstände mit Platz, Preis und Mittelgeber', datei: 'Inventarliste', kopf: ['Gegenstand', 'Barcode', 'Anzahl', 'Box', 'Platz', 'Zustand', 'Gekauft', 'Preis je Stück', 'Mittelgeber'], zeilen: v.gegenstaende.map((g) => [g.name, g.code, g.gesamtzahl, g.box ? v.lage.boxen.get(g.box)?.name : '', woLiegt(g, v.lage), status[g.status], g.mehr.anschaffung && datum(g.mehr.anschaffung), g.mehr.preis, mg(g.mehr.foerderer_id)]) },
+    { titel: 'Inventarliste', text: 'Alle Gegenstände mit Platz, Preis und Mittelgeber', datei: 'Inventarliste', kopf: ['Gegenstand', 'Barcode', 'Anzahl', 'Box', 'Platz', 'Zustand', 'Gekauft', 'Preis je Stück', 'Mittelgeber'], zeilen: v.gegenstaende.map((g) => [g.name, g.code, g.gesamtzahl, g.box ? v.lage.boxen.get(g.box)?.name : '', orteText(plaetzeVon(g, v.lage), v.lage, 'und', 60), status[g.status], g.mehr.anschaffung && datum(g.mehr.anschaffung), g.mehr.preis, mg(g.mehr.foerderer_id)]) },
     { titel: 'Boxen mit Inhalt', text: 'Was in welche Box gehört', datei: 'Boxen', kopf: ['Box', 'Barcode', 'Platz', 'Gegenstand', 'Anzahl'], zeilen: v.boxen.flatMap((b) => { const i = v.gegenstaende.filter((g) => g.box === b.id); return i.length ? i.map((g): Zelle[] => [b.name, b.code, woLiegt({ box: b.id, platz: null }, v.lage), g.name, g.gesamtzahl]) : [[b.name, b.code, woLiegt({ box: b.id, platz: null }, v.lage), 'leer', 0]]; }) },
     { titel: 'Gerade ausgeliehen', text: 'Wer hat was? Mit Namen, also nicht liegen lassen', datei: 'Ausgeliehen', namen: true, kopf: ['Wer', 'Seit', 'Zurück am', 'Gegenstand', 'Anzahl'], zeilen: v.ausleihen.flatMap((a) => a.positionen.filter((p) => p.menge > p.menge_zurueck).map((p): Zelle[] => [nameVon(namen, a.auftrag, r.sitzung), datum(a.datum), a.rueckgabe_geplant ? datum(a.rueckgabe_geplant) : '', p.name, p.menge - p.menge_zurueck])) },
     { titel: 'Prüftermine', text: 'Was wann geprüft werden muss', datei: 'Prueftermine', kopf: ['Was', 'Prüfung', 'Fällig am'], zeilen: pruefungen(v).map(({ name, p }) => [name, p.bezeichnung, datum(p.faellig)]) },

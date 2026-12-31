@@ -86,7 +86,13 @@
   {"fall": "Fach gibt es nicht", "code": "PLATZ-G3-9", "lager": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 5}, {"id": "G", "name": "Graffitiregal", "ebenen": 7, "faecher": 8}], "orte": []}, "ergebnis": null},
   {"fall": "Regal ohne Fächer", "code": "PLATZ-A3-1", "lager": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 5}, {"id": "G", "name": "Graffitiregal", "ebenen": 7, "faecher": 8}], "orte": []}, "ergebnis": null}
  ],
- "platzText": [
+ "fachVon": [
+  {"fall": "Ein Fach", "platz": "R:G:3:5", "ergebnis": {"regal": "G", "ebene": 3, "fach": 5}},
+  {"fall": "Eine Ebene ist kein Fach", "platz": "R:G:3", "ergebnis": null},
+  {"fall": "Ein Ort ist kein Fach", "platz": "O:o1", "ergebnis": null},
+  {"fall": "Kein Platz", "platz": null, "ergebnis": null}
+],
+"platzText": [
   {"fall": "Fach", "platz": "R:A:3", "lager": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 12}, {"id": "A1", "name": "Regal A1", "ebenen": 5}, {"id": "K2", "name": "Kellerregal", "ebenen": 3}], "orte": [{"id": "o1", "name": "Garage"}]}, "ergebnis": "Regal A · Ebene 3"},
   {"fall": "Regal gibt es nicht mehr", "platz": "R:Z:3", "lager": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 12}, {"id": "A1", "name": "Regal A1", "ebenen": 5}, {"id": "K2", "name": "Kellerregal", "ebenen": 3}], "orte": [{"id": "o1", "name": "Garage"}]}, "ergebnis": null},
   {"fall": "Ebene 0", "platz": "R:A:0", "lager": {"regale": [{"id": "A", "name": "Regal A", "ebenen": 12}, {"id": "A1", "name": "Regal A1", "ebenen": 5}, {"id": "K2", "name": "Kellerregal", "ebenen": 3}], "orte": [{"id": "o1", "name": "Garage"}]}, "ergebnis": null},

@@ -2,7 +2,7 @@
 import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import type { Sitzung } from '../abgleich/ablage.ts';
-import { platzVon, type Fund, type Gegenstand } from '../abgleich/bestand.ts';
+import { plaetzeVon, platzVon, type Fund, type Gegenstand } from '../abgleich/bestand.ts';
 import { auftragBauen, auftragSenden, hochladen, KeineVerbindung, ServerAbsage, type Auftrag } from '../abgleich/server.ts';
 import { allesNachladen, type Verwaltungslage } from '../abgleich/verwaltung.ts';
 import { Hinweis, Karte, Knopf, VerwaltungsSeite, type MenuePunkt, type Wahl } from '../bausteine/index.tsx';
@@ -74,10 +74,10 @@ export const Tippt = ({ was }: { was: string }) => <Karte><p class="leise">Tippt
 
 export const platzWahl = (v: Verwaltungslage): Wahl[] => plaetze(v.lage.lager).map((p) => ({ wert: p.platz, name: platzText(p.platz, v.lage.lager)!, gruppe: p.platz.startsWith('R:') ? (fachVon(p.platz) ? v.lage.lager.regale.find((x) => x.id === fachVon(p.platz)!.regal)!.name : 'Regale') : 'Sonstige Orte' }));
 export const boxWahl = (v: Verwaltungslage): Wahl[] => v.boxen.map((b) => ({ wert: `B:${b.id}`, name: b.name, gruppe: 'In einer Box' }));
-/** Der Strichcode des Herstellers steht auf jeder Dose einer Farbe. Steht eine davon schon im Fach, ist beim Einräumen die andere gemeint */
+/** Der Strichcode des Herstellers steht auf jeder Dose einer Farbe. Hat ein Eintrag davon noch kein Fach, ist beim Einräumen der gemeint */
 export const gemeint = (v: Verwaltungslage, g: Gegenstand, code: string): Gegenstand => (scanFormen(code).includes(codeForm(g.code ?? '')) || !fachVon(g.platz) ? g : gleiche(g, v.lage.gegenstaende).find((x) => !fachVon(x.platz)) ?? g);
 export const ohnePlatz = (v: Verwaltungslage) => ({ boxen: v.boxen.filter((b) => !b.platz), dinge: v.gegenstaende.filter((g) => !g.box && !g.platz && g.status !== 'ausgemustert') });
-export const imRegal = (v: Verwaltungslage, platz: string) => ({ boxen: v.boxen.filter((b) => b.platz === platz), dinge: v.gegenstaende.filter((g) => !g.box && g.platz === platz) });
+export const imRegal = (v: Verwaltungslage, platz: string) => ({ boxen: v.boxen.filter((b) => b.platz === platz), dinge: v.gegenstaende.filter((g) => !g.box && plaetzeVon(g, v.lage).includes(platz)) });
 export const faelligBis = tag(30);
 /** Prüftermine aller Boxen und Gegenstände, der dringendste zuerst */
 export const pruefungen = (v: Verwaltungslage) => [...v.boxen.map((x) => ({ art: 'box' as const, x })), ...v.gegenstaende.filter((g) => g.status !== 'ausgemustert').map((x) => ({ art: 'gegenstand' as const, x }))]

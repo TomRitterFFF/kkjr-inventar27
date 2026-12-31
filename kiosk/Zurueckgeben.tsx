@@ -1,7 +1,7 @@
 /* Zurückgeben, auch mehrere Ausleihen auf einmal. Die Liste zeigt nur Gegenstände und Datum. Namen erscheinen erst nach dem Scannen oder ab zwei Buchstaben */
-import { farbSchluessel, gleiche } from '../kern/farben.ts';
+import { farbSchluessel, gleiche, istDose } from '../kern/farben.ts';
 import { useEffect, useState } from 'preact/hooks';
-import { auffrischen, nachladen, platzVon, woLiegt, type Ausleihe, type Fund, type Gegenstand, type Position } from '../abgleich/bestand.ts';
+import { auffrischen, faecherVon, nachladen, orteText, woLiegt, type Ausleihe, type Fund, type Gegenstand, type Position } from '../abgleich/bestand.ts';
 import { auftragBauen, auftragSenden, pinSperren } from '../abgleich/server.ts';
 import { wegZu, Wegweiser } from '../bausteine/Raumbild.tsx';
 import { buchen, uhrzeit } from '../abgleich/warteschlange.ts';
@@ -18,7 +18,7 @@ export const enthaelt = (a: Ausleihe, ids: Set<number>) => a.positionen.some((p)
 interface Offen { k: string; a: Ausleihe; p: Position; n: number; g?: Gegenstand; dose: boolean }
 interface Problem { kaputt?: string; fehlt?: string }
 /** Eine Station beim Wegräumen: eine ganze Box, die Spraydosen einer Box oder Ebene, eine Farbe in ihrem Fach oder ein Gegenstand */
-interface Station { k: string; box?: number; ding?: Gegenstand; titel: string; text: string; menge: string; platz: string | null; ids: Set<number> }
+interface Station { k: string; box?: number; ding?: Gegenstand; titel: string; text: string; menge: string; /** Jeder davon ist richtig */ plaetze: string[]; ids: Set<number> }
 const BITTEN: [string, string][] = [['auffuellen', 'Bitte auffüllen'], ['reinigen', 'Bitte reinigen'], ['neu', 'Neues Teil nötig'], ['sonst', 'Etwas anderes']];
 const umschalten = <T,>(s: Set<T>, x: T): Set<T> => { const y = new Set(s); if (!y.delete(x)) y.add(x); return y; };
 
@@ -88,29 +88,29 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
     }
     return [...m].map(([k, { box, ganz, l }]): Station => {
       const g = l[0]!.g; const n = l.reduce((x, o) => x + gezaehlt(o).menge, 0); const name = box ? lage.boxen.get(box)?.name ?? 'Box' : ''; const verliehen = !!box && !ganz && boxWeg(box); const dosen = k.startsWith('d');
-      const wo = !g ? 'Leg es bitte zum Team' : verliehen ? `Die Box „${name}“ ist gerade verliehen. Leg es bitte zum Team` : woLiegt(g, lage);
-      return { k, box, ding: ganz || dosen ? undefined : g, titel: ganz ? name : dosen ? 'Spraydosen' : l[0]!.p.name, text: ganz ? `Ganze Box · ${wo}` : [!verliehen && name, wo].filter(Boolean).join(' · '), menge: stueck(n), platz: verliehen || !g ? null : platzVon(g, lage), ids: new Set(l.map((o) => o.p.gegenstand!)) };
-    }).sort((x, y) => (x.platz ?? 'zz').localeCompare(y.platz ?? 'zz', 'de', { numeric: true }));
+      const wo = !g ? 'Leg es bitte zum Team' : verliehen ? `Die Box „${name}“ ist gerade verliehen. Leg es bitte zum Team` : orteText(faecherVon(g, lage), lage);
+      return { k, box, ding: ganz || dosen ? undefined : g, titel: ganz ? name : dosen ? 'Spraydosen' : l[0]!.p.name, text: ganz ? `Ganze Box · ${wo}` : [!verliehen && name, wo].filter(Boolean).join(' · '), menge: stueck(n), plaetze: verliehen || !g ? [] : faecherVon(g, lage), ids: new Set(l.map((o) => o.p.gegenstand!)) };
+    }).sort((x, y) => (x.plaetze[0] ?? 'zz').localeCompare(y.plaetze[0] ?? 'zz', 'de', { numeric: true }));
   };
   const raeumen = (f: NonNullable<Fund>) => {
     const alle = stationen(); const jetzt = alle.find((s) => s.k === aktuell); ruhig(); const erledigt = (l: Station[], sagt: string) => { setWeggelegt((w) => new Set([...w, ...l.map((s) => s.k)])); setAktuell(null); setMeldung(sagt); };
     if (f.art === 'platz') {
       const hier = platzText(f.platz, lage.lager) ?? 'Dieser Platz';
-      if (!jetzt) { const l = alle.filter((s) => s.platz === f.platz && !weggelegt.has(s.k)); return l.length ? setMeldung(`Auf „${hier}“ gehört: ${l.map((s) => s.titel).join(', ')}.`) : setFehler('Hierhin gehört nichts aus deiner Rückgabe. Scanne zuerst, was du wegräumst.'); }
-      return jetzt.platz === f.platz ? (() => { const l = [...alle.filter((s) => dazu.includes(s.k) && s.k !== jetzt.k && s.platz === f.platz), jetzt]; erledigt(l, l.length > 1 ? `Richtig! Hier stehen jetzt: ${l.map((s) => s.titel).join(', ')}.` : `Richtig! „${jetzt.titel}“ liegt an seinem Platz.`); })() : setFalsch({ k: jetzt.k, platz: f.platz });
+      if (!jetzt) { const l = alle.filter((s) => s.plaetze.includes(f.platz) && !weggelegt.has(s.k)); return l.length ? setMeldung(`Auf „${hier}“ gehört: ${l.map((s) => s.titel).join(', ')}.`) : setFehler('Hierhin gehört nichts aus deiner Rückgabe. Scanne zuerst, was du wegräumst.'); }
+      return jetzt.plaetze.includes(f.platz) ? (() => { const l = [...alle.filter((s) => dazu.includes(s.k) && s.k !== jetzt.k && s.plaetze.includes(f.platz)), jetzt]; erledigt(l, l.length > 1 ? `Richtig! Hier stehen jetzt: ${l.map((s) => s.titel).join(', ')}.` : `Richtig! „${jetzt.titel}“ liegt an seinem Platz.`); })() : setFalsch({ k: jetzt.k, platz: f.platz });
     }
     if (f.art === 'packliste') return setFehler('Scanne bitte den Code auf der Box, dem Gegenstand oder am Platz.');
     if (f.art === 'box') { const hinein = alle.filter((s) => s.k !== `b${f.box.id}` && s.box === f.box.id && !boxWeg(f.box.id)); if (hinein.length && !alle.some((s) => s.k === `b${f.box.id}`)) return erledigt(hinein, `Richtig! In „${f.box.name}“ gehört: ${hinein.map((s) => s.titel).join(', ')}.`); }
     const s = alle.find((x) => (f.art === 'box' ? x.k === `b${f.box.id}` : x.ids.has(f.gegenstand.id))) ?? (f.art === 'gegenstand' ? alle.find((x) => gleiche(f.gegenstand, lage.gegenstaende).some((g) => x.ids.has(g.id))) : undefined); // dieselbe Farbe aus einem anderen Fach
     if (!s) return setFehler(`„${f.art === 'box' ? f.box.name : f.gegenstand.name}“ ist nicht in deiner Rückgabe. Tippe auf „Zurück“, wenn es dazugehört.`);
-    setDazu(jetzt?.platz && jetzt.platz === s.platz ? [...new Set([...dazu, jetzt.k])] : []); setAktuell(s.k); setMeldung(s.platz || s.ding && !s.box ? `Jetzt „${s.titel}“ wegräumen und den Code am Platz scannen.` : `Für „${s.titel}“ gibt es keinen Platz zum Scannen. ${s.text}.`);
+    setDazu(jetzt?.plaetze.some((p) => s.plaetze.includes(p)) ? [...new Set([...dazu, jetzt.k])] : []); setAktuell(s.k); setMeldung(s.plaetze.length || s.ding && !s.box ? `Jetzt „${s.titel}“ wegräumen und den Code am Platz scannen.` : `Für „${s.titel}“ gibt es keinen Platz zum Scannen. ${s.text}.`);
   };
   const platzMerken = async ({ k, platz }: { k: string; platz: string }) => {
     setPinFuer(null); setLaeuft(true); const s = stationen().find((x) => x.k === k);
     try {
-      if (!s) return;
-      await auftragSenden(await auftragBauen('POST umraeumen', () => Promise.resolve({ platz, ...(s.ding ? { gegenstaende: [s.ding.id] } : { boxen: [s.box] }) })));
-      await nachladen(); setFalsch(null); setAktuell(null); setWeggelegt((w) => new Set([...w, k])); setMeldung(`Gemerkt: „${s.titel}“ liegt ab jetzt auf „${platzText(platz, lage.lager)}“.`);
+      if (!s) return; const auchHier = !!s.ding && istDose(s.ding) && !!fachVon(s.ding.platz) && !!fachVon(platz); // eine Farbe darf in mehreren Fächern stehen
+      await auftragSenden(await auftragBauen('POST umraeumen', () => Promise.resolve({ platz, ...(auchHier ? { wie: 'dazu' } : {}), ...(s.ding ? { gegenstaende: [s.ding.id] } : { boxen: [s.box] }) })));
+      await nachladen(); setFalsch(null); setAktuell(null); setWeggelegt((w) => new Set([...w, k])); setMeldung(`Gemerkt: „${s.titel}“ liegt ab jetzt ${auchHier ? 'auch ' : ''}auf „${platzText(platz, lage.lager)}“.`);
     } catch (e) { setFehler((e as Error).message); } finally { pinSperren(); setLaeuft(false); }
   };
 
@@ -175,7 +175,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
   const liste = [...lage.ausleihen].sort((x, y) => (x.rueckgabe_geplant ?? '9999').localeCompare(y.rueckgabe_geplant ?? '9999')).filter((x) => (gescannte ? enthaelt(x, gescannte) : !t || nachName(x) || x.positionen.some((p) => offenVon(p) > 0 && p.name.toLowerCase().includes(t))));
   const dinge = (x: Ausleihe) => { const l = alsOffen(x); const dosen = l.filter((o) => o.dose).reduce((n, o) => n + o.n, 0); const n = [...l.filter((o) => !o.dose).map((o) => o.p.name), ...(dosen ? [`${dosen} Spraydosen`] : [])]; return n.length > 3 ? `${n.slice(0, 3).join(', ')} und ${n.length - 3} mehr` : n.join(', '); };
   const mitName = (x: Ausleihe) => (namen.get(x.auftrag) ? `${namen.get(x.auftrag)}: ${dinge(x)}` : dinge(x));
-  const raeum = schritt === 3 ? stationen() : []; const ab = schritt === 3 && dabei.length ? abrechnung() : { rest: 0, verbraucht: [] as string[] }; const dorthin = wegZu(lage.plan, lage.lager, raeum.map((s) => ({ platz: s.platz, name: s.titel, hex: s.ding?.hex }))); const falschBei = falsch && raeum.find((s) => s.k === falsch.k);
+  const raeum = schritt === 3 ? stationen() : []; const ab = schritt === 3 && dabei.length ? abrechnung() : { rest: 0, verbraucht: [] as string[] }; const dorthin = wegZu(lage.plan, lage.lager, raeum.flatMap((s) => s.plaetze.map((platz) => ({ platz, name: s.titel, hex: s.ding?.hex })))); const falschBei = falsch && raeum.find((s) => s.k === falsch.k);
   const fehlen = ausleihen.flatMap((a) => a.nicht_dabei ?? []).map((x) => `${x.menge} × ${x.name}`); const zaehlen = dosenZaehlen ? offene.filter((o) => o.dose && o.a.auftrag === dosenZaehlen) : [];
   const dosenZeile = (a: Ausleihe) => { const l = offene.filter((o) => o.dose && o.a === a); if (!l.length) return null; const n = l.reduce((x, o) => x + o.n, 0); const da = dosenDa.has(a.auftrag); const leere = l.reduce((x, o) => x + gezaehlt(o).verbraucht, 0);
     return <Zeile key={`dosen${a.auftrag}`} symbol="teil" titel={`${n} Spraydosen`} text={da ? `${leere} leer, ${n - leere} kommen zurück. Scanne nur die leeren` : 'Scanne nur die leeren Dosen, volle zählen von selbst mit'} rechts={<><Knopf onClick={() => { ruhig(); setDosenDa((d) => new Set([...d, a.auftrag])); setDosenZaehlen(a.auftrag); }}>Leere zählen</Knopf><Chip an={da} onClick={() => { ruhig(); setDosenDa((d) => umschalten(d, a.auftrag)); }}>Dabei</Chip></>} />; };
@@ -183,7 +183,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
     <Seite bereich="zurueck" links={<Knopf symbol="x" aus={laeuft} onClick={() => (auftraege.length ? setVerwerfen(true) : zurStartseite())}>Abbrechen</Knopf>} mitte={<Schritte aktiv={schritt} />} fuss={schritt === 1 ? <><span /><span class="leise">Tippe deine Ausleihe an oder scanne einen Code</span>{ausleihen.length ? <Knopf art="haupt" symbolRechts="weiter" onClick={() => { ruhig(); setGescannte(null); setSchritt(2); }}>Weiter</Knopf> : <span />}</> : <>
       <Knopf symbol="zurueck" aus={laeuft} onClick={() => { ruhig(); setAktuell(null); setSchritt(schritt - 1); }}>Zurück</Knopf><span class="leise">{laeuft ? 'Wird gespeichert …' : schritt === 2 ? 'Noch mehr dabei? Einfach weiter scannen' : ''}</span>
       {schritt === 2 ? <Knopf art="haupt" symbolRechts="weiter" aus={!dabei.length} onClick={weiter}>Weiter</Knopf> : <Knopf art="haupt" symbol="ok" aus={laeuft} onClick={abschliessen}>Rückgabe abschließen</Knopf>}</>}>
-      {fehler ? <Hinweis art="gefahr">{fehler}</Hinweis> : falschBei ? <Hinweis art="achtung" rechts={(falschBei.ding && !falschBei.box || falschBei.k.startsWith('b')) && lage.verbindung === 'da' && <Knopf aus={laeuft} onClick={() => setPinFuer(falsch)}>Neuen Platz merken</Knopf>}>{falschBei.platz ? `Das ist „${platzText(falsch!.platz, lage.lager)}“. „${falschBei.titel}“ gehört auf „${platzText(falschBei.platz, lage.lager)}“.` : `Für „${falschBei.titel}“ ist noch kein Platz eingetragen.`} Neue Plätze merkt nur das Team.</Hinweis>
+      {fehler ? <Hinweis art="gefahr">{fehler}</Hinweis> : falschBei ? <Hinweis art="achtung" rechts={(falschBei.ding && !falschBei.box || falschBei.k.startsWith('b')) && lage.verbindung === 'da' && <Knopf aus={laeuft} onClick={() => setPinFuer(falsch)}>Neuen Platz merken</Knopf>}>{falschBei.plaetze.length ? `Das ist „${platzText(falsch!.platz, lage.lager)}“. „${falschBei.titel}“ gehört auf „${orteText(falschBei.plaetze, lage)}“.` : `Für „${falschBei.titel}“ ist noch kein Platz eingetragen.`} Neue Plätze merkt nur das Team.</Hinweis>
         : meldung ? <Hinweis art="gut">{meldung}</Hinweis> : sucht ? <Hinweis>Einen Moment, die App sieht nach …</Hinweis> : schritt === 1 && <Notbetrieb lage={lage} />}
       {schritt === 1 && <><h1>{gescannte ? 'Wessen Rückgabe ist das?' : 'Was bringst du zurück?'}</h1>
         <div class="reihe"><Feld name="Suchen" ohneTitel art="search" platzhalter="Dein Name oder der Gegenstand" wert={suche} setzen={(x) => { setGescannte(null); setSuche(x); }} />{gescannte && <Knopf onClick={() => setGescannte(null)}>Alle zeigen</Knopf>}</div>

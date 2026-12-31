@@ -102,7 +102,7 @@ final class Schnittstelle {
       case 'POST v1/zaehlen': $ich = $z->ich('team'); json(200, $v()->zaehlen(angaben(['auftrag', 'inventur', 'gezaehlt']), $ich));
       case 'PUT v1/einstellungen': $ich = $z->ich('team'); json(200, $v()->einstellungSpeichern(angaben(['auftrag', 'fassung', 'name', 'inhalt', 'geheim']), $ich));
       case 'POST v1/bilder': $ich = $z->ich('team'); json(201, $v()->bildSpeichern(angaben(['auftrag', 'name', 'foto']), $ich));
-      case 'POST v1/umraeumen': $ich = $z->ich('team'); json(200, $v()->umraeumen(angaben(['auftrag', 'platz', 'box', 'boxen', 'gegenstaende']), $ich));
+      case 'POST v1/umraeumen': $ich = $z->ich('team'); json(200, $v()->umraeumen(angaben(['auftrag', 'platz', 'wie', 'box', 'boxen', 'gegenstaende']), $ich));
       case 'POST v1/loeschen': $ich = $z->ich('team'); json(200, $v()->loeschen(angaben(['auftrag', 'art', 'id', 'fassung']), $ich));
       case 'POST v1/etikettiert': $ich = $z->ich('team'); json(200, $v()->etikettiert(angaben(['auftrag', 'boxen', 'gegenstaende', 'packlisten']), $ich));
       case 'POST v1/absagen': $ich = $z->ich('team'); json(200, $v()->absagen(angaben(['auftrag', 'vormerkung', 'grund']), $ich));

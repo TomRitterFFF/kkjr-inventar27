@@ -1,7 +1,7 @@
 /* Ausleihen und Vormerken: vier Schritte, dieselbe Auswahl. Vormerken fragt nach dem Zeitraum und geht nur mit Verbindung */
 import { QrCode } from '../bausteine/QrCode.tsx';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { auffrischen, nachladen, personen, vorschlaege, platzVon, woLiegt, type Fund, type Gegenstand, type Person } from '../abgleich/bestand.ts';
+import { auffrischen, nachladen, personen, vorschlaege, faecherVon, orteText, platzVon, woLiegt, type Fund, type Gegenstand, type Person } from '../abgleich/bestand.ts';
 import { auftragBauen, auftragSenden, KeineVerbindung, ServerAbsage, type Auftrag } from '../abgleich/server.ts';
 import { buchen, uhrzeit } from '../abgleich/warteschlange.ts';
 import { Chip, Farbwahl, Feld, Fenster, Geschafft, Hinweis, Karte, Knopf, Rueckfrage, Schritte, Seite, Steckbrief, Unterschrift, Zaehler, Zeile, type Strich } from '../bausteine/index.tsx';
@@ -88,16 +88,16 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
   /** Mehrere einzelne Dosen aus derselben Box: beim Einpacken eine Zeile. Aus Regalfächern steht jede Farbe für sich, auch wenn verschiedene Farben und Marken in einem Fach stehen */
   const dosenstapel = [...liste.filter((g) => istDose(g) && !ganzeBoxen.includes(g.box ?? 0) && !fachVon(platzVon(g, lage))).reduce((m, g) => { const k = `d${g.box ?? g.platz ?? ''}`; m.set(k, [...(m.get(k) ?? []), g]); return m; }, new Map<string, Gegenstand[]>())].filter(([, l]) => l.length > 1); const imStapel = new Set(dosenstapel.flatMap(([, l]) => l.map((g) => g.id)));
   /** Zum Einpacken: Eine ganze Box ist ein Eintrag, alles andere einzeln. Von Verbrauchsmaterial wird nicht jedes Stück gescannt */
-  const eintraege = [...ganzeBoxen.map((id) => { const b = boxen.get(id)!; const l = liste.filter((g) => g.box === id); return { k: `b${id}`, box: b, ding: undefined, dosen: undefined as Gegenstand[] | undefined, titel: b?.name ?? 'Box', text: `${woLiegt({ box: id, platz: null }, lage)} · mit ${inhaltText(l, 3)}`, platz: b?.platz ?? null, stueck: l.reduce((n, g) => n + wahl[g.id]!, 0), soll: 1 }; }),
-    ...dosenstapel.map(([k, l]) => ({ k, box: undefined, ding: undefined, dosen: l, titel: l[0]!.box ? `Spraydosen aus „${boxen.get(l[0]!.box)?.name ?? 'Box'}“` : 'Spraydosen', text: `${woLiegt(l[0]!, lage)} · ${farblich(l).map((g) => `${wahl[g.id]} × ${dosenKurz(g)}`).join(', ')}`, platz: platzVon(l[0]!, lage), stueck: summe(l), soll: l.length })),
-    ...liste.filter((g) => !ganzeBoxen.includes(g.box ?? 0) && !imStapel.has(g.id)).map((g) => ({ k: `g${g.id}`, box: undefined, ding: g, dosen: undefined, titel: g.name, text: [g.box && boxen.get(g.box)?.name, woLiegt(g, lage)].filter(Boolean).join(' · '), platz: platzVon(g, lage), stueck: wahl[g.id]!, soll: g.verbrauch ? 1 : wahl[g.id]! }))]
-    .sort((a, b) => woVon(a.platz).localeCompare(woVon(b.platz), 'de', { numeric: true })); const hat = (e: (typeof eintraege)[number]) => (e.dosen ? e.dosen.filter((g) => gepackt[`g${g.id}`]).length : gepackt[e.k] ?? 0); const ungepackt = eintraege.filter((e) => hat(e) < e.soll);
+  const eintraege = [...ganzeBoxen.map((id) => { const b = boxen.get(id)!; const l = liste.filter((g) => g.box === id); return { k: `b${id}`, box: b, ding: undefined, dosen: undefined as Gegenstand[] | undefined, titel: b?.name ?? 'Box', text: `${woLiegt({ box: id, platz: null }, lage)} · mit ${inhaltText(l, 3)}`, plaetze: b?.platz ? [b.platz] : [], stueck: l.reduce((n, g) => n + wahl[g.id]!, 0), soll: 1 }; }),
+    ...dosenstapel.map(([k, l]) => ({ k, box: undefined, ding: undefined, dosen: l, titel: l[0]!.box ? `Spraydosen aus „${boxen.get(l[0]!.box)?.name ?? 'Box'}“` : 'Spraydosen', text: `${woLiegt(l[0]!, lage)} · ${farblich(l).map((g) => `${wahl[g.id]} × ${dosenKurz(g)}`).join(', ')}`, plaetze: faecherVon(l[0]!, lage), stueck: summe(l), soll: l.length })),
+    ...liste.filter((g) => !ganzeBoxen.includes(g.box ?? 0) && !imStapel.has(g.id)).map((g) => ({ k: `g${g.id}`, box: undefined, ding: g, dosen: undefined, titel: g.name, text: [g.box && boxen.get(g.box)?.name, orteText(faecherVon(g, lage, true), lage)].filter(Boolean).join(' · '), plaetze: faecherVon(g, lage, true), stueck: wahl[g.id]!, soll: g.verbrauch ? 1 : wahl[g.id]! }))]
+    .sort((a, b) => woVon(a.plaetze[0] ?? null).localeCompare(woVon(b.plaetze[0] ?? null), 'de', { numeric: true })); const hat = (e: (typeof eintraege)[number]) => (e.dosen ? e.dosen.filter((g) => gepackt[`g${g.id}`]).length : gepackt[e.k] ?? 0); const ungepackt = eintraege.filter((e) => hat(e) < e.soll);
   const abhaken = (e: (typeof eintraege)[number], n: number) => setGepackt((x) => ({ ...x, ...(e.dosen ? Object.fromEntries(e.dosen.map((g) => [`g${g.id}`, n ? 1 : 0])) : { [e.k]: n }) }));
   const einpacken = (f: Fund, code: string) => {
     setFehler(''); setMeldung('');
     if (!f) return setFehler(unbekannt(code));
     if (f.art === 'packliste') return setFehler('Scanne bitte den Code auf der Box oder dem Gegenstand.');
-    if (f.art === 'platz') { const l = ungepackt.filter((e) => e.platz === f.platz); return l.length ? setMeldung(`Hier bist du richtig: ${l.map((e) => e.titel).join(', ')}.`) : setFehler(`Auf „${platzText(f.platz, lage.lager)}“ liegt nichts mehr aus deiner Auswahl.`); }
+    if (f.art === 'platz') { const l = ungepackt.filter((e) => e.plaetze.includes(f.platz)); return l.length ? setMeldung(`Hier bist du richtig: ${l.map((e) => e.titel).join(', ')}.`) : setFehler(`Auf „${platzText(f.platz, lage.lager)}“ liegt nichts mehr aus deiner Auswahl.`); }
     const inGanzer = f.art === 'gegenstand' && wahl[f.gegenstand.id] && ganzeBoxen.includes(f.gegenstand.box ?? 0);
     if (inGanzer) return setFehler(`„${f.gegenstand.name}“ ist schon in der Box „${boxen.get(f.gegenstand.box!)?.name}“. Scanne einfach die Box.`);
     if (f.art === 'box') { const e = eintraege.find((x) => x.dosen?.[0]!.box === f.box.id); if (e && liste.every((g) => g.box !== f.box.id || istDose(g))) { abhaken(e, e.soll); return setMeldung(`Die Dosen aus „${f.box.name}“ sind eingepackt.`); } }
@@ -183,7 +183,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
   const gruppen = art === 'dosen' ? zusammen(farblich(dosen.filter((g) => findet(g) && (!farbe || familie(g.hex) === farbe)))) : art === 'einzeln' ? zusammen(gegenstaende.filter(findet)) : [];
   const ohneSchluessel = !sitzung.schluessel; const vorgeschlagen = vorschlaege(leute, name).filter((p) => p.name !== name).slice(0, 4);
   const chip = (text: string, an: boolean, tun: () => void) => <Chip key={text} an={an} onClick={() => { setFehler(''); tun(); }}>{text}</Chip>;
-  const dorthin = wegZu(lage.plan, lage.lager, liste.map((g) => ({ platz: platzVon(g, lage), name: g.name, hex: g.hex })));
+  const dorthin = wegZu(lage.plan, lage.lager, liste.flatMap((g) => faecherVon(g, lage, true).map((platz) => ({ platz, name: g.name, hex: g.hex }))));
   return (
     <Seite bereich={vormerken ? 'stoebern' : undefined} links={<Knopf symbol="x" aus={laeuft || !!offen} onClick={() => (gesamt ? setVerwerfen(true) : zurStartseite())}>Abbrechen</Knopf>} mitte={<Schritte aktiv={schritt} />} fuss={<>
       {schritt > 1 ? <Knopf symbol="zurueck" aus={laeuft || !!offen} onClick={() => { setFehler(''); setMeldung(''); setSchritt(schritt - 1); }}>Zurück</Knopf> : <span />}

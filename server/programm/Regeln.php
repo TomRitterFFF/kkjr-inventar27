@@ -193,6 +193,9 @@ final class Regeln {
     foreach ($lager['orte'] ?? [] as $o) if ($form === self::codeForm("PLATZ-O-{$o['id']}")) return "O:{$o['id']}";
     return null;
   }
+  public static function fachVon(?string $platz): ?array {
+    return preg_match('/^R:([^:]+):(\d{1,3}):(\d{1,3})$/D', $platz ?? '', $m) ? ['regal' => $m[1], 'ebene' => (int) $m[2], 'fach' => (int) $m[3]] : null;
+  }
   /** „Regal A · Ebene 3“, „Graffitiregal · Ebene 3, Fach 5“ oder null, wenn es den Platz nicht gibt */
   public static function platzText(string $platz, array $lager): ?string {
     if (preg_match('/^R:([^:]+):(\d{1,3})(?::(\d{1,3}))?$/D', $platz, $m)) {

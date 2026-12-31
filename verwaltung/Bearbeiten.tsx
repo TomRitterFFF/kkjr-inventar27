@@ -1,5 +1,6 @@
 /* Eine Box oder einen Gegenstand anlegen und ändern */
 import { useState } from 'preact/hooks';
+import { orteText } from '../abgleich/bestand.ts';
 import { useOffen, type Mehr, type Prueftermin, type VBox, type VGegenstand } from '../abgleich/verwaltung.ts';
 import { Auswahl, Bild, Chip, DateiFeld, Feld, Fenster, Hinweis, Knopf, Reiter, Zeile } from '../bausteine/index.tsx';
 import { buchSuchen, doseName, doseZuCode, dosenLaden, dosenSuchen, filmBeschreibung, filmSuchen, FSK, holen, isbn, MARKEN, MEDIEN, type Buch, type Dose, type Farbe, type Film, type FilmFund } from '../kern/medien.ts';
@@ -74,7 +75,7 @@ export function Bearbeiten({ r, art, x, zu }: { r: Rahmen; art: 'box' | 'gegenst
     <div class="felder">{tun.anzeige}{gem.anzeige}<Reiter namen={reiter} aktiv={seite} wahl={setSeite} />
       {seite === 'Allgemein' && <div class="paar"><div class="felder"><Feld name="Name" wert={f.name} setzen={(name) => setzen({ name })} />
         {!istBox && <Feld name="Wie viele habt ihr?" art="number" wert={f.zahl} setzen={(zahl) => setzen({ zahl })} hilfe={g?.ausgeliehen ? `Davon sind gerade ${g.ausgeliehen} ausgeliehen.` : undefined} />}
-        <Auswahl name="Wo liegt es?" leer="Noch kein Platz" wert={f.liegt} setzen={(liegt) => setzen({ liegt })} wahl={istBox ? platzWahl(v) : [...boxWahl(v), ...platzWahl(v)]} />
+        <Auswahl name="Wo liegt es?" leer="Noch kein Platz" wert={f.liegt} setzen={(liegt) => setzen({ liegt })} wahl={istBox ? platzWahl(v) : [...boxWahl(v), ...platzWahl(v)]} />{!!g?.auch?.length && <Hinweis>Steht auch hier: {orteText(g.auch, v.lage, 'und', 6)}. Wählt ihr einen anderen Platz, gilt danach nur noch der.</Hinweis>}
         {!istBox && <div class="reihe"><span class="dehnen">Zustand</span>{ZUSTAND.map(([s, n]) => <Chip key={s} an={f.status === s} onClick={() => setzen({ status: s })}>{n}</Chip>)}</div>}</div>
         <div class="felder"><Feld name="Barcode" wert={f.code} platzhalter={stand ? 'keiner' : 'wird von selbst vergeben'} setzen={(code) => setzen({ code, eigenerCode: false })} hilfe={stand?.code ? 'Ändert ihr ihn, gilt das alte Etikett nicht mehr.' : 'Leer lassen oder den Code vom Hersteller scannen.'} /><Kameraknopf r={r} />
           {stand && !istBox && !f.code && <Knopf onClick={() => setzen({ eigenerCode: !f.eigenerCode })}>{f.eigenerCode ? 'Bekommt beim Speichern einen Barcode' : 'Neuen Barcode vergeben'}</Knopf>}
