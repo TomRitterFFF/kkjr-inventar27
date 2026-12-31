@@ -53,7 +53,7 @@ export function Bearbeiten({ r, art, x, vorgabe, zu }: { r: Rahmen; art: 'box' |
     if (isbn(code)) { setzen({ art: 'buch', code: stand?.code || code, eigenerCode: true, buch: { ...f.buch, isbn: isbn(code)! } }); setSeite('Details'); if (!f.name) void buchHolen(code); return; }
     void dosenLaden().then((alle) => { const d = doseZuCode(alle, code); setzen({ code: stand?.code || code, eigenerCode: true }); if (d) { doseNehmen(d); setSeite('Details'); } }, () => setzen({ code, eigenerCode: true }));
   };
-  useScan(gelesen); useEffect(() => { if (vorgabe?.code) gelesen(null, vorgabe.code); }, []);
+  useScan((x, code) => gelesen(x, code) ?? true); /* ein neuer Code ist hier genau richtig */ useEffect(() => { if (vorgabe?.code) gelesen(null, vorgabe.code); }, []);
 
   // ---------- Speichern ----------
   const speichern = (noch = false) => tun.los(async () => {

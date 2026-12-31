@@ -25,10 +25,10 @@ export function Reservierungsseite({ zeichen }: { zeichen: string }) {
     await laden(); setLaeuft(false);
   };
   const zurueck = <Knopf symbol="buch" onClick={() => { location.hash = '#/katalog'; }}>Zum Katalog</Knopf>;
-  if (!r) return <Seite bereich="stoebern" rechts={zurueck}>{lage === 'laedt' ? <p class="leise">Einen Moment …</p> : lage === 'fehlt' ? <Leer symbol="kalender" titel="Diese Reservierung gibt es nicht"><p>Vielleicht fehlt ein Stück vom Link, oder sie ist schon lange vorbei und wurde gelöscht.</p></Leer>
+  if (!r) return <Seite hilfe={null} bereich="stoebern" rechts={zurueck}>{lage === 'laedt' ? <p class="leise">Einen Moment …</p> : lage === 'fehlt' ? <Leer symbol="kalender" titel="Diese Reservierung gibt es nicht"><p>Vielleicht fehlt ein Stück vom Link, oder sie ist schon lange vorbei und wurde gelöscht.</p></Leer>
     : <Leer symbol="info" titel="Gerade nicht erreichbar"><p>Prüf bitte dein Internet und versuch es dann noch einmal.</p><Knopf art="tat" onClick={() => void laden()}>Noch einmal versuchen</Knopf></Leer>}</Seite>;
   const titel = { aktiv: 'Ist für dich reserviert', vorbei: 'Diese Reservierung ist vorbei', abgeholt: 'Schon abgeholt', storniert: r.selbst ? 'Du hast abgesagt' : 'Leider abgesagt' }[r.status];
-  return <Seite bereich="stoebern" rechts={zurueck}><h1>{titel}</h1>
+  return <Seite hilfe="reservierung" bereich="stoebern" rechts={zurueck}><h1>{titel}</h1>
     {fehler && <Hinweis art="gefahr">{fehler}</Hinweis>}{lage === 'weg' && <Hinweis art="achtung"><b>Gerade kein Internet.</b> Was du siehst, kann veraltet sein.</Hinweis>}
     {r.status === 'storniert' && (r.selbst ? <Hinweis art="gut">Danke, dass du Bescheid gesagt hast. So kann es jemand anderes nehmen.</Hinweis> : <Hinweis art="gefahr"><b>Das Team musste absagen.</b> {r.grund ? GRUND[r.grund] : 'Frag dort bitte nach.'}</Hinweis>)}
     {r.status === 'aktiv' && !!r.geaendert.length && <Hinweis art="achtung"><b>Das Team hat etwas geändert{r.geaendertAm && `, am ${kurz(r.geaendertAm)}`}:</b> {r.geaendert.map((x) => (x === 'zeit' ? 'die Tage' : 'was du bekommst')).join(' und ')}. Hier steht, was jetzt gilt.</Hinweis>}

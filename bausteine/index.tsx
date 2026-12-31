@@ -1,6 +1,7 @@
 /* Bausteine für alle Seiten. Aussehen: gestaltung.css. Fehlt etwas, kommt es hierher und in die Muster, nicht nur auf die eine Seite. */
 import type { ComponentChildren } from 'preact';
 import { useId, useState } from 'preact/hooks';
+import { HILFE, HILFE_VERWALTUNG, type HilfeId, type Hilfetext } from './hilfe.ts';
 import { Symbol, type SymbolName } from './Symbol.tsx';
 import { THEMA } from './themen.ts';
 
@@ -18,16 +19,22 @@ export const Knopf = ({ art, symbol, symbolRechts, dehnen, aus, onClick, senden,
 export const Kachel = ({ symbol, titel, text, bereich, onClick }: { symbol: SymbolName; titel: string; text: string; bereich?: Bereich; onClick?: () => void }) => (
   <button type="button" class="kachel" data-bereich={bereich} onClick={onClick}><Symbol name={symbol} /><b>{titel}</b><span>{text}</span></button>
 );
-export const Marke = () => <span class="marke"><img src={`./logos/${THEMA.logoHell}`} alt={THEMA.kurz} />{THEMA.zusatz}</span>;
+export const Marke = () => <span class="marke"><img src={`./logos/${THEMA.logoHell}`} alt={THEMA.kurz} /><span>{THEMA.zusatz}</span></span>;
 
-/** Gerüst: Leiste oben, Inhalt, Fuß mit „Zurück“ links und Haupt-Knopf rechts */
-export const Seite = ({ bereich, start, links, mitte, rechts, fuss, children }: Kinder & { bereich?: Bereich; start?: boolean; links?: ComponentChildren; mitte?: ComponentChildren; rechts?: ComponentChildren; fuss?: ComponentChildren }) => (
-  <div class="seite" data-bereich={bereich}>
-    <header class={start ? 'leiste start' : 'leiste'}>{links ?? <Marke />}{mitte ?? <span />}{rechts ?? <span />}</header>
+/** Das „?“ auf jeder Seite. Der Text steht in hilfe.ts */
+const Fragezeichen = ({ onClick }: { onClick: () => void }) => <button type="button" class="knopf frage" aria-label="Hilfe" onClick={onClick}><Symbol name="frage" /></button>;
+export const HilfeFenster = ({ hilfe, zu }: { hilfe: Hilfetext; zu?: () => void }) => <Fenster titel={hilfe.titel} fuss={<Knopf art="tat" onClick={zu}>Schließen</Knopf>}><dl class="hilfetext">{hilfe.punkte.map(([t, x]) => <div key={t}><dt>{t}</dt><dd>{x}</dd></div>)}</dl></Fenster>;
+
+/** Gerüst: Leiste oben, Inhalt, Fuß mit „Zurück“ links und Haupt-Knopf rechts. hilfe: null nur, wo es nichts zu erklären gibt, z. B. am Ende eines Ablaufs */
+export const Seite = ({ hilfe, bereich, start, links, mitte, rechts, fuss, children }: Kinder & { hilfe: HilfeId | null; bereich?: Bereich; start?: boolean; links?: ComponentChildren; mitte?: ComponentChildren; rechts?: ComponentChildren; fuss?: ComponentChildren }) => {
+  const [auf, setAuf] = useState(false);
+  return <div class="seite" data-bereich={bereich}>
+    <header class={start ? 'leiste start' : 'leiste'}>{links ?? <Marke />}{mitte ?? <span />}{hilfe ? <span class="rechts">{rechts}<Fragezeichen onClick={() => setAuf(true)} /></span> : rechts ?? <span />}</header>
     <main class="inhalt">{children}</main>
     {fuss && <footer class="fuss">{fuss}</footer>}
-  </div>
-);
+    {hilfe && auf && <HilfeFenster hilfe={HILFE[hilfe]} zu={() => setAuf(false)} />}
+  </div>;
+};
 /** Übungsmodus: über jeder Seite, damit niemand glaubt, etwas wirklich ausgeliehen zu haben */
 export const UebungsStreifen = ({ beenden, children }: Kinder & { beenden?: () => void }) => <div class="uebung"><div class="uebung-streifen"><Symbol name="info" /><span class="dehnen"><b>Nur zum Üben.</b> Nichts davon zählt.</span><Knopf onClick={beenden}>Üben beenden</Knopf></div>{children}</div>;
 const SCHRITTE = ['Wählen', 'Angeben', 'Prüfen', 'Fertig'];
@@ -138,11 +145,11 @@ export const Rueckfrage = ({ titel, text, ok, nein = 'Abbrechen', gefahr, ja, zu
 export interface MenuePunkt { id: string; name: string; symbol: SymbolName; gruppe?: string; zahl?: number }
 /** Am Handy steckt das Menü hinter einem Knopf. scannen: öffnet dort die Kamera */
 export const VerwaltungsSeite = ({ punkte, aktiv, wahl, titel, text, oben, children, fenster, scannen }: Kinder & { punkte: MenuePunkt[]; aktiv: string; wahl?: (id: string) => void; titel: string; text: string; oben?: ComponentChildren; fenster?: ComponentChildren; scannen?: () => void }) => {
-  const [offen, setOffen] = useState(false); const zahl = punkte.reduce((n, p) => n + (p.zahl ?? 0), 0);
+  const [offen, setOffen] = useState(false); const [auf, setAuf] = useState(false); const hilfe = HILFE_VERWALTUNG[aktiv]; const zahl = punkte.reduce((n, p) => n + (p.zahl ?? 0), 0);
   return <div class="verwaltung" data-bereich="verwaltung">
     <nav class={offen ? 'menue offen' : 'menue'} aria-label="Verwaltung"><div class="kopfleiste"><button type="button" aria-expanded={offen} onClick={() => setOffen(!offen)}><Symbol name={offen ? 'x' : 'menue'} /> Menü{!offen && !!zahl && <i aria-hidden="true">{zahl}</i>}</button>{scannen && <button type="button" onClick={() => { setOffen(false); scannen(); }}><Symbol name="kamera" /> Scannen</button>}</div>
       <div class="punkte">{punkte.map((p) => <>{p.gruppe && <small>{p.gruppe}</small>}<button key={p.id} type="button" aria-current={p.id === aktiv ? 'page' : undefined} onClick={() => { setOffen(false); wahl?.(p.id); }}><Symbol name={p.symbol} /> {p.name}{!!p.zahl && <i aria-hidden="true">{p.zahl}</i>}</button></>)}</div></nav>
-    <main class="inhalt"><div class="reihe"><div class="dehnen"><h1>{titel}</h1><p class="leise">{text}</p></div>{oben}</div>{children}</main>
-    {fenster}
+    <main class="inhalt"><div class="reihe"><div class="dehnen"><h1>{titel}</h1><p class="leise">{text}</p></div>{oben}{hilfe && <Fragezeichen onClick={() => setAuf(true)} />}</div>{children}</main>
+    {fenster}{hilfe && auf && <HilfeFenster hilfe={hilfe} zu={() => setAuf(false)} />}
   </div>;
 };

@@ -63,10 +63,10 @@ function Inhalt() {
   if (weg.startsWith('#/geraeteprobe')) return <Geraeteprobe angemeldet={da} />;
   const raus = async () => { await abmelden(); bestandVergessen(); verwaltungVergessen(); setZ({ art: 'anmelden' }); };
   switch (z.art) {
-    case 'laedt': return <Seite><p class="leise">Einen Moment …</p></Seite>;
-    case 'weg': return <Seite><Leer symbol="info" titel="Der Server ist nicht erreichbar"><p>Prüft bitte das Internet und versucht es dann noch einmal.</p><Knopf art="tat" onClick={beginnen}>Noch einmal versuchen</Knopf></Leer></Seite>;
-    case 'speicher': return <Seite><Leer symbol="info" titel="Der Speicher dieses Geräts antwortet nicht"><p>Startet das Gerät bitte neu. Hilft das nicht, löscht nichts, sondern holt euch Hilfe: Vielleicht warten hier noch Buchungen.</p><Knopf art="tat" onClick={beginnen}>Noch einmal versuchen</Knopf></Leer></Seite>;
-    case 'ohneServer': return <Seite><Leer symbol="info" titel="Noch kein Server eingetragen"><p>Die App ist da, aber sie weiß noch nicht, wo euer Server liegt. Wie das geht, steht in docs/einrichten.md.</p><Knopf symbol="farbe" onClick={() => { location.hash = '#/baukasten'; }}>Baukasten ansehen</Knopf></Leer></Seite>;
+    case 'laedt': return <Seite hilfe={null}><p class="leise">Einen Moment …</p></Seite>;
+    case 'weg': return <Seite hilfe={null}><Leer symbol="info" titel="Der Server ist nicht erreichbar"><p>Prüft bitte das Internet und versucht es dann noch einmal.</p><Knopf art="tat" onClick={beginnen}>Noch einmal versuchen</Knopf></Leer></Seite>;
+    case 'speicher': return <Seite hilfe={null}><Leer symbol="info" titel="Der Speicher dieses Geräts antwortet nicht"><p>Startet das Gerät bitte neu. Hilft das nicht, löscht nichts, sondern holt euch Hilfe: Vielleicht warten hier noch Buchungen.</p><Knopf art="tat" onClick={beginnen}>Noch einmal versuchen</Knopf></Leer></Seite>;
+    case 'ohneServer': return <Seite hilfe={null}><Leer symbol="info" titel="Noch kein Server eingetragen"><p>Die App ist da, aber sie weiß noch nicht, wo euer Server liegt. Wie das geht, steht in docs/einrichten.md.</p><Knopf symbol="farbe" onClick={() => { location.hash = '#/baukasten'; }}>Baukasten ansehen</Knopf></Leer></Seite>;
     case 'einrichten': return <Einrichten fertig={() => setZ({ art: 'anmelden' })} />;
     case 'anmelden': return <Anmelden grund={z.grund} fertig={(s) => void drin(s)} />;
     case 'da': return z.sitzung.rolle === 'tablet' ? <Kiosk sitzung={z.sitzung} abmelden={raus} /> : <Verwaltung sitzung={z.sitzung} abmelden={raus} />;

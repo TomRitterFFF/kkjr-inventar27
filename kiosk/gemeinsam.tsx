@@ -5,6 +5,7 @@ import type { Sitzung } from '../abgleich/ablage.ts';
 import { finden, type Ausleihe, type Fund, type Gegenstand, type Lage } from '../abgleich/bestand.ts';
 import { BEREICH } from '../abgleich/server.ts';
 import { Hinweis, Knopf, type SymbolName } from '../bausteine/index.tsx';
+import { gleichMelden } from '../geraet/signal.ts';
 import { istDose } from '../kern/farben.ts';
 import { doseImBestand, dosenLaden, eanGut } from '../kern/medien.ts';
 import { oeffnen } from '../kern/schluessel.ts';
@@ -24,14 +25,21 @@ export const kaputt = (g: Gegenstand) => (g.gesperrt ? 'muss erst geprüft werde
 export interface KioskAngaben { sitzung: Sitzung; lage: Lage; zurStartseite: () => void }
 
 // ---------- Scannen: Es gilt immer die Seite, die gerade zu sehen ist ----------
-const hoerer: { tun: (f: Fund, code: string) => void; farbe: boolean }[] = [];
+/** Sagt, ob der Scan geklappt hat, danach richten sich Ton und Aufleuchten. Ohne Antwort zählt, ob die App den Code kennt. null: still, weil gerade nicht gescannt wird */
+type Antwort = boolean | null | void;
+export type Gelesen = (f: Fund, code: string) => Antwort | Promise<Antwort>;
+const hoerer: { tun: Gelesen; farbe: boolean }[] = [];
+const uebergeben = (h: (typeof hoerer)[number] | undefined, f: Fund, code: string): void => {
+  if (!h) return; const a = h.tun(f, code); const melden = (x: Antwort) => { if (x !== null) gleichMelden(x ?? !!f); };
+  if (a instanceof Promise) void a.then(melden); else melden(a);
+};
 export function gescannt(code: string, lage: Lage): void {
   const f = finden(code, lage); const h = hoerer.at(-1);
-  if (f || !h?.farbe || !eanGut(code.trim()) || !lage.gegenstaende.some(istDose)) return h?.tun(f, code);
-  void dosenLaden().then((alle) => doseImBestand(alle, code, lage.gegenstaende), () => []).then((l) => { const g = l.find((x) => x.ausgeliehen) ?? l.find((x) => x.frei) ?? l[0]; (hoerer.includes(h) ? h : hoerer.at(-1))?.tun(g ? { art: 'gegenstand', gegenstand: g } : null, code); });
+  if (f || !h?.farbe || !eanGut(code.trim()) || !lage.gegenstaende.some(istDose)) return uebergeben(h, f, code);
+  void dosenLaden().then((alle) => doseImBestand(alle, code, lage.gegenstaende), () => []).then((l) => { const g = l.find((x) => x.ausgeliehen) ?? l.find((x) => x.frei) ?? l[0]; uebergeben(hoerer.includes(h) ? h : hoerer.at(-1), g ? { art: 'gegenstand', gegenstand: g } : null, code); });
 }
 /** farbe: Auf jeder Spraydose steht der Strichcode des Herstellers. Mit true meint er eine Dose dieser Farbe, egal aus welcher Box */
-export function useScan(tun: (f: Fund, code: string) => void, farbe = false): void {
+export function useScan(tun: Gelesen, farbe = false): void {
   const r = useRef({ tun, farbe }); r.current.tun = tun;
   useLayoutEffect(() => { const h = r.current; hoerer.push(h); return () => { hoerer.splice(hoerer.indexOf(h), 1); }; }, []);
 }

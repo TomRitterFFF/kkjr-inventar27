@@ -11,16 +11,17 @@ function frage(PDO $db, string $sql, array $werte = []): PDOStatement { $s = $db
 function jetzt(): string { return date('Y-m-d H:i:s'); }
 function heute(): string { return date('Y-m-d'); }
 
-/** Inhalt der Anfrage, höchstens $max Bytes. Nur einmal lesbar, deshalb gemerkt */
+/** Inhalt der Anfrage, höchstens $max Bytes. Nur einmal lesbar, deshalb gemerkt: Es gilt die Grenze des ersten Aufrufs */
 function rumpf(int $max = 200000): string {
   static $t = null;
-  $t ??= (string) file_get_contents('php://input', false, null, 0, $max + 1);
+  if ($t !== null) return $t;
+  $t = (string) file_get_contents('php://input', false, null, 0, $max + 1);
   if (strlen($t) > $max) nein(413, 'zu_gross', 'Das ist zu groß.');
   return $t;
 }
 /** Angaben als JSON. Unbekannte Felder werden abgelehnt: So kann nie versehentlich ein Name unverschlüsselt ankommen */
-function angaben(array $erlaubt): array {
-  $d = json_decode(rumpf(), true, 12);
+function angaben(array $erlaubt, int $max = 200000): array {
+  $d = json_decode(rumpf($max), true, 12);
   if (!is_array($d)) nein(400, 'unlesbar', 'Die Anfrage ist nicht lesbar.');
   $fremd = array_diff(array_keys($d), $erlaubt);
   if ($fremd) nein(400, 'unbekanntes_feld', 'Unbekannte Angabe: ' . mb_substr((string) reset($fremd), 0, 40));

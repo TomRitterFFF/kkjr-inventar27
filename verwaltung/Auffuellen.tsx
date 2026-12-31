@@ -9,7 +9,7 @@ import { useTun, type Rahmen } from './gemeinsam.tsx';
 const fehlt = (g: VGegenstand) => Math.max(0, (g.mehr.mindestbestand ?? 0) - g.gesamtzahl);
 /** Mehrere: dieselbe Farbe an verschiedenen Orten. zu bekommt den Satz, was passiert ist */
 export function Auffuellen({ r, dinge, zu }: { r: Rahmen; dinge: VGegenstand[]; zu: (gut?: string) => void }) {
-  const tun = useTun(r.sitzung); const [n, setN] = useState(() => new Map(dinge.map((g) => [g.id, fehlt(g) ? String(fehlt(g)) : '']))); useScan(() => {});
+  const tun = useTun(r.sitzung); const [n, setN] = useState(() => new Map(dinge.map((g) => [g.id, fehlt(g) ? String(fehlt(g)) : '']))); useScan(() => null);
   const speichern = () => tun.los(async () => {
     const l = dinge.map((g) => ({ id: g.id, dazu: (n.get(g.id) ?? '').trim() })).filter((x) => x.dazu && x.dazu !== '0');
     if (!l.length || l.some((x) => !/^\d{1,5}$/.test(x.dazu))) throw new Error('Tragt bitte ein, wie viele dazugekommen sind.');

@@ -52,7 +52,7 @@ export function Kiosk({ sitzung, abmelden }: { sitzung: Sitzung; abmelden: () =>
 
 function Start({ gehe, abmelden, ...angaben }: KioskAngaben & { gehe: (o: Ort) => void; abmelden: () => void }) {
   const { lage } = angaben; const [team, setTeam] = useState(false);
-  const [fehler, setFehler] = useState('');
+  const [fehler, zeigeFehler] = useState(''); const setFehler = (t: string) => { zeigeFehler(t); return false as const; };
   const [beides, setBeides] = useState<Fund>(null);
   useScan((f, code) => {
     setFehler('');
@@ -64,7 +64,7 @@ function Start({ gehe, abmelden, ...angaben }: KioskAngaben & { gehe: (o: Ort) =
     if (weg && frei) setBeides(f); else gehe(weg ? { art: 'zurueckgeben', anfang: f } : { art: 'ausleihen', anfang: { fund: f } });
   }, true);
   return (
-    <Seite start rechts={<Knopf symbol="team" onClick={() => setTeam(true)}>Team</Knopf>}>
+    <Seite hilfe="start" start rechts={<Knopf symbol="team" onClick={() => setTeam(true)}>Team</Knopf>}>
       {fehler ? <Hinweis art="gefahr">{fehler}</Hinweis> : <Notbetrieb lage={lage} />}
       <div class="reihe"><h1 class="dehnen">Was möchtest du tun?</h1><span class="leise">{EINGEFUEHRT ? 'Oder einfach einen Code scannen' : 'Zum Üben. Oder einfach einen Code scannen'}</span></div>
       <div class="kacheln"><Kachel symbol="hoch" titel="Etwas ausleihen" text="Box oder Gegenstand mitnehmen" onClick={() => gehe({ art: 'ausleihen' })} /><Kachel symbol="runter" bereich="zurueck" titel="Etwas zurückgeben" text="Ausgeliehenes zurückgeben" onClick={() => gehe({ art: 'zurueckgeben' })} /></div>

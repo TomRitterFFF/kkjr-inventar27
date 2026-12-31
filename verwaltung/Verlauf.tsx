@@ -17,7 +17,7 @@ export function Verlaufsfenster({ r, art, x, zu }: { r: Rahmen; art: 'gegenstand
   const [d, setD] = useState<Antwort | null>(null); const [alles, setAlles] = useState(true); const [neu, setNeu] = useState(false); const [weg, setWeg] = useState<Punkt | null>(null);
   const [typ, setTyp] = useState<(typeof ARTEN)[number][0]>('repariert'); const [text, setText] = useState(''); const [auch, setAuch] = useState(true);
   const laden = async () => setD(await lesen<Antwort>(`historie?art=${art}&id=${x.id}`)); useEffect(() => { void tun.los(laden); }, []);
-  useScan(() => {}); // Ein versehentlicher Scan soll keinen halben Eintrag wegwischen
+  useScan(() => null); // Ein versehentlicher Scan soll keinen halben Eintrag wegwischen
   const frueher = useOffen<{ historie?: unknown }>([x], k).get(x.zu)?.historie; const eigene = useOffen<{ text?: string }>(d?.eintraege ?? [], k); const texte = useOffen<Meldetext>((d?.meldungen ?? []).map((m) => ({ zu: m.auftrag, geheim: m.geheim })), k);
   const box = g?.box ? v.lage.boxen.get(g.box) : null; const teil: Teil = { art, id: x.id, name: x.name, box: box ? { id: box.id, name: box.name } : null, inhalt: g ? undefined : v.gegenstaende.filter((y) => y.box === x.id) };
   const liste = d ? sortiert([...ausServer(d.historie), ...ausFrueher(frueher), ...d.eintraege.map((e): Punkt => ({ zeit: e.zeit, art: e.typ, text: eigene.get(e.zu)?.text ?? (k ? '' : 'Der Text ist nicht sichtbar'), eigen: { id: e.id, fassung: e.fassung } })), ...d.meldungen.flatMap((m) => ausMeldung(teil, { datum: m.datum, offen: m.status === 'meldung_offen', gemeldet: gemeldet(m), text: texte.get(m.auftrag) }))]) : [];

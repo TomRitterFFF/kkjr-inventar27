@@ -18,8 +18,10 @@ final class Angaben {
     'packliste' => ['name' => 't120', 'beschreibung' => 't2000', 'eintraege' => self::VERWEISE],
     'anleitung' => ['titel' => 't120', 'text' => 't20000', 'zu' => self::VERWEISE, 'stil' => ['farbe' => 't20', 'gross' => 'ja', 'strichcode' => 'ja', 'foto' => 'ja', 'personen' => 't40', 'dauer' => 't40', 'alter' => 't40', 'zeichen' => 'worte', 'layout' => 't20', 'thema' => 't20']],
     'mittelgeber' => ['name' => 't120', 'jahr' => 't20', 'zweckbindung_bis' => 'datum'],
-    'inventur' => ['bereich' => 't80', 'status' => ['laeuft', 'abgeschlossen'], 'start' => 't20', 'ende' => 't20', 'gezaehlt' => ['*' => ['id' => 'zahl', 'menge' => 'zahl', 'platz' => 't80']],
-      'ergebnis' => ['gezaehlt' => 'zahl', 'richtig' => 'zahl', 'woanders' => 'zahl', 'verliehen' => 'zahl', 'fehlt' => 'zahl']],
+    'inventur' => ['bereich' => 't80', 'status' => ['laeuft', 'abgeschlossen'], 'start' => 't20', 'ende' => 't20', 'gezaehlt' => ['*' => ['id' => 'zahl', 'menge' => 'zahl', 'platz' => 't80']], 'boxen' => ['*' => ['id' => 'zahl', 'platz' => 't80']],
+      // So sah es beim Abschließen aus. Der Bericht bleibt damit richtig, auch wenn sich der Bestand später ändert. platz und fund als Text
+      'bericht' => ['*' => ['art' => ['box'], 'id' => 'zahl', 'name' => 't120', 'code' => 't40', 'platz' => 't300', 'fund' => 't120', 'soll' => 'zahl', 'ist' => 'zahl', 'weg' => 'zahl']],
+      'ergebnis' => ['gezaehlt' => 'zahl', 'richtig' => 'zahl', 'woanders' => 'zahl', 'verliehen' => 'zahl', 'fehlt' => 'zahl', 'offen' => 'zahl']],
     'raumplan' => ['raeume' => ['*' => ['id' => 't20', 'name' => 't60', 'x' => 'mass', 'y' => 'mass', 'b' => 'mass', 't' => 'mass']],
       'dinge' => ['*' => ['id' => 't20', 'art' => ['regal', 'ort', 'tuer', 'fenster', 'moebel', 'tablet'], 'bezug' => 't20', 'name' => 't60', 'x' => 'mass', 'y' => 'mass', 'b' => 'mass', 't' => 'mass', 'raum' => 't20']]],
     'etiketten' => ['format' => 't30', 'kopfzeile' => 't80', 'praefix' => 't40', 'name' => 'ja'],

@@ -23,10 +23,10 @@ export const VSeite = ({ r, titel, text, oben, fenster, tun, children }: { r: Ra
   </VerwaltungsSeite>
 );
 
-export interface Tun { laeuft: boolean; fehler: string; setFehler: (t: string) => void; setGut: (t: string) => void; anzeige: ComponentChildren; los: (was: () => Promise<string | void>) => Promise<boolean>; senden: <T = { fassung: number }>(weg: string, d: object, geheim?: { inhalt: object | null; zu?: string }) => Promise<T> }
+export interface Tun { laeuft: boolean; fehler: string; /** liefert false, damit ein Scan gleich „hat nicht geklappt“ melden kann */ setFehler: (t: string) => false; setGut: (t: string) => void; anzeige: ComponentChildren; los: (was: () => Promise<string | void>) => Promise<boolean>; senden: <T = { fassung: number }>(weg: string, d: object, geheim?: { inhalt: object | null; zu?: string }) => Promise<T> }
 /** Ändern: „Gespeichert“ erst, wenn der Server geantwortet hat und die neue Liste da ist. Kam keine Antwort, zählt derselbe Auftrag beim nächsten Versuch nur einmal */
 export function useTun(sitzung: Sitzung): Tun {
-  const [laeuft, setLaeuft] = useState(false); const [fehler, setFehler] = useState(''); const [gut, setGut] = useState('');
+  const [laeuft, setLaeuft] = useState(false); const [fehler, zeigeFehler] = useState(''); const setFehler = (t: string) => { zeigeFehler(t); return false as const; }; const [gut, setGut] = useState('');
   const offen = useRef<{ kennung: string; auftrag: Auftrag } | null>(null); const gerade = useRef(false);
   const senden: Tun['senden'] = async <T,>(weg: string, d: object, geheim?: { inhalt: object | null; zu?: string }) => {
     const kennung = JSON.stringify([weg, d, geheim]);

@@ -25,13 +25,13 @@ function Regale({ r, oben, hinein }: Teil & { hinein: (platz: string) => void })
   const regal = o?.art === 'regal' ? lager.regale.find((x) => x.id === o.id && x.faecher) : undefined; const reihe = useRef<Promise<unknown>>(Promise.resolve());
   /** Fach antippen oder scannen, dann scannen, was hineingehört */
   useScan((f, code) => {
-    if (offen || frage) return;
+    if (offen || frage) return null;
     if (f?.art === 'platz') { setWahl(f.platz.split(':').slice(0, 2).join(':')); setFach(fachVon(f.platz) ? f.platz : ''); tun.setFehler(''); return tun.setGut(fachVon(f.platz) ? `${platzText(f.platz, lager)}: Scannt jetzt, was hineingehört.` : ''); }
     if (!regal || !fach) { const z = zielAus(f); return z ? r.wahl(...z) : tun.setFehler(unbekannt(code)); }
     if (f?.art !== 'gegenstand' && f?.art !== 'box') return tun.setFehler(f ? 'Eine Packliste hat keinen Platz.' : unbekannt(code));
     const was = f.art === 'box' ? f.box : gemeint(v, f.gegenstand, code); const platz = fach; const dazu = f.art === 'gegenstand' && istDose(f.gegenstand) && !!fachVon((was as Gegenstand).platz); // Dosen einer Farbe dürfen in mehreren Fächern stehen
     if (dazu && faecherVon(was as Gegenstand, v.lage).includes(platz)) { tun.setFehler(''); return tun.setGut(`„${was.name}“ ist hier schon eingetragen. Scannt weiter oder nehmt das nächste Fach.`); }
-    reihe.current = reihe.current.then(() => tun.los(async () => { await tun.senden('POST umraeumen', { platz, ...(dazu ? { wie: 'dazu' } : {}), ...(f.art === 'box' ? { boxen: [was.id] } : { gegenstaende: [was.id] }) }); return `„${was.name}“ steht jetzt ${dazu ? 'auch ' : ''}hier: ${platzText(platz, lager)}. Scannt weiter oder nehmt das nächste Fach.`; }));
+    const da = reihe.current.then(() => tun.los(async () => { await tun.senden('POST umraeumen', { platz, ...(dazu ? { wie: 'dazu' } : {}), ...(f.art === 'box' ? { boxen: [was.id] } : { gegenstaende: [was.id] }) }); return `„${was.name}“ steht jetzt ${dazu ? 'auch ' : ''}hier: ${platzText(platz, lager)}. Scannt weiter oder nehmt das nächste Fach.`; })); reihe.current = da; return da;
   }, true);
   const loeschen = () => { setFrage(false); void tun.los(async () => { await speichern({ regale: lager.regale.filter((x) => o!.art !== 'regal' || x.id !== o!.id), orte: lager.orte.filter((x) => o!.art !== 'ort' || x.id !== o!.id) }); setWahl(''); return `„${o!.name}“ ist entfernt.`; }); };
   return <VSeite r={r} tun={tun} titel="Lager und Plätze" text="Regale mit ihren Ebenen und sonstige Orte wie ein Schrank im Büro." oben={<><Knopf onClick={() => setOffen({ art: 'ort', id: null })}>Neuer Ort</Knopf><Knopf art="tat" onClick={() => setOffen({ art: 'regal', id: null })}>Neues Regal</Knopf></>} fenster={<>
@@ -81,7 +81,7 @@ function Umraeumen({ r, oben, anfang }: Teil & { anfang: string }) {
   useScan((f, code) => {
     tun.setGut(''); if (!f) return tun.setFehler(unbekannt(code).replace('Such den Gegenstand bitte über seinen Namen.', 'Sucht unten nach dem Namen.'));
     tun.setFehler('');
-    if (f.art === 'platz') { if (ziel.startsWith('B:')) setBoxen((l) => [...new Set([...l, Number(ziel.slice(2))])]); setZiel(f.platz); } else if (f.art === 'gegenstand') setDinge((l) => [...new Set([...l, gemeint(v, f.gegenstand, code).id])]); else if (f.art === 'box') { if (n && !ziel && !boxen.length) setZiel(`B:${f.box.id}`); else setBoxen((l) => [...new Set([...l, f.box.id])]); } else tun.setFehler('Eine Packliste hat keinen Platz.');
+    if (f.art === 'platz') { if (ziel.startsWith('B:')) setBoxen((l) => [...new Set([...l, Number(ziel.slice(2))])]); setZiel(f.platz); } else if (f.art === 'gegenstand') setDinge((l) => [...new Set([...l, gemeint(v, f.gegenstand, code).id])]); else if (f.art === 'box') { if (n && !ziel && !boxen.length) setZiel(`B:${f.box.id}`); else setBoxen((l) => [...new Set([...l, f.box.id])]); } else return tun.setFehler('Eine Packliste hat keinen Platz.');
   }, true);
   const inBox = ziel.startsWith('B:'); const wohin = inBox ? v.boxen.find((b) => b.id === Number(ziel.slice(2)))?.name : platzText(ziel, v.lage.lager);
   const los = () => tun.los(async () => { const a = await tun.senden<{ anzahl: number; wohin: string }>('POST umraeumen', { boxen, gegenstaende: dinge, ...(inBox ? { box: Number(ziel.slice(2)) } : { platz: ziel }) }); setBoxen([]); setDinge([]); setZiel(''); const t = `${mehrzahl(a.anzahl, 'Teil liegt', 'Teile liegen')} jetzt hier: ${a.wohin}.`; setFertig((l) => [t, ...l].slice(0, 5)); return t; });
