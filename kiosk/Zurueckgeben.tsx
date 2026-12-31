@@ -35,7 +35,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
   const [probleme, setProbleme] = useState<Record<string, Problem>>({}); const [melden, setMelden] = useState<Offen | null>(null);
   const [bitten, setBitten] = useState(new Set<string>()); const [text, setText] = useState('');
   const [auch, setAuch] = useState<{ was: string; ids: Set<number>; liste: Ausleihe[] } | null>(null); // gehört zu einer anderen Ausleihe
-  const [weggelegt, setWeggelegt] = useState(new Set<string>()); const [aktuell, setAktuell] = useState<string | null>(null);
+  const [weggelegt, setWeggelegt] = useState(new Set<string>()); const [aktuell, setAktuell] = useState<string | null>(null); const [dazu, setDazu] = useState<string[]>([]); // davor gescannt und für denselben Platz
   const [falsch, setFalsch] = useState<{ k: string; platz: string } | null>(null); const [pinFuer, setPinFuer] = useState<{ k: string; platz: string } | null>(null);
   const [fehler, setFehler] = useState(''); const [meldung, setMeldung] = useState('');
   const [laeuft, setLaeuft] = useState(false);
@@ -97,13 +97,13 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
     if (f.art === 'platz') {
       const hier = platzText(f.platz, lage.lager) ?? 'Dieser Platz';
       if (!jetzt) { const l = alle.filter((s) => s.platz === f.platz && !weggelegt.has(s.k)); return l.length ? setMeldung(`Auf „${hier}“ gehört: ${l.map((s) => s.titel).join(', ')}.`) : setFehler('Hierhin gehört nichts aus deiner Rückgabe. Scanne zuerst, was du wegräumst.'); }
-      return jetzt.platz === f.platz ? erledigt([jetzt], `Richtig! „${jetzt.titel}“ liegt an seinem Platz.`) : setFalsch({ k: jetzt.k, platz: f.platz });
+      return jetzt.platz === f.platz ? (() => { const l = [...alle.filter((s) => dazu.includes(s.k) && s.k !== jetzt.k && s.platz === f.platz), jetzt]; erledigt(l, l.length > 1 ? `Richtig! Hier stehen jetzt: ${l.map((s) => s.titel).join(', ')}.` : `Richtig! „${jetzt.titel}“ liegt an seinem Platz.`); })() : setFalsch({ k: jetzt.k, platz: f.platz });
     }
     if (f.art === 'packliste') return setFehler('Scanne bitte den Code auf der Box, dem Gegenstand oder am Platz.');
     if (f.art === 'box') { const hinein = alle.filter((s) => s.k !== `b${f.box.id}` && s.box === f.box.id && !boxWeg(f.box.id)); if (hinein.length && !alle.some((s) => s.k === `b${f.box.id}`)) return erledigt(hinein, `Richtig! In „${f.box.name}“ gehört: ${hinein.map((s) => s.titel).join(', ')}.`); }
     const s = alle.find((x) => (f.art === 'box' ? x.k === `b${f.box.id}` : x.ids.has(f.gegenstand.id))) ?? (f.art === 'gegenstand' ? alle.find((x) => gleiche(f.gegenstand, lage.gegenstaende).some((g) => x.ids.has(g.id))) : undefined); // dieselbe Farbe aus einem anderen Fach
     if (!s) return setFehler(`„${f.art === 'box' ? f.box.name : f.gegenstand.name}“ ist nicht in deiner Rückgabe. Tippe auf „Zurück“, wenn es dazugehört.`);
-    setAktuell(s.k); setMeldung(s.platz || s.ding && !s.box ? `Jetzt „${s.titel}“ wegräumen und den Code am Platz scannen.` : `Für „${s.titel}“ gibt es keinen Platz zum Scannen. ${s.text}.`);
+    setDazu(jetzt?.platz && jetzt.platz === s.platz ? [...new Set([...dazu, jetzt.k])] : []); setAktuell(s.k); setMeldung(s.platz || s.ding && !s.box ? `Jetzt „${s.titel}“ wegräumen und den Code am Platz scannen.` : `Für „${s.titel}“ gibt es keinen Platz zum Scannen. ${s.text}.`);
   };
   const platzMerken = async ({ k, platz }: { k: string; platz: string }) => {
     setPinFuer(null); setLaeuft(true); const s = stationen().find((x) => x.k === k);

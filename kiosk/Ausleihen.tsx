@@ -7,7 +7,7 @@ import { buchen, uhrzeit } from '../abgleich/warteschlange.ts';
 import { Chip, Farbwahl, Feld, Fenster, Geschafft, Hinweis, Karte, Knopf, Rueckfrage, Schritte, Seite, Steckbrief, Unterschrift, Zaehler, Zeile, type Strich } from '../bausteine/index.tsx';
 import { THEMA } from '../bausteine/themen.ts';
 import { dosenKurz, enthaelt, familie, familienVon, farblich, farbworte, gleiche, inhaltText, istDose, verteilen, zusammen } from '../kern/farben.ts';
-import { freiImZeitraum, nichtDabei, platzText, type Fehlteil } from '../kern/regeln.ts';
+import { fachVon, freiImZeitraum, nichtDabei, platzText, type Fehlteil } from '../kern/regeln.ts';
 import { wegZu, Wegweiser } from '../bausteine/Raumbild.tsx';
 import { drucken } from '../bausteine/drucken.ts';
 import { Vertragsblatt, type Blattangaben } from '../bausteine/Vertragsblatt.tsx';
@@ -85,8 +85,8 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
     if (!nimm) { setMeldung(''); return setFehler(kaputt(g) ? `„${g.name}“ ${kaputt(g)}. Nimm bitte etwas anderes.` : summe(l) ? `Mehr von „${g.name}“ ist gerade nicht frei.` : `„${g.name}“ ist gerade nicht frei.`); }
     setFehler(''); setWahl({ ...wahl, [nimm.id]: (wahl[nimm.id] ?? 0) + 1 }); setMeldung(`„${g.name}“ ist dabei.`);
   };
-  /** Mehrere einzelne Dosen aus derselben Box oder demselben Fach: beim Einpacken eine Zeile. Im Regal mit Fächern steht sonst jede Farbe woanders */
-  const dosenstapel = [...liste.filter((g) => istDose(g) && !ganzeBoxen.includes(g.box ?? 0)).reduce((m, g) => { const k = `d${g.box ?? g.platz ?? ''}`; m.set(k, [...(m.get(k) ?? []), g]); return m; }, new Map<string, Gegenstand[]>())].filter(([, l]) => l.length > 1); const imStapel = new Set(dosenstapel.flatMap(([, l]) => l.map((g) => g.id)));
+  /** Mehrere einzelne Dosen aus derselben Box: beim Einpacken eine Zeile. Aus Regalfächern steht jede Farbe für sich, auch wenn verschiedene Farben und Marken in einem Fach stehen */
+  const dosenstapel = [...liste.filter((g) => istDose(g) && !ganzeBoxen.includes(g.box ?? 0) && !fachVon(platzVon(g, lage))).reduce((m, g) => { const k = `d${g.box ?? g.platz ?? ''}`; m.set(k, [...(m.get(k) ?? []), g]); return m; }, new Map<string, Gegenstand[]>())].filter(([, l]) => l.length > 1); const imStapel = new Set(dosenstapel.flatMap(([, l]) => l.map((g) => g.id)));
   /** Zum Einpacken: Eine ganze Box ist ein Eintrag, alles andere einzeln. Von Verbrauchsmaterial wird nicht jedes Stück gescannt */
   const eintraege = [...ganzeBoxen.map((id) => { const b = boxen.get(id)!; const l = liste.filter((g) => g.box === id); return { k: `b${id}`, box: b, ding: undefined, dosen: undefined as Gegenstand[] | undefined, titel: b?.name ?? 'Box', text: `${woLiegt({ box: id, platz: null }, lage)} · mit ${inhaltText(l, 3)}`, platz: b?.platz ?? null, stueck: l.reduce((n, g) => n + wahl[g.id]!, 0), soll: 1 }; }),
     ...dosenstapel.map(([k, l]) => ({ k, box: undefined, ding: undefined, dosen: l, titel: l[0]!.box ? `Spraydosen aus „${boxen.get(l[0]!.box)?.name ?? 'Box'}“` : 'Spraydosen', text: `${woLiegt(l[0]!, lage)} · ${farblich(l).map((g) => `${wahl[g.id]} × ${dosenKurz(g)}`).join(', ')}`, platz: platzVon(l[0]!, lage), stueck: summe(l), soll: l.length })),

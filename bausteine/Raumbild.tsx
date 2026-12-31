@@ -28,7 +28,7 @@ export const imPlan = (plan: Plan | null, plaetze: (string | null)[]): string[] 
 
 /** Was in einem Fach steht oder gesucht wird. hex: Farbton, wenn es Spraydosen sind */
 export interface Inhalt { platz: string | null; name: string; hex?: string | null }
-/** Ein Regal mit Fächern von vorn: Ebene 1 unten, Fach 1 links. Ohne „wahl“ ist jedes gefüllte Fach ein Ziel */
+/** Ein Regal mit Fächern von vorn: Ebene 1 unten, Fach 1 links. In einem Fach können mehrere Farben stehen. Ohne „wahl“ ist jedes gefüllte Fach ein Ziel */
 export function Regalbild({ regal, inhalt, aktiv, wahl }: { regal: Regal; inhalt: Inhalt[]; aktiv?: string; wahl?: (platz: string) => void }) {
   const je = new Map<string, Inhalt[]>(); for (const x of inhalt) if (x.platz) je.set(x.platz, [...(je.get(x.platz) ?? []), x]);
   const spalten = Array.from({ length: regal.faecher ?? 1 }, (_, i) => i + 1);
@@ -36,8 +36,8 @@ export function Regalbild({ regal, inhalt, aktiv, wahl }: { regal: Regal; inhalt
     {Array.from({ length: regal.ebenen }, (_, i) => regal.ebenen - i).map((e) => <>
       <span class="leise">Ebene {e}</span>
       {spalten.map((f) => { const platz = `R:${regal.id}:${e}:${f}`; const l = je.get(platz) ?? []; const name = `Ebene ${e}, Fach ${f}: ${l.map((x) => x.name).join(', ') || 'leer'}`;
-        const punkte = l.slice(0, 3).map((x, i) => <i key={i} class={x.hex ? '' : 'ohne'} style={x.hex ? { background: x.hex } : undefined} />);
-        return wahl ? <button key={platz} type="button" aria-label={name} aria-pressed={platz === aktiv} title={name} onClick={() => wahl(platz)}>{punkte}</button> : <span key={platz} class={l.length ? 'fach ziel' : 'fach'} {...(l.length ? { role: 'img', 'aria-label': name } : {})}>{punkte}</span>; })}</>)}
+        const punkte = [...l.slice(0, l.length > 4 ? 3 : 4).map((x, i) => <i key={i} class={x.hex ? '' : 'ohne'} style={x.hex ? { background: x.hex } : undefined} />), l.length > 4 && <b key="mehr">+{l.length - 3}</b>];
+        return wahl ? <button key={platz} class={l.length > 1 ? 'mehrere' : ''} type="button" aria-label={name} aria-pressed={platz === aktiv} title={name} onClick={() => wahl(platz)}>{punkte}</button> : <span key={platz} class={`fach${l.length ? ' ziel' : ''}${l.length > 1 ? ' mehrere' : ''}`} {...(l.length ? { role: 'img', 'aria-label': name } : {})}>{punkte}</span>; })}</>)}
     <span class="leise">Fach</span>{spalten.map((f) => <span key={f} class="leise mitte">{f}</span>)}
   </div>;
 }
