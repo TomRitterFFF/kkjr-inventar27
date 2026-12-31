@@ -185,17 +185,19 @@ final class Bestand {
   }
   /** Name und Freitext: nur verschlüsselt und nur mit dem gültigen Schlüssel */
   private function geheim(array $d): string {
-    return $this->verschlossen(text($d, 'geheim', 20000));
+    return $this->verschlossen($d['geheim'] ?? null);
   }
+  const MAX_GEHEIM = 150000;
   public function verschlossen(mixed $g): string {
     if (!is_string($g) || !preg_match('/^G1\.([a-f0-9]{16})\.[A-Za-z0-9_-]{120,}$/D', $g, $m)) nein(400, 'geheim', 'Der Name kam nicht verschlüsselt an und wurde nicht gespeichert.');
+    if (strlen($g) > self::MAX_GEHEIM) nein(413, 'zu_lang', 'Der Text ist zu lang. Kürze ihn bitte etwas.'); // nie abschneiden: Ein halber Text lässt sich nicht mehr öffnen
     if (!hash_equals($this->schloss, $m[1])) nein(409, 'schloss_alt', 'Der Schlüssel wurde gewechselt. Bitte dieses Gerät neu anmelden.');
     return $g;
   }
 
   public function ausleihen(array $d, array $ich): array {
     $geheim = $this->geheim($d);
-    $unterschrift = isset($d['unterschrift']) ? $this->verschlossen(text($d, 'unterschrift', 150000)) : null;
+    $unterschrift = isset($d['unterschrift']) ? $this->verschlossen($d['unterschrift']) : null;
     $geplant = datum($d['rueckgabeGeplant'] ?? null);
     return $this->auftrag($d, $ich, function (string $nr, int $stand) use ($d, $ich, $geheim, $unterschrift, $geplant) {
       if ($geplant && $geplant < heute() && !self::nachtrag()) nein(400, 'datum_vorbei', 'Dieser Tag ist schon vorbei. Nimm bitte einen späteren.');

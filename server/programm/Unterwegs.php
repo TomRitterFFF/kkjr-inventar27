@@ -66,7 +66,7 @@ final class Unterwegs {
     $schein = text($d, 'schein', 64);
     if (!preg_match(self::PRUEFWERT, $schein)) nein(400, 'schein', 'Die Anfrage ist nicht vollständig.');
     $kennwert = self::kennwert(text($d, 'code', 40));
-    try { $geheim = $this->b->verschlossen(text($d, 'geheim', 20000)); } catch (Nein $e) { throw $e->art === 'schloss_alt' ? new Nein(409, 'schloss_alt', 'Reservieren geht gerade nicht. Sag bitte dem Team Bescheid.') : $e; }
+    try { $geheim = $this->b->verschlossen($d['geheim'] ?? null); } catch (Nein $e) { throw $e->art === 'schloss_alt' ? new Nein(409, 'schloss_alt', 'Reservieren geht gerade nicht. Sag bitte dem Team Bescheid.') : $e; }
     return $this->b->auftrag($d, self::VON_AUSSEN, function (string $nr, int $stand) use ($d, $von, $bis, $schein, $kennwert, $geheim) {
       $g = frage($this->db, 'SELECT id, gesperrt FROM gruppen WHERE kennwert = ?', [$kennwert])->fetch();
       if (!$g || $g['gesperrt']) nein(403, 'code_falsch', 'Diesen Gruppen-Code gibt es nicht. Schau bitte noch einmal nach oder frag das Team.');
@@ -100,7 +100,7 @@ final class Unterwegs {
   // ---------- Gruppen-Codes ----------
   /** Neu: kennwert und geheim. Umbenennen: geheim. Sperren und freigeben: gesperrt */
   public function gruppeSpeichern(?int $id, array $d, array $ich): array {
-    $geheim = isset($d['geheim']) ? $this->b->verschlossen(text($d, 'geheim', 20000)) : null;
+    $geheim = isset($d['geheim']) ? $this->b->verschlossen($d['geheim']) : null;
     return $this->b->auftrag($d, $ich, function (string $nr) use ($id, $d, $geheim) {
       if ($id === null) {
         if (!$geheim || !preg_match(self::PRUEFWERT, text($d, 'kennwert', 64))) nein(400, 'angabe', 'Eine Angabe ist nicht lesbar.');
