@@ -1,6 +1,6 @@
 /* Nur für die Leitung: Geräte und Zugänge */
 import { useEffect, useState } from 'preact/hooks';
-import type { Rolle } from '../abgleich/ablage.ts';
+import type { Rolle, Sitzung } from '../abgleich/ablage.ts';
 import { lesen, senden, zugangSpeichern } from '../abgleich/server.ts';
 import { Chip, Feld, Fenster, Hinweis, Karte, Kennzeichen, Knopf, Rueckfrage, Steckbrief, VerwaltungsSeite, Zeile, type MenuePunkt } from '../bausteine/index.tsx';
 import { QrCode } from '../bausteine/QrCode.tsx';
@@ -8,6 +8,7 @@ import { ZIEL_TAGE } from '../geraet/dauerlauf.ts';
 import type { Bericht } from '../geraet/laufen.ts';
 import { TEIL_NAMEN, TEILE, type Teil } from '../geraet/merken.ts';
 import { MIN_PASSWORT } from '../start/Einrichten.tsx';
+import { SchluesselWechsel } from './Schluessel.tsx';
 
 const ROLLEN: Record<Rolle, string> = { leitung: 'Leitung', team: 'Team', tablet: 'Tablet' };
 interface Seitenrahmen { punkte: MenuePunkt[]; aktiv: string; wahl: (id: string) => void }
@@ -41,7 +42,7 @@ export function Geraete({ rahmen }: { rahmen: Seitenrahmen }) {
   const kennz = (x: GeraetZeile) => (x.zustand === 'gesperrt' ? <Kennzeichen art="gefahr">gesperrt</Kennzeichen> : still(x) ? <Kennzeichen art="achtung">meldet sich nicht</Kennzeichen> : x.lage.wartend ? <Kennzeichen art="achtung">{x.lage.wartend} nicht übertragen</Kennzeichen> : <Kennzeichen art="gut">in Ordnung</Kennzeichen>);
   return (
     <VerwaltungsSeite {...rahmen} titel="Geräte" text="Alle angemeldeten Geräte und wann sie sich zuletzt gemeldet haben."
-      fenster={frage && g && <Rueckfrage titel={`„${g.name}“ sperren?`} text="Das Gerät kann danach nichts mehr lesen oder buchen. Gut, wenn es weg oder gestohlen ist. Mit Benutzername und Passwort lässt es sich neu anmelden. Ändert deshalb danach unter „Zugänge“ auch das Passwort." ok="Gerät sperren" zu={() => setFrage(false)} ja={sperren} />}>
+      fenster={frage && g && <Rueckfrage titel={`„${g.name}“ sperren?`} text="Das Gerät kann danach nichts mehr lesen oder buchen. Gut, wenn es weg oder gestohlen ist. Mit Benutzername und Passwort lässt es sich neu anmelden. Wurde es gestohlen, wechselt danach unter „Zugänge“ auch den Schlüssel." ok="Gerät sperren" zu={() => setFrage(false)} ja={sperren} />}>
       {fehler && <Hinweis art="gefahr">{fehler}</Hinweis>}
       {d && <Hinweis art={d.sicherung ? 'gut' : 'achtung'}>{d.sicherung ? `Letzter Tagesstand auf dem Server: ${new Date(d.sicherung.replace(' ', 'T')).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })} Uhr.` : 'Es gibt noch keinen Tagesstand. Er entsteht mit der ersten Buchung.'}</Hinweis>}
       <div class="spalten"><div class="liste">{d?.geraete.map((x) => <Zeile key={x.id} symbol="geraet" titel={x.ich ? `${x.name} (dieses Gerät)` : x.name} text={`${ROLLEN[x.rolle]} · ${vor(x.gesehen, d.zeit)}`} rechts={kennz(x)} aktiv={x.id === wahl} onClick={() => setWahl(x.id)} />)}</div>
@@ -51,19 +52,23 @@ export function Geraete({ rahmen }: { rahmen: Seitenrahmen }) {
   );
 }
 
-interface Konto { name: string; rolle: Rolle; liestNamen: boolean }
-export function Zugaenge({ rahmen, ich }: { rahmen: Seitenrahmen; ich: string }) {
+interface Konto { name: string; rolle: Rolle; liestNamen: boolean; wartet: boolean }
+export function Zugaenge({ rahmen, sitzung }: { rahmen: Seitenrahmen; sitzung: Sitzung }) {
+  const ich = sitzung.konto; const [wechsel, setWechsel] = useState(false);
   const adresse = `${location.host}${location.pathname}`.replace(/\/(index\.html)?$/, '');
   const [konten, setKonten] = useState<Konto[]>([]);
   const [offen, setOffen] = useState<Konto | 'neu' | null>(null);
   const [fehler, setFehler] = useState('');
   const laden = () => lesen<{ konten: Konto[] }>('konten').then((x) => setKonten(x.konten), (e: Error) => setFehler(e.message));
   useEffect(() => { void laden(); }, []);
+  const warten = konten.filter((k) => k.wartet).map((k) => `„${k.name}“`);
+  if (wechsel) return <SchluesselWechsel sitzung={sitzung} zu={() => setWechsel(false)} />;
   return (
-    <VerwaltungsSeite {...rahmen} titel="Zugänge" text="Wer sich anmelden darf. Ein Zugang für alle Tablets reicht." oben={<Knopf art="tat" onClick={() => setOffen('neu')}>Neuer Zugang</Knopf>} fenster={offen && <ZugangFenster k={offen === 'neu' ? null : offen} ich={ich} zu={() => { setOffen(null); void laden(); }} />}>
+    <VerwaltungsSeite {...rahmen} titel="Zugänge" text="Wer sich anmelden darf. Ein Zugang für alle Tablets reicht." oben={<><Knopf aus={!sitzung.schluessel} onClick={() => setWechsel(true)}>Schlüssel wechseln</Knopf><Knopf art="tat" onClick={() => setOffen('neu')}>Neuer Zugang</Knopf></>} fenster={offen && <ZugangFenster k={offen === 'neu' ? null : offen} ich={ich} zu={() => { setOffen(null); void laden(); }} />}>
       {fehler && <Hinweis art="gefahr">{fehler}</Hinweis>}
-      <div class="spalten"><div class="liste">{konten.map((k) => <Zeile key={k.name} symbol="person" titel={k.name} text={ROLLEN[k.rolle]} rechts={<><Kennzeichen>{k.liestNamen ? 'sieht Namen' : 'sieht keine Namen'}</Kennzeichen><Knopf onClick={() => setOffen(k)}>Passwort ändern</Knopf></>} />)}</div>
-        <Karte><h2>So kommt ihr am Laptop oder Handy hinein</h2><div class="liste"><ol class="absatz"><li>Öffnet im Browser die Adresse <b>{adresse}</b> oder fotografiert den Code ab.</li><li>Meldet euch mit einem Team-Zugang an, nicht mit der PIN vom Tablet.</li><li>Am Handy: Wählt im Menü des Browsers „Zum Startbildschirm“. Dann öffnet es sich wie eine App.</li></ol><QrCode text={`https://${adresse}`} name="Adresse zum Abfotografieren" /><p class="leise">Ein Handy ist weg? Sperrt es sofort unter „Geräte“.</p></div></Karte></div>
+      {!!warten.length && <Hinweis art="achtung">Der Schlüssel wurde gewechselt. {warten.join(' und ')} {warten.length === 1 ? 'braucht' : 'brauchen'} ein neues Passwort, vorher geht das Anmelden nicht.</Hinweis>}
+      <div class="spalten"><div class="liste">{konten.map((k) => <Zeile key={k.name} symbol="person" titel={k.name} text={ROLLEN[k.rolle]} rechts={<><Kennzeichen art={k.wartet ? 'achtung' : undefined}>{k.wartet ? 'braucht neues Passwort' : k.liestNamen ? 'sieht Namen' : 'sieht keine Namen'}</Kennzeichen><Knopf onClick={() => setOffen(k)}>Passwort ändern</Knopf></>} />)}</div>
+        <Karte><h2>So kommt ihr am Laptop oder Handy hinein</h2><div class="liste"><ol class="absatz"><li>Öffnet im Browser die Adresse <b>{adresse}</b> oder fotografiert den Code ab.</li><li>Meldet euch mit einem Team-Zugang an, nicht mit der PIN vom Tablet.</li><li>Am Handy: Wählt im Menü des Browsers „Zum Startbildschirm“. Dann öffnet es sich wie eine App.</li></ol><QrCode text={`https://${adresse}`} name="Adresse zum Abfotografieren" /><p class="leise">Ein Handy ist weg? Sperrt es sofort unter „Geräte“ und wechselt dann hier den Schlüssel.</p></div></Karte></div>
     </VerwaltungsSeite>
   );
 }

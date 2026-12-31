@@ -163,16 +163,18 @@ final class Bestand {
     if (!preg_match('/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/', $nr)) nein(400, 'auftrag', 'Die Auftragsnummer fehlt.');
     // Ob nachgetragen wird, gehört nicht zum Auftrag: Erst sofort versucht, dann nachgetragen, ist derselbe
     $abdruck = hash('sha256', $_SERVER['REQUEST_METHOD'] . ' ' . str_replace('&nachtrag=1', '', $_SERVER['REQUEST_URI']) . "\n" . rumpf());
+    // Nach einem Schlüsselwechsel verschlüsselt das Tablet wartende Buchungen neu. Es bleibt derselbe Auftrag
+    $ohneGeheim = hash('sha256', $_SERVER['REQUEST_METHOD'] . ' ' . str_replace('&nachtrag=1', '', $_SERVER['REQUEST_URI']) . "\n" . preg_replace('/G1\.[a-f0-9]{16}\.[A-Za-z0-9_-]++/', 'G1', rumpf()));
     Datenbank::tagesstand($this->db, $this->ordner, "bestand-$this->bereich");
-    return schreibend($this->db, function () use ($nr, $abdruck, $ich, $tun) {
+    return schreibend($this->db, function () use ($nr, $abdruck, $ohneGeheim, $ich, $tun) {
       $alt = frage($this->db, 'SELECT * FROM auftraege WHERE nummer = ?', [$nr])->fetch();
       if ($alt) {
         // Nachtragen darf auch ein Tablet, das inzwischen neu angemeldet wurde
-        if (!hash_equals($alt['abdruck'], $abdruck) || (!self::nachtrag() && (int) $alt['geraet'] !== (int) $ich['id'])) nein(409, 'auftrag_vergeben', 'Diese Auftragsnummer ist schon vergeben.');
+        if ((!hash_equals($alt['abdruck'], $ohneGeheim) && !hash_equals($alt['abdruck'], $abdruck)) || (!self::nachtrag() && (int) $alt['geraet'] !== (int) $ich['id'])) nein(409, 'auftrag_vergeben', 'Diese Auftragsnummer ist schon vergeben.');
         return json_decode($alt['antwort'], true) + ['wiederholt' => true];
       }
       $antwort = $tun($nr, $this->neuerStand());
-      frage($this->db, 'INSERT INTO auftraege VALUES (?, ?, ?, ?, ?)', [$nr, $ich['id'], $abdruck, json_encode($antwort, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), time()]);
+      frage($this->db, 'INSERT INTO auftraege VALUES (?, ?, ?, ?, ?)', [$nr, $ich['id'], $ohneGeheim, json_encode($antwort, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), time()]);
       frage($this->db, 'DELETE FROM auftraege WHERE zeit < ?', [time() - 90 * 86400]);
       return $antwort;
     });

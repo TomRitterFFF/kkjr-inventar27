@@ -28,6 +28,8 @@ export const Seite = ({ bereich, start, links, mitte, rechts, fuss, children }: 
     {fuss && <footer class="fuss">{fuss}</footer>}
   </div>
 );
+/** Übungsmodus: über jeder Seite, damit niemand glaubt, etwas wirklich ausgeliehen zu haben */
+export const UebungsStreifen = ({ beenden, children }: Kinder & { beenden?: () => void }) => <div class="uebung"><div class="uebung-streifen"><Symbol name="info" /><span class="dehnen"><b>Nur zum Üben.</b> Nichts davon zählt.</span><Knopf onClick={beenden}>Üben beenden</Knopf></div>{children}</div>;
 const SCHRITTE = ['Wählen', 'Angeben', 'Prüfen', 'Fertig'];
 export const Schritte = ({ aktiv, namen = SCHRITTE }: { aktiv: number; namen?: string[] }) => (
   <ol class="schritte" aria-label="Schritte">{namen.map((n, i) => <li key={n} class={i + 1 === aktiv ? 'aktiv' : ''} aria-current={i + 1 === aktiv ? 'step' : undefined}><b>{i + 1 < aktiv ? <Symbol name="ok" /> : i + 1}</b>{n}</li>)}</ol>

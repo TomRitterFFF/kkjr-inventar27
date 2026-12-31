@@ -19,6 +19,8 @@ final class Zugang {
      CREATE TABLE bekannt (anschluss TEXT NOT NULL PRIMARY KEY, zeit INTEGER NOT NULL)",
     // Das Team hat am Tablet die PIN eingegeben
     "CREATE TABLE freigaben (kennung TEXT PRIMARY KEY, geraet INTEGER NOT NULL, bis INTEGER NOT NULL)",
+    // Schlüsselwechsel: Prüfwert des alten Teils => neu verschlüsselt. Gilt erst mit dem letzten Schritt (Schluesselwechsel.php)
+    "CREATE TABLE wechsel (alt TEXT PRIMARY KEY, neu TEXT NOT NULL, zeit INTEGER NOT NULL)",
   ];
   const FEHLVERSUCHE = 10; // je Anschluss in 15 Minuten
   const FEHLVERSUCHE_ALLE = 300; // alle fremden Anschlüsse zusammen. Bekannte sind ausgenommen, sonst könnte ein Fremder das Team aussperren
@@ -98,7 +100,7 @@ final class Zugang {
     @unlink($this->codeDatei());
   }
   private static function kontoName(string $n): string { return mb_strtolower(trim($n)); }
-  private static function tresorPruefen(mixed $t): void { if (!is_string($t) || !preg_match('#^[A-Za-z0-9+/=]{150,1000}$#', $t)) nein(400, 'tresor', 'Der Schlüssel fehlt.'); }
+  public static function tresorPruefen(mixed $t): void { if (!is_string($t) || !preg_match('#^[A-Za-z0-9+/=]{150,1000}$#', $t)) nein(400, 'tresor', 'Der Schlüssel fehlt.'); }
   private function kontoAnlegen(string $name, string $rolle, string $beweis, ?string $tresor): void {
     $name = self::kontoName($name);
     if (!preg_match('/^[\p{L}\p{N}._-]{3,40}$/u', $name)) nein(400, 'name', 'Der Benutzername braucht 3 bis 40 Zeichen, ohne Leerzeichen.');
@@ -125,11 +127,16 @@ final class Zugang {
     $a = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
     $g = is_string($a) && preg_match('/^Bearer ([a-f0-9]{64})$/', $a, $m)
       ? frage($this->db, 'SELECT g.*, k.rolle FROM geraete g JOIN konten k ON k.name = g.konto WHERE g.kennung = ?', [hash('sha256', $m[1])])->fetch() : false;
-    if (!$g || $g['zustand'] === 'abgemeldet' || ($g['bis'] !== null && $g['bis'] < time())) nein(401, 'anmelden', 'Bitte neu anmelden.');
+    if (!$g || $g['zustand'] === 'abgemeldet' || ($g['bis'] !== null && $g['bis'] < time())) nein(401, 'anmelden', $this->vorDemWechsel($g) ? 'Der Schlüssel für Namen wurde gewechselt. Meldet dieses Gerät bitte neu an.' : 'Bitte neu anmelden.');
     if ($g['zustand'] === 'gesperrt') nein(401, 'gesperrt', 'Dieses Gerät ist gesperrt. Bitte beim Team melden.');
     if (self::RECHTE[$g['rolle']] < self::RECHTE[$ab] && !($ab === 'team' && $this->freigegeben($g['id']))) nein(403, 'darf_nicht', 'Dafür fehlt diesem Zugang die Erlaubnis.');
     if ($g['gesehen'] < time() - 60) frage($this->db, 'UPDATE geraete SET gesehen = ? WHERE id = ?', [time(), $g['id']]); // höchstens einmal je Minute, sonst bremst jede Nachfrage
     return $g;
+  }
+  /** Abgemeldet, weil die Leitung den Schlüssel gewechselt hat? Abgemeldete Geräte vergisst der Server bald, deshalb zählen Unbekannte einen Monat lang dazu */
+  private function vorDemWechsel(array|false $g): bool {
+    $w = merker($this->db, 'gewechselt');
+    return $w !== null && ($g ? $g['seit'] < $w : strtotime($w) > time() - 30 * 86400);
   }
   // ---------- Verwaltung am Tablet ----------
   private function freigegeben(int $geraet): bool {
@@ -196,8 +203,10 @@ final class Zugang {
     if (!frage($this->db, "UPDATE geraete SET zustand = 'gesperrt' WHERE id = ? AND zustand = 'frei'", [$id])->rowCount()) nein(404, 'gibt_es_nicht', 'Dieses Gerät gibt es nicht mehr.');
   }
   public function konten(): array {
-    return array_map(fn ($k) => ['name' => $k['name'], 'rolle' => $k['rolle'], 'liestNamen' => (bool) $k['tresor'], 'seit' => $k['seit']], frage($this->db, 'SELECT * FROM konten ORDER BY rolle, name')->fetchAll());
+    return array_map(fn ($k) => ['name' => $k['name'], 'rolle' => $k['rolle'], 'liestNamen' => (bool) $k['tresor'], 'wartet' => $k['tresor'] === Schluesselwechsel::OHNE_TRESOR, 'seit' => $k['seit']], frage($this->db, 'SELECT * FROM konten ORDER BY rolle, name')->fetchAll());
   }
+  /** Bestätigt mit dem eigenen Passwort */
+  public function selbst(array $ich, array $d): array { return $this->kontoPruefen($ich['konto'], text($d, 'eigenerBeweis')); }
   /** Den eigenen Tresor gibt es nur mit dem Passwort. Eine offen gelassene Seite allein reicht nicht */
   public function tresor(array $ich, array $d): string { return $this->kontoPruefen($ich['konto'], text($d, 'eigenerBeweis'))['tresor'] ?? nein(404, 'gibt_es_nicht', 'Dieser Zugang hat keinen Schlüssel für Namen.'); }
   /** Neuer Zugang. Die Leitung bestätigt mit dem eigenen Passwort: Damit öffnet ihr Gerät den Tresor und packt ihn für den neuen Zugang um */

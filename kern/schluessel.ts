@@ -35,7 +35,7 @@ export async function ausPasswort(name: string, passwort: string, salz: string):
 }
 
 const ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // ohne I, O, 0, 1
-/** 160 Bit, zum Aufschreiben: XXXX-XXXX-XXXX-XXXX-XXXX (5 Blöcke à 4 Zeichen, ohne I, O, 0, 1) */
+/** 160 Bit, zum Aufschreiben: 8 Blöcke mit je 4 Zeichen, ohne I, O, 0, 1 */
 export function wiederherstellungNeu(): string {
   const b = crypto.getRandomValues(new Uint8Array(32));
   return [...b].map((x) => ZEICHEN[x % 32]).join('').replace(/.{4}(?=.)/g, '$&-');

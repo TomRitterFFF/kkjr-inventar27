@@ -2,6 +2,7 @@
 import { useState } from 'preact/hooks';
 import type { Sitzung } from '../abgleich/ablage.ts';
 import { auffrischen } from '../abgleich/bestand.ts';
+import { alteSchluessel } from '../abgleich/schluesselwechsel.ts';
 import { auftragBauen, auftragSenden, hochladen, KeineVerbindung, ServerAbsage, type Auftrag } from '../abgleich/server.ts';
 import { DateiFeld, Feld, Hinweis, Karte, Knopf, Rueckfrage, Steckbrief, VerwaltungsSeite, Zeile, type MenuePunkt } from '../bausteine/index.tsx';
 import { DateiFehler, inhalt, sicherungLesen, type Alt, type Hinweise } from '../importieren/alt.ts';
@@ -34,7 +35,7 @@ export function Einlesen({ rahmen, sitzung, ansehen }: { rahmen: { punkte: Menue
     setFehler(''); setLaeuft('Die Datei wird gelesen …');
     try {
       const text = await datei!.text();
-      if (text.slice(0, 200).includes('"Verleih-Sicherung"')) { const k = lesbar(JSON.parse(text)); setKopie({ k, schluessel: await zumOeffnen(k, sitzung.schluessel!, papier) }); setPapier(''); setLaeuft(''); return; }
+      if (text.slice(0, 200).includes('"Verleih-Sicherung"')) { const k = lesbar(JSON.parse(text)); setKopie({ k, schluessel: await zumOeffnen(k, sitzung.schluessel!, papier, await alteSchluessel(sitzung.schluessel!).catch(() => undefined)) }); setPapier(''); setLaeuft(''); return; }
       const a = await sicherungLesen(text, papier);
       setBericht(umwandeln(a, new Map(a.fotos.map((f) => [f.name, '-']))).hinweise.liste); setAlt(a); setPapier('');
     } catch (e) { const eigener = e instanceof DateiFehler || e instanceof KopieFehler; if (eigener && e.brauchtSchluessel) setMitPapier(true); if (!eigener) console.warn(e); setFehler(eigener ? e.message : 'Diese Datei lässt sich nicht lesen. Nehmt bitte eine andere Sicherung.'); }

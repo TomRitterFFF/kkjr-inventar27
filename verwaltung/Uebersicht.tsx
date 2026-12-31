@@ -1,6 +1,6 @@
 /* Startseite der Verwaltung: Was ist zu tun? */
 import { useState } from 'preact/hooks';
-import { BEREICH, senden } from '../abgleich/server.ts';
+import { BEREICH, senden, ueben } from '../abgleich/server.ts';
 import { allesNachladen } from '../abgleich/verwaltung.ts';
 import { Hinweis, Karte, Knopf, Leer, Rueckfrage, Zahl, Zeile } from '../bausteine/index.tsx';
 import { kurz, tag } from '../kiosk/gemeinsam.tsx';
@@ -27,7 +27,7 @@ export function Uebersicht({ r }: { r: Rahmen }) {
     ...(ohneOrt ? [zeile('o', 'info', `${mehrzahl(ohneOrt, 'Teil hat', 'Teile haben')} noch keinen Platz`, 'So findet sie niemand. Scannt sie einfach an ihren Platz', () => r.wahl('lager', { art: 'reiter', id: 'Umräumen' }))] : []),
   ];
   const leer = !v.gegenstaende.length && !v.boxen.length;
-  return <VSeite r={r} tun={tun} titel="Übersicht" text={BEREICH === 'probe' ? 'Zum Üben: Hier könnt ihr alles ausprobieren.' : 'Was gerade ansteht.'} oben={BEREICH === 'probe' && !r.amTablet && <Knopf onClick={() => setLeeren(true)}>Übungsdaten neu anlegen</Knopf>}
+  return <VSeite r={r} tun={tun} titel="Übersicht" text={BEREICH === 'probe' ? 'Zum Üben: Hier könnt ihr alles ausprobieren.' : 'Was gerade ansteht.'} oben={BEREICH === 'probe' ? !r.amTablet && <Knopf onClick={() => setLeeren(true)}>Übungsdaten neu anlegen</Knopf> : <Knopf onClick={() => ueben(true)}>Üben</Knopf>}
     fenster={leeren && <Rueckfrage titel="Übungsdaten neu anlegen?" text="Alles, was beim Üben eingetragen oder eingelesen wurde, wird durch die Beispiele ersetzt. Echte Daten sind davon nicht betroffen." ok="Übungsdaten ersetzen" gefahr zu={() => setLeeren(false)} ja={neu} />}>
     {v.da && !leer && (kopieAlt(v.sicherung.kopie) ? <Hinweis art={v.sicherung.kopie ? 'gefahr' : 'achtung'}>{v.sicherung.kopie ? `Die letzte Kopie auf dem Tablet ist vom ${datum(v.sicherung.kopie)}. Schaut bitte nach, ob es an ist und Internet hat.` : 'Auf dem Tablet liegt noch keine Kopie der Daten. Sie entsteht von selbst, sobald ein Tablet angemeldet ist.'}</Hinweis> : null)}
     {leer ? <Leer symbol="teil" titel={v.lage.verbindung === 'laedt' ? 'Einen Moment …' : 'Noch keine Gegenstände'}><p>Legt unter „Gegenstände“ den ersten an oder startet mit den Übungsdaten.</p></Leer> : <>

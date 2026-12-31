@@ -9,6 +9,8 @@ import { Auswertung } from './Auswertung.tsx';
 import { Boxen, Gegenstaende } from './Bestand.tsx';
 import { Einlesen } from './Einlesen.tsx';
 import { Einstellungen } from './Einstellungen.tsx';
+import { EINGEFUEHRT } from '../abgleich/server.ts';
+import { Generalprobe } from './Generalprobe.tsx';
 import { Etiketten } from './Etiketten.tsx';
 import { zielAus, type Rahmen, type Ziel } from './gemeinsam.tsx';
 import { Inventur } from './Inventur.tsx';
@@ -27,7 +29,7 @@ const PUNKTE: (MenuePunkt & { nurLeitung?: true })[] = [
   { id: 'start', name: 'Übersicht', symbol: 'haus' },
   { id: 'boxen', name: 'Boxen', symbol: 'box', gruppe: 'Bestand' }, { id: 'gegenstaende', name: 'Gegenstände', symbol: 'teil' }, { id: 'packlisten', name: 'Packlisten', symbol: 'liste' }, { id: 'lager', name: 'Lager und Plätze', symbol: 'plan' }, { id: 'anleitungen', name: 'Anleitungen', symbol: 'buch' },
   { id: 'verleih', name: 'Ausgeliehen', symbol: 'hoch', gruppe: 'Verleih' }, { id: 'meldungen', name: 'Schäden und Wünsche', symbol: 'werkzeug' }, { id: 'unterwegs', name: 'Von unterwegs', symbol: 'welt' },
-  { id: 'etiketten', name: 'Etiketten', symbol: 'schild', gruppe: 'Werkzeuge' }, { id: 'inventur', name: 'Inventur', symbol: 'ok' }, { id: 'auswertung', name: 'Auswertung', symbol: 'zahlen' },
+  { id: 'etiketten', name: 'Etiketten', symbol: 'schild', gruppe: 'Werkzeuge' }, { id: 'inventur', name: 'Inventur', symbol: 'ok' }, { id: 'auswertung', name: 'Auswertung', symbol: 'zahlen' }, ...(EINGEFUEHRT ? [] : [{ id: 'generalprobe', name: 'Generalprobe', symbol: 'liste' as const }]),
   { id: 'sicherung', name: 'Sicherung', symbol: 'runter', gruppe: 'Leitung', nurLeitung: true }, { id: 'einstellungen', name: 'Einstellungen', symbol: 'regler', nurLeitung: true }, { id: 'geraete', name: 'Geräte', symbol: 'geraet', nurLeitung: true }, { id: 'zugaenge', name: 'Zugänge', symbol: 'person', nurLeitung: true }, { id: 'einlesen', name: 'Daten einlesen', symbol: 'einlesen', nurLeitung: true },
   { id: 'baukasten', name: 'Baukasten', symbol: 'farbe', nurLeitung: true },
 ];
@@ -59,10 +61,11 @@ function Seite({ r, n: k, ansehen }: { r: Rahmen; n: number; ansehen: () => void
     case 'etiketten': return <Etiketten key={k} r={r} />;
     case 'inventur': return <Inventur key={k} r={r} />;
     case 'auswertung': return <Auswertung key={k} r={r} />;
+    case 'generalprobe': return <Generalprobe key={k} r={r} />;
     case 'sicherung': return <Sicherungen key={k} r={r} />;
     case 'einstellungen': return <Einstellungen key={k} r={r} />;
     case 'geraete': return <Geraete rahmen={r} />;
-    case 'zugaenge': return <Zugaenge rahmen={r} ich={r.sitzung.konto} />;
+    case 'zugaenge': return <Zugaenge rahmen={r} sitzung={r.sitzung} />;
     case 'einlesen': return <Einlesen rahmen={r} sitzung={r.sitzung} ansehen={ansehen} />;
     default: return <Uebersicht key={k} r={r} />;
   }

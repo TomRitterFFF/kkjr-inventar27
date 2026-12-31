@@ -63,6 +63,7 @@ jobs:
           SERVER_ADRESSE: ${{ vars.SERVER_ADRESSE }}
           THEMA: ${{ vars.THEMA }}
           SCHLOSS: ${{ vars.SCHLOSS }}
+          BEREICH: ${{ vars.BEREICH }}
       - run: node werkzeuge/geheimnisse-suchen.js ausgabe
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with: { path: ausgabe }
