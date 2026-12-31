@@ -129,7 +129,7 @@ final class Verwaltung {
   /** Notizen: nur verschlüsselt. Gebunden an den Auftrag, mit dem sie kamen */
   private function notiz(array $d, ?string $alt, ?string $altZu, string $nr): array {
     if (!array_key_exists('geheim', $d)) return [$alt, $altZu];
-    return $d['geheim'] === null ? [null, null] : [$this->b->verschlossen(text($d, 'geheim', 150000)), $nr];
+    return $d['geheim'] === null ? [null, null] : [$this->b->verschlossen($d['geheim'] ?? null), $nr];
   }
 
   // ---------- Boxen und Gegenstände ----------
@@ -218,7 +218,7 @@ final class Verwaltung {
       $ziele[] = ($z['art'] ?? null) === 'box' ? ['art' => 'box', 'id' => $this->box($id)['id']] : ['art' => 'gegenstand', 'id' => $this->b->gegenstand($id)['id']];
     }
     if (!$ziele) nein(400, 'ziele', 'Es fehlt, wozu der Eintrag gehört.');
-    return $this->b->eintragNeu('verlauf', ['typ' => $typ, 'zeit' => jetzt(), 'ziele' => $ziele], $this->b->verschlossen(text($d, 'geheim', 20000)), $nr, $stand);
+    return $this->b->eintragNeu('verlauf', ['typ' => $typ, 'zeit' => jetzt(), 'ziele' => $ziele], $this->b->verschlossen($d['geheim'] ?? null), $nr, $stand);
   }
   public function notieren(array $d, array $ich): array {
     $typ = text($d, 'typ');
@@ -365,7 +365,7 @@ final class Verwaltung {
       $alt = frage($this->db, 'SELECT * FROM einstellungen WHERE name = ?', [$name])->fetch();
       $this->fassung($d, $alt['fassung'] ?? 0);
       $geheim = null;
-      if ($name === 'vertrag') { $inhalt = 'null'; $geheim = $this->b->verschlossen(text($d, 'geheim', 150000)); } // Er kann Namen und Anschriften nennen
+      if ($name === 'vertrag') { $inhalt = 'null'; $geheim = $this->b->verschlossen($d['geheim'] ?? null); } // Er kann Namen und Anschriften nennen
       elseif ($name === 'lager') {
         $belegt = $this->db->query('SELECT platz FROM boxen WHERE platz IS NOT NULL AND geloescht = 0 UNION SELECT platz FROM gegenstaende WHERE platz IS NOT NULL AND geloescht = 0 UNION SELECT p.value FROM gegenstaende g, json_each(g.mehr, \'$.weitere_plaetze\') p WHERE g.geloescht = 0')->fetchAll(PDO::FETCH_COLUMN);
         $neu = Regeln::lager($this->b->lager(), is_array($d['inhalt'] ?? null) ? $d['inhalt'] : [], $belegt);

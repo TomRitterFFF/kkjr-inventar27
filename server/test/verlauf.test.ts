@@ -1,9 +1,10 @@
 /* Verlauf mit eigenen Einträgen, Auffüllen und Verbrauch */
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { phpStarten } from '../../werkzeuge/php-starten.js';
 import { pruefen } from '../../importieren/sicherung.ts';
 import * as S from '../../kern/schluessel.ts';
-import { anmelden, APP, auftrag, einrichten, TABLET, TEAM, type Geraet, type Server } from './hilfe.ts';
+import { anmelden, APP, auftrag, einrichten, ruf, TABLET, TEAM, type Geraet, type Server } from './hilfe.ts';
 
 let php: Server; let team: Geraet; let tablet: Geraet; let schloss: string;
 const tu = (g: Geraet, weg: string, d: object) => g.ruf(weg, { auftrag: auftrag(), ...d });
@@ -47,4 +48,19 @@ test('Auffüllen zählt dazu, Verbrauch kommt aus Rückgaben und Inventur', asyn
 test('Die Einträge gehören zur Sicherung und bleiben darin verschlüsselt', async () => {
   const k = await pruefen((await tablet.ruf('GET v1/sicherung')).o, tablet.schluessel!); expect(JSON.stringify(k)).not.toContain('neue Birne');
   const e = k.zeilen.filter(([t, z]) => t === 'eintraege' && z.art === 'verlauf' && !z.geloescht).map(([, z]) => z); expect(e).toHaveLength(1); expect(await S.oeffnen(e[0]!.geheim as string, tablet.schluessel!, e[0]!.zu as string)).toEqual({ text: 'neue Birne' });
+});
+test('Lange Texte kommen ganz an oder gar nicht, nie abgeschnitten', async () => {
+  const g = (await tu(team, 'POST v1/gegenstaende', { name: 'Zelt', code: 'neu' })).o.gegenstand; const text = 'ä'.repeat(12000); const nr = auftrag(); const ziele = [{ art: 'gegenstand', id: g.id }];
+  expect((await team.ruf('POST v1/notieren', { auftrag: nr, typ: 'notiz', ziele, geheim: await S.verschliessen({ text }, schloss, nr) })).s).toBe(201);
+  const e = (await team.ruf(`GET v1/historie?art=gegenstand&id=${g.id}`)).o.eintraege[0]; expect(await S.oeffnen(e.geheim, tablet.schluessel!, e.zu)).toEqual({ text });
+  expect((await tu(team, 'POST v1/notieren', { typ: 'notiz', ziele, geheim: await S.verschliessen({ text: 'x'.repeat(120000) }, schloss, auftrag()) })).o.art).toBe('zu_lang');
+});
+test('Jede Adresse der Schnittstelle verlangt eine Anmeldung und die richtige Rolle', async () => {
+  const wege = [...readFileSync(new URL('../programm/Schnittstelle.php', import.meta.url), 'utf8').matchAll(/case '((?:GET|POST|PUT) v1\/[^']+)':([\s\S]*?)(?=\n\s*(?:case|\/\/|\}))/g)].map((m) => ({ weg: m[1]!, ab: /ich\('(\w+)'\)/.exec(m[2]!)?.[1] ?? 'alle' }));
+  expect(wege.length).toBeGreaterThan(60); expect(wege.filter((w) => w.ab === 'alle').map((w) => w.weg)).toEqual(['GET v1/katalog', 'POST v1/reservierungen', 'POST v1/reservierung', 'POST v1/reservierung-absagen', 'GET v1/fotos/*']);
+  for (const { weg, ab } of wege.filter((w) => w.ab !== 'alle')) {
+    const p = weg.replace('*', weg.includes('uebernahme') ? 'a'.repeat(64) : '1'); const d = p.startsWith('GET') ? undefined : {};
+    expect((await ruf(php.adresse, p, d)).s, `${weg} ohne Anmeldung`).toBe(401);
+    if (ab !== 'tablet') expect((await tablet.ruf(p, d)).s, `${weg} mit Tablet`).toBe(403); if (ab === 'leitung') expect((await team.ruf(p, d)).s, `${weg} mit Team`).toBe(403);
+  }
 });
