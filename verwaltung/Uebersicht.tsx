@@ -5,7 +5,8 @@ import { allesNachladen } from '../abgleich/verwaltung.ts';
 import { Hinweis, Karte, Knopf, Leer, Rueckfrage, Zahl, Zeile } from '../bausteine/index.tsx';
 import { kurz, tag } from '../kiosk/gemeinsam.tsx';
 import { dosenKurz, istDose, zusammen } from '../kern/farben.ts';
-import { datum, faelligBis, mehrzahl, nachkaufen, ohnePlatz, pruefungen, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
+import { bereichName } from './Inventur.tsx';
+import { bindungEndet, datum, faelligBis, mehrzahl, nachkaufen, ohnePlatz, pruefungen, terminText, unvollstaendig, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
 
 export const KOPIE_TAGE = 3;
 /** Älter als drei Tage: Das Tablet macht gerade keine Kopien */
@@ -13,18 +14,23 @@ export const kopieAlt = (kopie: string | null) => !kopie || kopie.slice(0, 10) <
 export function Uebersicht({ r }: { r: Rahmen }) {
   const { v } = r; const tun = useTun(r.sitzung); const [leeren, setLeeren] = useState(false); const heute = tag(0);
   const ueberfaellig = v.ausleihen.filter((a) => a.rueckgabe_geplant && a.rueckgabe_geplant < heute); const termine = pruefungen(v).filter(({ p }) => p.faellig! <= faelligBis);
-  const wuensche = v.wuensche.filter((w) => w.status !== 'erledigt'); const wenig = nachkaufen(v); const leereDosen = zusammen(wenig.filter(istDose));
+  const wuensche = v.wuensche.filter((w) => !['erledigt', 'abgelehnt', 'geplant'].includes(w.status ?? '')); const defekt = v.gegenstaende.filter((g) => g.status === 'defekt'); const luecken = v.boxen.filter((b) => unvollstaendig(b, v.gegenstaende.filter((g) => g.box === b.id))); const zaehlung = v.inventuren.find((x) => x.status === 'laeuft'); const bindung = v.mittelgeber.filter((m) => bindungEndet(m, 60));
+  const wenig = nachkaufen(v); const leereDosen = zusammen(wenig.filter(istDose));
   const bald = v.vormerkungen.filter((x) => x.bis >= heute && x.von <= tag(3)); const lose = ohnePlatz(v); const ohneOrt = lose.boxen.length + lose.dinge.length;
   const neu = async () => { setLeeren(false); await tun.los(async () => { await senden('probe', { umfang: 'klein' }); await allesNachladen(); return 'Die Übungsdaten sind neu angelegt.'; }); };
   const zeile = (key: string, symbol: 'uhr' | 'werkzeug' | 'info' | 'teil' | 'kalender' | 'herz' | 'schild', titel: string, text: string, zu: () => void) => <Zeile key={key} symbol={symbol === 'uhr' ? 'kalender' : symbol === 'herz' ? 'info' : symbol} titel={titel} text={text} onClick={zu} />;
   const punkte = [
     ...ueberfaellig.slice(0, 5).map((a) => zeile(`a${a.id}`, 'uhr', `Seit ${kurz(a.rueckgabe_geplant!)} überfällig`, a.positionen.filter((p) => p.menge > p.menge_zurueck).map((p) => p.name).join(', '), () => r.wahl('verleih', { art: 'reiter', id: 'Ausgeliehen' }))),
     ...(v.meldungen.length ? [zeile('m', 'werkzeug', mehrzahl(v.meldungen.length, 'Meldung bei einer Rückgabe', 'Meldungen bei Rückgaben'), 'Ansehen, reparieren und abhaken', () => r.wahl('meldungen', { art: 'reiter', id: 'Schäden' }))] : []),
+    ...(zaehlung ? [zeile('i', 'info', 'Eine Inventur läuft noch', `${bereichName(r, zaehlung.bereich)}, begonnen am ${datum(zaehlung.start)}. Weiterzählen oder abschließen`, () => r.wahl('inventur'))] : []),
     ...(v.lage.klaerungen.length ? [zeile('k', 'info', mehrzahl(v.lage.klaerungen.length, 'Buchung ist zu klären', 'Buchungen sind zu klären'), 'Nach einem Internet-Ausfall passte etwas nicht zusammen', () => r.wahl('meldungen', { art: 'reiter', id: 'Zu klären' }))] : []),
-    ...termine.slice(0, 5).map(({ art, id, name, p }) => zeile(`p${p.id}${id}`, 'kalender', `${name}: ${p.bezeichnung}`, `${p.faellig! < heute ? 'war fällig am' : 'fällig am'} ${datum(p.faellig)}${p.sperren && p.faellig! < heute ? ' · bis dahin nicht ausleihbar' : ''}`, () => r.wahl(art === 'box' ? 'boxen' : 'gegenstaende', { art, id }))),
+    ...termine.slice(0, 5).map(({ art, id, name, p }) => zeile(`p${p.id}${id}`, 'kalender', `${name}: ${p.bezeichnung}`, `${terminText(p)}${p.sperren && p.faellig! < heute ? ' · bis dahin nicht ausleihbar' : ''}`, () => r.wahl(art === 'box' ? 'boxen' : 'gegenstaende', { art, id }))),
+    ...(defekt.length ? [zeile('def', 'werkzeug', `${mehrzahl(defekt.length, 'Gegenstand ist', 'Gegenstände sind')} defekt`, `${defekt.slice(0, 3).map((g) => g.name).join(', ')}${defekt.length > 3 ? ' und mehr' : ''}`, () => r.wahl('gegenstaende', { art: 'reiter', id: 'defekt' }))] : []),
+    ...(luecken.length ? [zeile('box', 'info', `${mehrzahl(luecken.length, 'Box ist', 'Boxen sind')} nicht vollständig`, `${luecken.slice(0, 3).map((b) => b.name).join(', ')}${luecken.length > 3 ? ' und mehr' : ''}. Etwas darin ist defekt oder aufgebraucht`, () => r.wahl('boxen', { art: 'reiter', id: 'unvollstaendig' }))] : []),
     ...(leereDosen.length > 1 ? [zeile('d', 'teil', `${leereDosen.length} Farben Spraydosen gehen zur Neige`, `${leereDosen.slice(0, 3).map((l) => dosenKurz(l[0]!)).join(', ')}${leereDosen.length > 3 ? ' und mehr' : ''}. Zur Nachkaufliste`, () => r.wahl('auswertung', { art: 'reiter', id: 'Nachkaufen' }))] : []),
     ...wenig.filter((g) => leereDosen.length < 2 || !istDose(g)).slice(0, 5).map((g) => zeile(`w${g.id}`, 'teil', `${g.name} geht zur Neige`, `Noch ${g.gesamtzahl}, mindestens ${g.mehr.mindestbestand} sollten es sein`, () => r.wahl('gegenstaende', { art: 'gegenstand', id: g.id }))),
     ...bald.slice(0, 3).map((x) => zeile(`v${x.id}`, 'kalender', `Vorgemerkt ab ${kurz(x.von)}`, x.positionen.map((p) => `${p.menge} × ${p.artikel_name}`).join(', '), () => r.wahl('verleih', { art: 'reiter', id: 'Vormerkungen' }))),
+    ...bindung.map((m) => zeile(`z${m.id}`, 'kalender', `Zweckbindung endet am ${datum(m.zweckbindung_bis)}`, `${[m.name, m.jahr].filter(Boolean).join(', ')}. Bis dahin darf davon nichts weggegeben werden`, () => r.wahl('auswertung', { art: 'reiter', id: 'Mittelgeber' }))),
     ...(wuensche.length ? [zeile('wu', 'herz', mehrzahl(wuensche.length, 'offener Wunsch', 'offene Wünsche'), 'Was sich Jugendliche wünschen', () => r.wahl('meldungen', { art: 'reiter', id: 'Wünsche' }))] : []),
     ...(ohneOrt ? [zeile('o', 'info', `${mehrzahl(ohneOrt, 'Teil hat', 'Teile haben')} noch keinen Platz`, 'So findet sie niemand. Scannt sie einfach an ihren Platz', () => r.wahl('lager', { art: 'reiter', id: 'Umräumen' }))] : []),
   ];

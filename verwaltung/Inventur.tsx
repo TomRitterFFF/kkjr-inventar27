@@ -13,17 +13,19 @@ import { alsTabelle } from '../kern/tabelle.ts';
 import { foto, stueck, symbolVon, useScan } from '../kiosk/gemeinsam.tsx';
 import { absender, Inventurbericht } from './Druckblaetter.tsx';
 import { datum, mehrzahl, passt, platzWahl, Tippt, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
+import { VerbrauchZaehlen } from './Verbrauch.tsx';
 
 export function bereichName(r: Rahmen, b: string): string {
   const lager = r.v.lage.lager; const box = /^(?:box|B):(\d+)$/.exec(b);
   return b === 'alle' ? 'Alles' : box ? `Box „${r.v.lage.boxen.get(Number(box[1]))?.name ?? '?'}“` : platzText(b, lager) ?? lager.regale.find((x) => `R:${x.id}` === b)?.name ?? b;
 }
 export function Inventur({ r }: { r: Rahmen }) {
-  const lauf = r.v.inventuren.find((x) => x.status === 'laeuft'); const [fertig, setFertig] = useState(''); const zuletzt = useRef(0); const selbst = useRef(0); if (lauf) zuletzt.current = lauf.id;
+  const lauf = r.v.inventuren.find((x) => x.status === 'laeuft'); const [fertig, setFertig] = useState(''); const [verbrauch, setVerbrauch] = useState(r.ziel?.art === 'reiter' && r.ziel.id === 'Verbrauch'); const zuletzt = useRef(0); const selbst = useRef(0); if (lauf) zuletzt.current = lauf.id;
   const weg = !lauf && !!zuletzt.current && zuletzt.current !== selbst.current; // hat jemand anderes beendet, während hier noch gezählt wurde
-  return <>{lauf ? <Zaehlen key={lauf.id} r={r} lauf={lauf} selbst={(ja) => { selbst.current = ja ? lauf.id : 0; }} fertig={setFertig} /> : <Beginnen r={r} weg={weg} fertig={fertig} zu={() => setFertig('')} />}</>;
+  if (verbrauch) return <VerbrauchZaehlen r={r} zu={() => setVerbrauch(false)} />;
+  return <>{lauf ? <Zaehlen key={lauf.id} r={r} lauf={lauf} selbst={(ja) => { selbst.current = ja ? lauf.id : 0; }} fertig={setFertig} /> : <Beginnen r={r} verbrauch={() => setVerbrauch(true)} weg={weg} fertig={fertig} zu={() => setFertig('')} />}</>;
 }
-function Beginnen({ r, weg, fertig, zu }: { r: Rahmen; weg: boolean; fertig: string; zu: () => void }) {
+function Beginnen({ r, verbrauch, weg, fertig, zu }: { r: Rahmen; verbrauch: () => void; weg: boolean; fertig: string; zu: () => void }) {
   const { v } = r; const tun = useTun(r.sitzung); const [bereich, setBereich] = useState('alle'); const [wahl, setWahl] = useState<number | null>(null); const alte = v.inventuren.filter((x) => x.status !== 'laeuft').sort((a, b) => b.id - a.id); const a = alte.find((x) => x.id === wahl);
   const frueher = useOffen<AltesErgebnis>(alte, r.sitzung.schluessel); const alt = a && altBericht(frueher.get(a.zu)); // aus der bisherigen App
   const bericht = () => tun.los(async () => {
@@ -37,7 +39,7 @@ function Beginnen({ r, weg, fertig, zu }: { r: Rahmen; weg: boolean; fertig: str
   const zahlen = (x: Lauf): [string, string | number][] => (x.ergebnis ? [['Gezählt', mehrzahl(x.ergebnis.gezaehlt ?? 0, 'Gegenstand', 'Gegenstände')], ['Hat gestimmt', x.ergebnis.richtig ?? 0], ...(x.ergebnis.offen === undefined ? [['Hat gefehlt oder nicht gezählt', x.ergebnis.fehlt ?? 0] as [string, number]] : [['Hat gefehlt', x.ergebnis.fehlt ?? 0], ['Nicht gezählt', x.ergebnis.offen]] as [string, number][]), ...(x.ergebnis.woanders === undefined ? [] : [['Lag woanders', x.ergebnis.woanders] as [string, number]]), ['War ausgeliehen', stueck(x.ergebnis.verliehen ?? 0)]]
     : alt ? [['Geprüft', mehrzahl(alt.length, 'Teil', 'Teile')], ['Hat gestimmt', alt.filter((z) => z.ergebnis.startsWith('gefunden')).length], ['Hat gefehlt', alt.filter((z) => z.ergebnis.startsWith('nicht gefunden')).length], ['Lag woanders', alt.filter((z) => z.fund).length]] : []);
   const los = () => tun.los(async () => { await tun.senden('POST eintraege', { art: 'inventur', inhalt: { bereich, status: 'laeuft', start: uhrzeit() } }); });
-  return <VSeite r={r} tun={tun} titel="Inventur" text="Ist noch alles da? Einmal im Jahr zählen reicht meistens." fenster={fertig && <FensterFertig titel="Inventur abgeschlossen" text={fertig} zu={zu} />}>
+  return <VSeite r={r} tun={tun} titel="Inventur" text="Ist noch alles da? Einmal im Jahr zählen reicht meistens." oben={<Knopf aus={!v.da} onClick={verbrauch}>Verbrauch zählen</Knopf>} fenster={fertig && <FensterFertig titel="Inventur abgeschlossen" text={fertig} zu={zu} />}>
     {weg && <Hinweis art="achtung">Jemand anderes hat die Inventur gerade abgeschlossen oder verworfen. Was ihr in den letzten Sekunden gezählt habt, ist vielleicht nicht mehr dabei.</Hinweis>}
     <Karte><h2>Neue Inventur</h2><div class="reihe"><Auswahl name="Was wollt ihr zählen?" wert={bereich} setzen={setBereich} wahl={[{ wert: 'alle', name: 'Alles' }, ...v.lage.lager.regale.map((x) => ({ wert: `R:${x.id}`, name: x.name, gruppe: 'Ganzes Regal' })), ...v.lage.lager.regale.flatMap((x) => Array.from({ length: x.ebenen }, (_, i) => ({ wert: `R:${x.id}:${i + 1}`, name: `${x.name} · Ebene ${i + 1}`, gruppe: `${x.name}, nur eine Ebene` }))), ...v.lage.lager.orte.map((x) => ({ wert: `O:${x.id}`, name: x.name, gruppe: 'Sonstige Orte' })), ...v.boxen.map((b) => ({ wert: `B:${b.id}`, name: b.name, gruppe: 'Eine Box' }))]} /><Knopf art="tat" aus={tun.laeuft || !v.da} onClick={los}>Inventur beginnen</Knopf></div></Karte>
     {alte.length ? <div class="spalten"><div class="liste">{alte.map((x) => <Zeile key={x.id} symbol="ok" titel={`${bereichName(r, x.bereich)}, ${datum(x.ende ?? x.start ?? x.erstellt_am)}`} text={x.ergebnis?.gezaehlt !== undefined ? `${x.ergebnis.richtig ?? 0} von ${x.ergebnis.gezaehlt} haben gestimmt` : undefined} aktiv={x.id === wahl} onClick={() => setWahl(x.id)} />)}</div>

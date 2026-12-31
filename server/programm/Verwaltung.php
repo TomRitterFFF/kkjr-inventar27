@@ -29,14 +29,15 @@ final class Verwaltung {
   private function vorgaenge(string $wo, array $werte, int $anzahl): array {
     $v = frage($this->db, "SELECT v.id, v.art, v.auftrag, v.datum, v.status, v.rueckgabe_geplant, v.geheim, v.mehr FROM vorgaenge v WHERE $wo ORDER BY v.id DESC LIMIT $anzahl", $werte)->fetchAll();
     if (!$v) return [];
-    $p = $this->db->query('SELECT vorgang, id, gegenstand, name, menge, menge_zurueck FROM positionen WHERE vorgang IN (' . implode(',', array_column($v, 'id')) . ') ORDER BY id')->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_ASSOC);
+    $p = $this->db->query('SELECT vorgang, id, gegenstand, name, menge, menge_zurueck, json_extract(mehr, \'$.verbraucht\') AS verbraucht FROM positionen WHERE vorgang IN (' . implode(',', array_column($v, 'id')) . ') ORDER BY id')->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_ASSOC);
     return array_map(fn ($x) => $x + ['positionen' => $p[$x['id']] ?? []], $v);
   }
+  const NUR = ['ausleihe' => " AND v.art = 'ausleihe'", 'rueckgabe' => " AND v.art = 'rueckgabe'", 'meldung' => " AND v.art = 'rueckgabe' AND v.geheim IS NOT NULL", 'verbrauch' => ' AND v.id IN (SELECT vorgang FROM positionen WHERE json_extract(mehr, \'$.verbraucht\') > 0)'];
   /** Der Verlauf, immer 100 auf einmal, die neuesten zuerst */
   public function verlauf(): array {
     $vor = ctype_digit((string) ($_GET['vor'] ?? '')) ? (int) $_GET['vor'] : PHP_INT_MAX;
     $g = ctype_digit((string) ($_GET['gegenstand'] ?? '')) ? (int) $_GET['gegenstand'] : 0;
-    $v = $this->vorgaenge('v.id < ?' . ($g ? " AND v.id IN (SELECT vorgang FROM positionen WHERE gegenstand = $g)" : ''), [$vor], 101);
+    $v = $this->vorgaenge('v.id < ?' . ($g ? " AND v.id IN (SELECT vorgang FROM positionen WHERE gegenstand = $g)" : '') . (self::NUR[$_GET['nur'] ?? ''] ?? ''), [$vor], 101);
     // Eine Rückgabe ohne Meldung trägt keinen Namen. Wer es war, steht bei der Ausleihe, auf die sie sich bezieht
     $von = [];
     $ids = implode(',', array_column(array_filter($v, fn ($x) => $x['art'] === 'rueckgabe'), 'id'));
@@ -245,6 +246,8 @@ final class Verwaltung {
       if (!$boxen && !$dinge) nein(400, 'leer', 'Es ist noch nichts ausgewählt.');
       if ($box && $boxen) nein(400, 'box_in_box', 'Eine Box passt nicht in eine andere Box.');
       if ($wie && ($box || $boxen || !Regeln::fachVon($platz))) nein(400, 'kein_fach', 'In mehreren Fächern kann nur ein Gegenstand stehen, keine Box.');
+      $teile = [...array_map(fn ($id) => ['box', $id], $boxen), ...array_map(fn ($id) => ['gegenstand', $id], $dinge)];
+      $vorher = array_map(fn ($t) => $this->stelle(...$t), $teile);
       foreach ($boxen as $id) {
         $bisher = $this->box($id)['platz'];
         frage($this->db, 'UPDATE boxen SET platz = ?, stand = ?, fassung = fassung + 1 WHERE id = ?', [$platz, $stand, $id]);
@@ -273,7 +276,31 @@ final class Verwaltung {
           $this->vermerken('gegenstand', $id, ["Umgeräumt: → $wohin"]);
         }
       }
-      return ['anzahl' => count($boxen) + count($dinge), 'wohin' => $wohin];
+      foreach ($vorher as $i => $x) { $jetzt = $this->stelle(...$teile[$i])['fassung']; if ($jetzt === $x['fassung']) unset($vorher[$i]); else $vorher[$i]['fassung'] = $jetzt; } // was schon da lag, braucht kein Zurück
+      return ['anzahl' => count($teile), 'wohin' => $wohin, 'vorher' => array_values($vorher)];
+    });
+  }
+  /** Wo etwas gerade liegt. zusatz ist „Wo genau?“, null heißt: gar nicht angegeben */
+  private function stelle(string $art, int $id): array {
+    $x = $art === 'box' ? $this->box($id) : frage($this->db, 'SELECT * FROM gegenstaende WHERE id = ?', [$this->b->gegenstand($id)['id']])->fetch(); $mehr = json_decode($x['mehr'], true) ?: [];
+    return ['art' => $art, 'id' => $id, 'fassung' => $x['fassung'], 'box' => $x['box'] ?? null, 'platz' => $x['platz'], 'auch' => $mehr['weitere_plaetze'] ?? [], 'zusatz' => $mehr['platz_zusatz'] ?? null];
+  }
+  /** Umräumen zurücknehmen. teile ist, was umraeumen als „vorher“ geantwortet hat. Alles oder nichts: Hat jemand eines davon inzwischen geändert, bleibt alles, wie es ist */
+  public function zurueckraeumen(array $d, array $ich): array {
+    $teile = $d['teile'] ?? null;
+    if (!is_array($teile) || !array_is_list($teile) || !$teile || count($teile) > 2000 || array_filter($teile, fn ($x) => !is_array($x))) nein(400, 'angabe', 'Eine Angabe ist nicht lesbar.');
+    return $this->b->auftrag($d, $ich, function (string $nr, int $stand) use ($teile) {
+      foreach ($teile as $x) {
+        $art = ($x['art'] ?? null) === 'box' ? 'box' : 'gegenstand'; $tabelle = $art === 'box' ? 'boxen' : 'gegenstaende'; $id = zahl($x['id'] ?? null) ?? 0;
+        if ($this->stelle($art, $id)['fassung'] !== zahl($x['fassung'] ?? null)) nein(409, 'veraltet', 'Das lässt sich nicht mehr zurücknehmen, denn jemand hat inzwischen etwas daran geändert. Räumt es bitte von Hand um.');
+        $auch = $x['auch'] ?? []; if (!is_array($auch) || !array_is_list($auch) || count($auch) > 60) nein(400, 'angabe', 'Eine Angabe ist nicht lesbar.');
+        $zusatz = Angaben::pruefen($art, ['platz_zusatz' => $x['zusatz'] ?? null]); $platz = $this->platz($x['platz'] ?? null);
+        $box = $art === 'gegenstand' && isset($x['box']) ? $this->box(zahl($x['box']) ?? 0) : null; if ($box) $platz = null;
+        $mehr = self::ergaenzt(frage($this->db, "SELECT mehr FROM $tabelle WHERE id = ?", [$id])->fetchColumn(), $zusatz + ($art === 'gegenstand' ? ['weitere_plaetze' => $platz === null ? null : (array_map(fn ($p) => $this->platz($p), $auch) ?: null)] : []));
+        frage($this->db, "UPDATE $tabelle SET " . ($art === 'box' ? '' : 'box = ' . ($box['id'] ?? 'NULL') . ', ') . 'platz = ?, mehr = ?, stand = ?, fassung = fassung + 1 WHERE id = ?', [$platz, $mehr, $stand, $id]);
+        $this->vermerken($art, $id, ['Umräumen zurückgenommen: → ' . ($box ? "Box „{$box['name']}“" : $this->platzName($platz))]);
+      }
+      return ['anzahl' => count($teile)];
     });
   }
 
@@ -454,12 +481,19 @@ final class Verwaltung {
       return ['ok' => true];
     });
   }
-  /** Meldung oder Wunsch erledigt, oder doch wieder offen */
+  const WUNSCH = ['offen', 'geplant', 'erledigt', 'abgelehnt'];
+  /** Meldung oder Wunsch erledigt, oder doch wieder offen. Ein Wunsch kann auch geplant oder abgelehnt sein und eine Notiz bekommen */
   public function erledigt(array $d, array $ich): array {
     $art = text($d, 'art'); $id = zahl($d['id'] ?? null) ?? 0; $offen = ($d['offen'] ?? false) === true;
     return $this->b->auftrag($d, $ich, function (string $nr, int $stand) use ($d, $art, $id, $offen) {
       $wann = $offen ? null : jetzt();
-      if ($art === 'wunsch') { $this->eintrag('wunsch', $id); $this->b->eintragErgaenzen('wunsch', $id, ['status' => $offen ? 'offen' : 'erledigt', 'erledigt_am' => $wann], $stand); return ['ok' => true]; }
+      if ($art === 'wunsch') {
+        $w = $this->eintrag('wunsch', $id); $status = $d['status'] ?? ($offen ? 'offen' : 'erledigt');
+        if (!in_array($status, self::WUNSCH, true)) nein(400, 'status', 'Diesen Zustand gibt es nicht.');
+        // Die Notiz steht mit dem Wunsch zusammen im verschlüsselten Teil. Deshalb darf ihn dazwischen niemand geändert haben
+        if (isset($d['geheim'])) { $this->fassung($d, $w['fassung']); frage($this->db, 'UPDATE eintraege SET geheim = ?, zu = ? WHERE art = ? AND id = ?', [$this->b->verschlossen($d['geheim']), $nr, 'wunsch', $id]); }
+        $this->b->eintragErgaenzen('wunsch', $id, ['status' => $status, 'erledigt_am' => in_array($status, ['erledigt', 'abgelehnt'], true) ? jetzt() : null], $stand); return ['ok' => true];
+      }
       $v = $art === 'meldung' ? frage($this->db, "SELECT mehr FROM vorgaenge WHERE id = ? AND art = 'rueckgabe' AND geheim IS NOT NULL", [$id])->fetchColumn() : false;
       if ($v === false) nein(404, 'gibt_es_nicht', 'Diese Meldung gibt es nicht mehr.');
       frage($this->db, 'UPDATE vorgaenge SET status = ?, mehr = ?, stand = ? WHERE id = ?', [$offen ? 'meldung_offen' : 'abgeschlossen', self::ergaenzt($v, ['erledigt_am' => $wann, 'schaden_erledigt' => $offen ? null : 1, 'wunsch_erledigt' => $offen ? null : 1]), $stand, $id]);

@@ -4,8 +4,10 @@ import type { Stil, Verweis } from '../abgleich/bestand.ts';
 import type { VAnleitung, VPackliste } from '../abgleich/verwaltung.ts';
 import { Anleitungsblatt, Anleitungskopf, Anleitungstext, BLATTFARBEN, ZEICHEN } from '../bausteine/Anleitungstext.tsx';
 import { drucken } from '../bausteine/drucken.ts';
-import { Chip, DateiFeld, Feld, Fenster, Kennzeichen, Knopf, Leer, Reiter, Rueckfrage, Steckbrief, Zaehler, Zeile } from '../bausteine/index.tsx';
+import { Chip, DateiFeld, Feld, Fenster, Hinweis, Kennzeichen, Knopf, Leer, Reiter, Rueckfrage, Steckbrief, Zaehler, Zeile } from '../bausteine/index.tsx';
 import { foto, symbolVon, useScan } from '../kiosk/gemeinsam.tsx';
+import { absender, Packblatt } from './Druckblaetter.tsx';
+import { packzeilen } from './Packliste.ts';
 import { fotoHochladen, Kameraknopf, mehrzahl, passt, Tippt, useGemeinsam, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
 
 /** Boxen und Gegenstände zusammenstellen, per Suche oder Scan */
@@ -23,14 +25,15 @@ const strittigerVerweis = (r: Rahmen, k = '') => { const [typ, id] = k.split(':'
 const verweisName = (r: Rahmen, x: Verweis) => (x.typ === 'box' ? r.v.lage.boxen.get(x.id)?.name : r.v.gegenstaende.find((g) => g.id === x.id)?.name) ?? 'gibt es nicht mehr';
 
 export function Packlisten({ r }: { r: Rahmen }) {
-  const { v } = r; const tun = useTun(r.sitzung); const [wahl, setWahl] = useState(r.ziel?.art === 'packliste' ? Number(r.ziel.id) : null); const [offen, setOffen] = useState<VPackliste | 'neu' | null>(null); const [frage, setFrage] = useState(false); const p = v.packlisten.find((x) => x.id === wahl);
+  const { v } = r; const tun = useTun(r.sitzung); const [wahl, setWahl] = useState(r.ziel?.art === 'packliste' ? Number(r.ziel.id) : null); const [offen, setOffen] = useState<VPackliste | 'neu' | null>(null); const [frage, setFrage] = useState(false); const p = v.packlisten.find((x) => x.id === wahl); const drin = packzeilen(v, p?.eintraege); const fehlt = drin.filter((x) => x.fehlt).length;
+  const blatt = () => tun.los(async () => drucken(<Packblatt a={await absender(v, r.sitzung)} name={p!.name} beschreibung={p!.beschreibung} code={p!.barcode} zeilen={drin} />));
   const loeschen = () => { setFrage(false); void tun.los(async () => { await tun.senden('POST loeschen', { art: 'packliste', id: p!.id, fassung: p!.fassung }); setWahl(null); return `Die Packliste „${p!.name}“ ist gelöscht.`; }); };
   return <VSeite r={r} tun={tun} titel="Packlisten" text="Für Anlässe, die immer wiederkommen: ein Scan, und alles ist dabei." oben={<Knopf art="tat" onClick={() => setOffen('neu')}>Neue Packliste</Knopf>} fenster={<>
     {offen && <PacklisteFenster r={r} p={offen === 'neu' ? null : offen} zu={(id) => { setOffen(null); if (id) { setWahl(id); tun.setGut('Gespeichert.'); } }} />}
     {frage && p && <Rueckfrage titel={`Packliste „${p.name}“ löschen?`} text="Die Boxen und Gegenstände bleiben, nur die Liste ist weg." ok="Packliste löschen" gefahr zu={() => setFrage(false)} ja={loeschen} />}</>}>
     {v.packlisten.length ? <div class="spalten"><div class="liste">{v.packlisten.map((x) => <Zeile key={x.id} symbol="liste" titel={x.name} text={x.beschreibung} aktiv={x.id === wahl} onClick={() => setWahl(x.id)} rechts={<Kennzeichen>{mehrzahl(x.eintraege?.length ?? 0, 'Teil', 'Teile')}</Kennzeichen>} />)}</div>
-      {p ? <section class="karte"><h2>{p.name}</h2><div class="liste">{p.beschreibung && <p class="absatz">{p.beschreibung}</p>}<Steckbrief zeilen={[['Barcode', p.barcode ?? 'keiner']]} />{p.eintraege?.map((x) => <Zeile key={`${x.typ}${x.id}`} symbol={x.typ === 'box' ? 'box' : 'teil'} titel={verweisName(r, x)} text={x.typ === 'box' ? 'ganze Box' : `${x.menge ?? 1} Stück`} />)}</div>
-        <div class="reihe unten"><Knopf dehnen onClick={() => setOffen(p)}>Bearbeiten</Knopf><Knopf dehnen onClick={() => r.wahl('etiketten', { art: 'etikett', id: `p${p.id}` })}>Etikett drucken</Knopf><Knopf dehnen aus={tun.laeuft} onClick={() => setFrage(true)}>Löschen</Knopf></div></section> : <Tippt was="eine Packliste" />}</div> : <Leer symbol="liste" titel="Noch keine Packlisten"><p>Zum Beispiel „Sommerfest“ mit Pavillon, Bänken und Spielekiste.</p></Leer>}
+      {p ? <section class="karte"><h2>{p.name}</h2><div class="liste">{p.beschreibung && <p class="absatz">{p.beschreibung}</p>}{!!drin.length && (fehlt ? <Hinweis art="achtung">Gerade ist nicht alles da: Bei {mehrzahl(fehlt, 'Teil', 'Teilen')} fehlt etwas.</Hinweis> : <Hinweis art="gut">Gerade ist alles da.</Hinweis>)}<Steckbrief zeilen={[['Barcode', p.barcode ?? 'keiner']]} />{drin.map((x) => <Zeile key={x.key} symbol={x.typ === 'box' ? 'box' : 'teil'} titel={x.name} text={[x.typ === 'box' ? 'ganze Box' : `${x.menge} Stück`, x.fehlt && (x.typ === 'box' ? `es fehlt: ${x.fehlt}` : x.fehlt)].filter(Boolean).join(' · ')} rechts={x.fehlt ? <Kennzeichen art="achtung">fehlt</Kennzeichen> : <Kennzeichen art="gut">da</Kennzeichen>} />)}</div>
+        <div class="reihe unten"><Knopf dehnen onClick={() => setOffen(p)}>Bearbeiten</Knopf><Knopf dehnen aus={!drin.length || tun.laeuft} onClick={() => void blatt()}>Packliste drucken</Knopf><Knopf dehnen onClick={() => r.wahl('etiketten', { art: 'etikett', id: `p${p.id}` })}>Etikett drucken</Knopf><Knopf dehnen aus={tun.laeuft} onClick={() => setFrage(true)}>Löschen</Knopf></div></section> : <Tippt was="eine Packliste" />}</div> : <Leer symbol="liste" titel="Noch keine Packlisten"><p>Zum Beispiel „Sommerfest“ mit Pavillon, Bänken und Spielekiste.</p></Leer>}
   </VSeite>;
 }
 function PacklisteFenster({ r, p, zu }: { r: Rahmen; p: VPackliste | null; zu: (id?: number) => void }) {

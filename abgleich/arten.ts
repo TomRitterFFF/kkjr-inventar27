@@ -7,7 +7,7 @@ export interface Gegenstand {
   unterwegs: boolean; gesperrt: boolean; verbrauch: boolean; art: string | null; fsk: number; hex: string | null; /** Nur bei Spraydosen: Marke, Linie, Farbnummer, Farbname */ dose?: Dosenangabe | null; autoren: string | null; fassung: number; geloescht: boolean;
 }
 export interface Box { id: number; code: string; name: string; platz: string | null; zusatz?: string | null; foto: string | null; fassung: number; geloescht: boolean }
-export interface Position { id: number; gegenstand: number | null; name: string; menge: number; menge_zurueck: number }
+export interface Position { id: number; gegenstand: number | null; name: string; menge: number; menge_zurueck: number; /** nur im Verlauf bei Rückgaben */ verbraucht?: number | null }
 /** Nummern unter 0: von diesem Gerät, noch nicht übertragen. boxen: ganze Boxen, nicht_dabei: was darin schon beim Ausleihen fehlte */
 export interface Ausleihe { id: number; auftrag: string; datum: string; status: string; rueckgabe_geplant: string | null; geheim: string | null; positionen: Position[]; boxen?: number[]; nicht_dabei?: Fehlteil[] }
 export interface Eintrag { art: 'packliste' | 'anleitung' | 'vormerkung' | 'klaerung'; id: number; inhalt: string; geheim: string | null; zu: string | null; fassung: number; geloescht: boolean }

@@ -106,6 +106,7 @@ final class Schnittstelle {
       case 'GET v1/inventurbericht': $z->ich('team'); json(200, $v()->inventurbericht());
       case 'POST v1/zuordnen': $ich = $z->ich('team'); json(200, $v()->zuordnen(angaben(['auftrag', 'mittelgeber', 'boxen', 'gegenstaende']), $ich));
       case 'POST v1/umraeumen': $ich = $z->ich('team'); json(200, $v()->umraeumen(angaben(['auftrag', 'platz', 'wie', 'box', 'boxen', 'gegenstaende']), $ich));
+      case 'POST v1/zurueckraeumen': $ich = $z->ich('team'); json(200, $v()->zurueckraeumen(angaben(['auftrag', 'teile']), $ich));
       case 'POST v1/loeschen': $ich = $z->ich('team'); json(200, $v()->loeschen(angaben(['auftrag', 'art', 'id', 'fassung']), $ich));
       case 'POST v1/etikettiert': $ich = $z->ich('team'); json(200, $v()->etikettiert(angaben(['auftrag', 'boxen', 'gegenstaende', 'packlisten']), $ich));
       case 'POST v1/absagen': $ich = $z->ich('team'); json(200, $v()->absagen(angaben(['auftrag', 'vormerkung', 'grund']), $ich));
@@ -113,7 +114,7 @@ final class Schnittstelle {
       case 'POST v1/gruppen': $ich = $z->ich('team'); json(201, $u()->gruppeSpeichern(null, angaben(['auftrag', 'kennwert', 'geheim']), $ich));
       case 'PUT v1/gruppen/*': $ich = $z->ich('team'); json(200, $u()->gruppeSpeichern((int) $ziel, angaben(['auftrag', 'fassung', 'geheim', 'gesperrt']), $ich));
       case 'POST v1/verlaengern': $ich = $z->ich('team'); json(200, $v()->verlaengern(angaben(['auftrag', 'vorgang', 'bis']), $ich));
-      case 'POST v1/erledigt': $ich = $z->ich('team'); json(200, $v()->erledigt(angaben(['auftrag', 'art', 'id', 'offen', 'ziele', 'geheim']), $ich));
+      case 'POST v1/erledigt': $ich = $z->ich('team'); json(200, $v()->erledigt(angaben(['auftrag', 'art', 'id', 'offen', 'status', 'fassung', 'ziele', 'geheim']), $ich));
       case 'POST v1/notieren': $ich = $z->ich('team'); json(201, $v()->notieren(angaben(['auftrag', 'typ', 'ziele', 'geheim']), $ich));
       case 'POST v1/auffuellen': $ich = $z->ich('team'); json(200, $v()->auffuellen(angaben(['auftrag', 'gegenstaende']), $ich));
       case 'POST v1/geklaert/*': $ich = $z->ich('team'); json(200, $b()->geklaert((int) $ziel, angaben(['auftrag']), $ich));

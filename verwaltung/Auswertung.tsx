@@ -12,8 +12,8 @@ import { alsTabelle, type Zelle } from '../kern/tabelle.ts';
 import { mindestVorschlag, type Verbrauch } from '../kern/vorrat.ts';
 import { tag } from '../kiosk/gemeinsam.tsx';
 import { Auffuellen } from './Auffuellen.tsx';
-import { absender, bezahltVon, gruppe, Inventarblatt, type Akte } from './Druckblaetter.tsx';
-import { datum, euro, mehrzahl, nachkaufen, nameVon, pruefungen, Tippt, useGemeinsam, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
+import { absender, bezahltVon, gruppe, Inventarblatt, listeDrucken, type Akte } from './Druckblaetter.tsx';
+import { bindungEndet, datum, euro, mehrzahl, nachkaufen, nameVon, pruefungen, Tippt, useGemeinsam, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
 
 type Teil = { r: Rahmen; oben: preact.ComponentChildren };
 export function Auswertung({ r }: { r: Rahmen }) {
@@ -41,7 +41,6 @@ function Statistik({ r, oben }: Teil) {
   </VSeite>;
 }
 
-const listeDrucken = (titel: string, kopf: string[], zeilen: Zelle[][]) => void drucken(<div class="blatt"><h1>{titel}</h1><p>Stand {datum(tag(0))}</p><table><thead><tr>{kopf.map((k) => <th key={k}>{k}</th>)}</tr></thead><tbody>{zeilen.map((z, i) => <tr key={i}>{z.map((x, j) => <td key={j}>{typeof x === 'number' ? x.toLocaleString('de-DE') : x}</td>)}</tr>)}</tbody></table></div>, `A4 ${kopf.length > 6 ? 'landscape' : 'portrait'}; margin: 12mm`);
 
 /** Was unter dem Mindestbestand liegt. Bei Spraydosen mit Farb- und Artikelnummer, damit man sie gleich bestellen kann. Verschickt wird nichts */
 function Nachkaufen({ r, oben }: Teil) {
@@ -91,8 +90,8 @@ function Geber({ r, oben }: Teil) {
   return <VSeite r={r} tun={tun} titel="Auswertung" text="Wer hat was bezahlt? Für Verwendungsnachweise und die Etiketten." oben={<Knopf art="tat" onClick={() => setOffen('neu')}>Neuer Mittelgeber</Knopf>} fenster={<>
     {offen && <GeberFenster r={r} m={offen === 'neu' ? null : offen} akte={offen === 'neu' ? undefined : akten.get(offen.zu)} zu={(id) => { setOffen(null); if (id) { setWahl(id); tun.setGut('Gespeichert.'); } }} />}
     {frage && m && <Rueckfrage titel={`„${m.name}“ löschen?`} text="Geht nur, wenn dem Mittelgeber nichts mehr zugeordnet ist." ok="Mittelgeber löschen" gefahr zu={() => setFrage(false)} ja={loeschen} />}</>}>{oben}
-    {v.mittelgeber.length ? <div class="spalten"><div class="liste">{v.mittelgeber.map((x) => <Zeile key={x.id} symbol="info" titel={[x.name, x.jahr].filter(Boolean).join(', ')} text={x.zweckbindung_bis && `Zweckbindung bis ${datum(x.zweckbindung_bis)}`} aktiv={x.id === wahl} onClick={() => setWahl(x.id)} rechts={<Kennzeichen>{mehrzahl(dinge(x.id).length, 'Gegenstand', 'Gegenstände')}</Kennzeichen>} />)}</div>
-      {m ? <Karte><h2>{m.name}</h2><div class="liste"><Steckbrief zeilen={([['Jahr', m.jahr], ['Zweckbindung bis', m.zweckbindung_bis && datum(m.zweckbindung_bis)], ['Projekt', akte?.projekt], ['Aktenzeichen', akte?.aktenzeichen], ['Ansprechpartner/in', akte?.ansprechpartner], ['Wert zusammen', euro(wert(m.id))]] as [string, string | undefined][]).filter((z): z is [string, string] => !!z[1])} />{akte?.anmerkungen && <p class="absatz"><b>Anmerkungen:</b> {akte.anmerkungen}</p>}{hier.map((g) => <Zeile key={g.id} symbol="teil" titel={g.name} text={[mehrzahl(g.gesamtzahl, 'Stück', 'Stück'), g.mehr.preis && euro(g.mehr.preis * g.gesamtzahl)].filter(Boolean).join(' · ')} onClick={() => r.wahl('gegenstaende', { art: 'gegenstand', id: g.id })} />)}</div>
+    {v.mittelgeber.length ? <div class="spalten"><div class="liste">{v.mittelgeber.map((x) => <Zeile key={x.id} symbol="info" titel={[x.name, x.jahr].filter(Boolean).join(', ')} text={x.zweckbindung_bis && `Zweckbindung ${x.zweckbindung_bis < tag(0) ? 'war bis' : 'bis'} ${datum(x.zweckbindung_bis)}`} aktiv={x.id === wahl} onClick={() => setWahl(x.id)} rechts={bindungEndet(x, 180) ? <Kennzeichen art="achtung">endet bald</Kennzeichen> : <Kennzeichen>{mehrzahl(dinge(x.id).length, 'Gegenstand', 'Gegenstände')}</Kennzeichen>} />)}</div>
+      {m ? <Karte><h2>{m.name}</h2><div class="liste">{bindungEndet(m, 180) && <Hinweis art="achtung">Die Zweckbindung endet am {datum(m.zweckbindung_bis)}. Bis dahin darf nichts davon verkauft oder weggegeben werden.</Hinweis>}<Steckbrief zeilen={([['Jahr', m.jahr], ['Zweckbindung bis', m.zweckbindung_bis && datum(m.zweckbindung_bis)], ['Projekt', akte?.projekt], ['Aktenzeichen', akte?.aktenzeichen], ['Ansprechpartner/in', akte?.ansprechpartner], ['Wert zusammen', euro(wert(m.id))]] as [string, string | undefined][]).filter((z): z is [string, string] => !!z[1])} />{akte?.anmerkungen && <p class="absatz"><b>Anmerkungen:</b> {akte.anmerkungen}</p>}{hier.map((g) => <Zeile key={g.id} symbol="teil" titel={g.name} text={[mehrzahl(g.gesamtzahl, 'Stück', 'Stück'), g.mehr.preis && euro(g.mehr.preis * g.gesamtzahl)].filter(Boolean).join(' · ')} onClick={() => r.wahl('gegenstaende', { art: 'gegenstand', id: g.id })} />)}</div>
         <div class="reihe unten"><Knopf dehnen onClick={() => setOffen(m)}>Bearbeiten</Knopf><Knopf dehnen aus={!hier.length} onClick={() => void liste()}>Liste drucken</Knopf><Knopf dehnen aus={!hier.length} onClick={() => speichern(dateiname('Mittelgeber', 'csv'), alsTabelle(['Gegenstand', 'Barcode', 'Anzahl', 'Gekauft', 'Preis je Stück', 'Zusammen'], hier.map((g) => [g.name, g.code, g.gesamtzahl, g.mehr.anschaffung && datum(g.mehr.anschaffung), g.mehr.preis, g.mehr.preis && g.mehr.preis * g.gesamtzahl])))}>Tabelle speichern</Knopf><Knopf dehnen aus={tun.laeuft} onClick={() => setFrage(true)}>Löschen</Knopf></div></Karte> : <Tippt was="einen Mittelgeber" />}</div> : <Leer symbol="info" titel="Noch keine Mittelgeber"><p>Legt an, wer etwas gefördert hat. Danach lässt er sich bei Boxen und Gegenständen auswählen.</p></Leer>}
   </VSeite>;
 }

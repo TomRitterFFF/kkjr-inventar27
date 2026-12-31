@@ -60,6 +60,30 @@ describe('Bestand verwalten', () => {
     const ohne = (await tu(team, 'POST v1/gegenstaende', { name: 'Eimer', code: 'neu', platz: 'O:o1' })).o.gegenstand; await tu(team, 'POST v1/umraeumen', { platz: 'R:A:1', gegenstaende: [ohne.id] }); expect(await mehr('gegenstaende', ohne.id)).toEqual({});
     for (const [art, id] of [['box', b.id], ['gegenstand', g.id], ['gegenstand', ohne.id]] as const) await tu(team, 'POST v1/loeschen', { art, id, fassung: (await verwaltung())[art === 'box' ? 'boxen' : 'gegenstaende'].find((x: any) => x.id === id).fassung });
   });
+  test('Umräumen zurücknehmen: alles wieder am alten Platz, aber nur solange niemand etwas geändert hat', async () => {
+    const neu = async (d: object) => (await tu(team, 'POST v1/gegenstaende', { code: 'neu', ...d })).o.gegenstand; const b = (await tu(team, 'POST v1/boxen', { name: 'Rückkiste', platz: 'R:A:2', mehr: { platz_zusatz: 'links hinten' } })).o.box;
+    const [inBox, amPlatz, schonDa] = [await neu({ name: 'Rück 1', box: b.id }), await neu({ name: 'Rück 2', platz: 'R:A:1', mehr: { platz_zusatz: 'ganz oben' } }), await neu({ name: 'Rück 3', platz: 'O:o1' })];
+    const lage = async () => { const x = await bestand(); const g = (id: number) => { const y = x.gegenstaende.find((z: any) => z.id === id); return [y.box, y.platz, y.zusatz]; }; const k = x.boxen.find((z: any) => z.id === b.id); return [g(inBox.id), g(amPlatz.id), g(schonDa.id), [k.platz, k.zusatz]]; };
+    const vorher = await lage(); const a = (await tu(team, 'POST v1/umraeumen', { platz: 'O:o1', boxen: [b.id], gegenstaende: [inBox.id, amPlatz.id, schonDa.id] })).o; expect(await lage()).toEqual([[null, 'O:o1', null], [null, 'O:o1', null], [null, 'O:o1', null], ['O:o1', null]]);
+    expect((await tu(tablet, 'POST v1/zurueckraeumen', { teile: a.vorher })).s).toBe(403); expect((await tu(team, 'POST v1/zurueckraeumen', { teile: [] })).s).toBe(400);
+    expect(await tu(team, 'POST v1/zurueckraeumen', { teile: a.vorher })).toMatchObject({ s: 200 }); expect(await lage()).toEqual(vorher);
+    expect((await team.ruf(`GET v1/historie?art=gegenstand&id=${inBox.id}`)).o.historie[0].was).toBe('Umräumen zurückgenommen: → Box „Rückkiste“');
+    expect(await tu(team, 'POST v1/zurueckraeumen', { teile: a.vorher })).toMatchObject({ s: 409, o: { art: 'veraltet' } }); // zweimal geht nicht
+    const c = (await tu(team, 'POST v1/umraeumen', { platz: 'R:A:3', gegenstaende: [inBox.id, amPlatz.id] })).o; const g = (await bestand()).gegenstaende.find((x: any) => x.id === amPlatz.id); await tu(team, `PUT v1/gegenstaende/${g.id}`, { fassung: g.fassung, name: 'Rück 2 neu' });
+    expect((await tu(team, 'POST v1/zurueckraeumen', { teile: c.vorher })).s).toBe(409); expect((await lage())[0]).toEqual([null, 'R:A:3', null]); // alles oder nichts
+    for (const id of [inBox.id, amPlatz.id, schonDa.id]) await tu(team, 'POST v1/loeschen', { art: 'gegenstand', id, fassung: (await verwaltung()).gegenstaende.find((x: any) => x.id === id).fassung });
+    await tu(team, 'POST v1/loeschen', { art: 'box', id: b.id, fassung: (await verwaltung()).boxen.find((x: any) => x.id === b.id).fassung });
+  });
+  test('Ein Wunsch wird geplant oder abgelehnt und bekommt eine Notiz, die nur mit Schlüssel lesbar ist', async () => {
+    const nr = auftrag(); const { wunsch } = (await tablet.ruf('POST v1/wuensche', { auftrag: nr, art: 'buch', geheim: await S.verschliessen({ text: 'Mehr Comics' }, schloss, nr) })).o; const w = async () => (await verwaltung()).eintraege.find((x: any) => x.art === 'wunsch' && x.id === wunsch); const stand = async () => JSON.parse((await w()).inhalt);
+    expect((await tu(team, 'POST v1/erledigt', { art: 'wunsch', id: wunsch, status: 'vielleicht' })).s).toBe(400);
+    expect((await tu(team, 'POST v1/erledigt', { art: 'wunsch', id: wunsch, status: 'geplant' })).s).toBe(200); expect(await stand()).toMatchObject({ status: 'geplant', erledigt_am: null });
+    const alt = await w(); const mit = async (fassung: number) => { const n = auftrag(); return team.ruf('POST v1/erledigt', { auftrag: n, art: 'wunsch', id: wunsch, status: 'abgelehnt', fassung, geheim: await S.verschliessen({ text: 'Mehr Comics', notiz: 'zu teuer' }, schloss, n) }); };
+    expect(await mit(alt.fassung - 1)).toMatchObject({ s: 409, o: { art: 'veraltet' } }); expect((await mit(alt.fassung)).s).toBe(200);
+    const jetzt = await w(); expect((await stand()).status).toBe('abgelehnt'); expect((await stand()).erledigt_am).toBeTruthy(); expect(jetzt.zu).not.toBe(alt.zu); expect(jetzt.inhalt).not.toContain('teuer');
+    expect((await tu(team, 'POST v1/erledigt', { art: 'wunsch', id: wunsch, status: 'offen', geheim: 'zu teuer', fassung: jetzt.fassung })).s).toBe(400);
+    await tu(team, 'POST v1/loeschen', { art: 'wunsch', id: wunsch, fassung: jetzt.fassung });
+  });
   test('Ob Ebene 1 oben oder unten ist, bleibt gespeichert', async () => {
     const lager = async () => { const l = (await verwaltung()).einstellungen.find((e: any) => e.name === 'lager'); return { fassung: l.fassung, inhalt: JSON.parse(l.inhalt) }; }; const vorher = await lager();
     expect((await tu(team, 'PUT v1/einstellungen', { name: 'lager', ...vorher, inhalt: { ...vorher.inhalt, ebene1: 'oben' } })).s).toBe(200); expect((await lager()).inhalt.ebene1).toBe('oben');
@@ -175,6 +199,7 @@ describe('Mails ans Team', () => {
     const t = mailText(); expect(t.match(/^To: /gm)).toHaveLength(1);
     expect(t).toContain('To: team@example.org'); expect(t).toContain('1 neue Meldung'); expect(t).not.toMatch(/Muster|gerissen|Trommel/);
     const m = (await verwaltung()).meldungen; expect(m).toHaveLength(1);
+    const nur = async (n: string) => (await team.ruf(`GET v1/verlauf?nur=${n}`)).o.vorgaenge; expect((await nur('meldung')).map((x: any) => x.id)).toEqual([m[0].id]); expect((await nur('ausleihe')).every((x: any) => x.art === 'ausleihe')).toBe(true); expect((await nur('rueckgabe')).every((x: any) => x.art === 'rueckgabe')).toBe(true); expect((await nur('verbrauch')).every((x: any) => x.positionen.some((p: any) => p.verbraucht))).toBe(true);
     expect((await tu(team, 'POST v1/erledigt', { art: 'meldung', id: m[0].id })).s).toBe(200); expect((await verwaltung()).meldungen).toEqual([]);
   });
 });
