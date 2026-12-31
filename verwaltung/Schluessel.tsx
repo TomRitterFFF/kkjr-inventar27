@@ -26,11 +26,11 @@ export function SchluesselWechsel({ sitzung, zu }: { sitzung: Sitzung; zu: () =>
     setLaeuft('');
   };
   const oben = <Schritte aktiv={schritt} namen={NAMEN} />;
-  if (schritt === 4) return <Seite bereich="verwaltung" mitte={oben}><Geschafft titel="Der Schlüssel ist gewechselt" text="Alle Namen sind neu verschlüsselt, alle anderen Geräte sind abgemeldet."><Karte schmal>
+  if (schritt === 4) return <Seite hilfe={null} bereich="verwaltung" mitte={oben}><Geschafft titel="Der Schlüssel ist gewechselt" text="Alle Namen sind neu verschlüsselt, alle anderen Geräte sind abgemeldet."><Karte schmal>
     <ol class="absatz"><li>Gebt unter „Zugänge“ allen, die Namen sehen dürfen, ein <b>neues Passwort</b>. Vorher können sie sich nicht anmelden.</li><li>Meldet die Tablets neu an. Was dort noch wartet, wird danach von selbst übertragen.</li><li>Schreibt auf den alten Zettel „alt, bis heute“ und hebt ihn auf: Ältere Sicherungsdateien brauchen ihn auf einem neuen Server.</li><li>Könnt ihr von unterwegs reservieren? Dann tragt unter „Von unterwegs“ den neuen Schlüssel ein, wie es dort steht.</li></ol>
     {!!unlesbar && <Hinweis art="achtung">{unlesbar === 1 ? 'Eine verschlüsselte Angabe ließ' : `${unlesbar} verschlüsselte Angaben ließen`} sich schon vorher nicht öffnen und {unlesbar === 1 ? 'blieb' : 'blieben'}, wie sie {unlesbar === 1 ? 'war' : 'waren'}.</Hinweis>}</Karte>
     <Knopf art="haupt" symbolRechts="weiter" onClick={() => location.reload()}>Zur Übersicht</Knopf></Geschafft></Seite>;
-  return <Seite bereich="verwaltung" links={<Knopf symbol="x" aus={!!laeuft || ungewiss} onClick={zu}>Abbrechen</Knopf>} mitte={oben} fuss={<>
+  return <Seite hilfe="schluessel" bereich="verwaltung" links={<Knopf symbol="x" aus={!!laeuft || ungewiss} onClick={zu}>Abbrechen</Knopf>} mitte={oben} fuss={<>
     {schritt > 1 ? <Knopf symbol="zurueck" aus={!!laeuft || ungewiss} onClick={() => { setFehler(''); setSchritt(schritt - 1); }}>Zurück</Knopf> : <span />}<span class="leise">{laeuft}</span>
     {ungewiss ? <Knopf art="haupt" onClick={() => location.reload()}>Neu anmelden</Knopf> : <Knopf art="haupt" aus={!!laeuft} symbolRechts="weiter" onClick={weiter}>{schritt === 3 ? 'Schlüssel wechseln' : 'Weiter'}</Knopf>}</>}>
     <Karte schmal>

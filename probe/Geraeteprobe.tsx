@@ -27,7 +27,7 @@ export function Geraeteprobe({ angemeldet }: { angemeldet: boolean }) {
   const starten = () => { probeAendern((q) => ({ ...q, lauf: beginnen(Date.now()) })); setWahl('lauf'); void lebenszeichen(); };
   const naechstes = TEILE.find((t) => !p.teile[t]);
   return (
-    <Seite links={<Knopf symbol="zurueck" onClick={() => { location.hash = ''; }}>Zurück</Knopf>} mitte={<b class="gross">Geräteprobe</b>} rechts={<Marke />}
+    <Seite hilfe="geraeteprobe" links={<Knopf symbol="zurueck" onClick={() => { location.hash = ''; }}>Zurück</Knopf>} mitte={<b class="gross">Geräteprobe</b>} rechts={<Marke />}
       fuss={<><Knopf onClick={() => setFrage(true)}>Von vorn beginnen</Knopf><span class="leise">{fertig} von {TEILE.length} geprüft</span>
         {p.lauf ? <Knopf symbol="kalender" aus={wahl === 'lauf'} onClick={() => setWahl('lauf')}>Dauerlauf ansehen</Knopf> : naechstes ? <Knopf symbolRechts="weiter" aus={wahl === naechstes} onClick={() => setWahl(naechstes)}>Nächste Prüfung</Knopf> : <Knopf art="haupt" symbol="kalender" onClick={starten}>Dauerlauf starten</Knopf>}</>}>
       <div class="spalten"><div class="liste">

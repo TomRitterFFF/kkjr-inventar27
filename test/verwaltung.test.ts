@@ -157,6 +157,12 @@ test('Inventur mit Platz: eine Ebene, was woanders lag, wird auf Wunsch umgeräu
   await scannen(l, 'BOX-0003'); await l.locator('.steckbrief', { hasText: 'Regal A · Ebene 3' }).waitFor(); await scannen(l, 'ART-0004'); await l.locator('.steckbrief', { hasText: 'Regal A · Ebene 2' }).waitFor(); // nicht angetippt, also nicht geändert
 }, 60000);
 
+test('Hinter dem „?“ steht auf jeder Seite eine Hilfe', async () => {
+  const namen = await l.locator('.menue .punkte button').evaluateAll((x) => x.map((b) => [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim())); const titel = new Set<string>(); expect(namen.length).toBeGreaterThan(16);
+  for (const n of namen.filter((x) => !['Abmelden', 'Baukasten'].includes(x))) { await menue(l, n); await knopf(l, 'Hilfe').click(); const f = l.getByRole('dialog'); titel.add((await f.locator('h2').textContent())!); expect(await f.locator('dt').count(), n).toBeGreaterThan(1); if (n !== 'Von unterwegs') await seite(l, `hilfe-${n.toLowerCase().replace(/[^a-z]/g, '')}`); /* dort fehlt hier der Schlüssel, die Karte zum Einrichten braucht dann Platz; geprüft wird die Seite in unterwegs.test.ts */ await f.getByRole('button', { name: 'Schließen' }).click(); await f.waitFor({ state: 'detached' }); }
+  expect(titel.size).toBe(namen.length - 2); await menue(l, 'Einstellungen'); await reiter(l, 'Töne'); await seite(l, 'toene'); await knopf(l, 'Aus').click(); expect(await l.evaluate(() => localStorage.getItem('toene'))).toBe('aus'); await knopf(l, 'An').click();
+}, 60000);
+
 test('Mittelgeber vielen auf einmal zuordnen', async () => {
   await menue(l, 'Gegenstände'); await knopf(l, 'Mehrere auswählen').click(); await l.getByText('Noch nichts ausgewählt').waitFor(); for (const n of ['Beamer', 'Fußball']) await l.getByRole('button', { name: new RegExp(`^${n}`) }).click(); await l.getByLabel('Gegenstand suchen').fill('Frisbee'); await knopf(l, 'Alle 1 aus der Liste anhaken').click(); await l.getByText('3 Gegenstände ausgewählt').waitFor(); await l.getByLabel('Gegenstand suchen').fill(''); await seite(l, 'mehrere');
   await knopf(l, 'Mittelgeber zuordnen').click(); await l.getByLabel('Wer hat das bezahlt?').selectOption('keiner'); await l.getByText('Bei einem davon steht ein Mittelgeber. Der Eintrag wird entfernt.').waitFor(); await seite(l, 'zuordnen'); await l.getByLabel('Wer hat das bezahlt?').selectOption({ label: 'Beispiel-Stiftung, 2023' }); await knopf(l, 'Zuordnen').click(); await gut(l, '3 Gegenstände zugeordnet: Beispiel-Stiftung.');

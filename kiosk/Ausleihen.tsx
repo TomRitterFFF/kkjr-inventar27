@@ -174,7 +174,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
   };
 
   if (fertig) return (
-    <Seite bereich={vormerken ? 'stoebern' : undefined} mitte={<Schritte aktiv={4} />}><Geschafft titel={vormerken ? 'Ist vorgemerkt!' : 'Viel Spaß damit!'} text={vormerken ? `Hol es ${von === bis ? `am ${schoen(von)}` : `ab ${schoen(von)}`} hier ab.` : `${stueck(gesamt)} ausgeliehen. Bring ${gesamt === 1 ? 'es' : 'alles'} bitte bis ${schoen(bis)} zurück.`}>
+    <Seite hilfe={null} bereich={vormerken ? 'stoebern' : undefined} mitte={<Schritte aktiv={4} />}><Geschafft titel={vormerken ? 'Ist vorgemerkt!' : 'Viel Spaß damit!'} text={vormerken ? `Hol es ${von === bis ? `am ${schoen(von)}` : `ab ${schoen(von)}`} hier ab.` : `${stueck(gesamt)} ausgeliehen. Bring ${gesamt === 1 ? 'es' : 'alles'} bitte bis ${schoen(bis)} zurück.`}>
       {fertig.papier && <Hinweis rechts={<Knopf symbol="druck" onClick={() => void drucken(<Vertragsblatt {...fertig.papier!} />)}>Noch einmal drucken</Knopf>}>Unterschreib bitte noch den Leihvertrag aus dem Drucker und gib ihn dem Team.</Hinweis>}
       {!fertig.gebucht && <Hinweis art="achtung">{NOCH_NICHT}</Hinweis>}
       <FertigKnopf zurStartseite={zurStartseite} sekunden={vormerken ? ZEITEN.fertig : ZEITEN.fertigMitCode}>{!vormerken && <><QrCode name="Code für deinen Kalender" text={fertig.termin} /><p>Mit dem Handy abfotografieren: Der Rückgabetag kommt in deinen Kalender.</p></>}</FertigKnopf></Geschafft></Seite>
@@ -186,7 +186,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
   const chip = (text: string, an: boolean, tun: () => void) => <Chip key={text} an={an} onClick={() => { setFehler(''); tun(); }}>{text}</Chip>;
   const dorthin = wegZu(lage.plan, lage.lager, liste.flatMap((g) => faecherVon(g, lage, true).map((platz) => ({ platz, name: g.name, hex: g.hex }))));
   return (
-    <Seite bereich={vormerken ? 'stoebern' : undefined} links={<Knopf symbol="x" aus={laeuft || !!offen} onClick={() => (gesamt ? setVerwerfen(true) : zurStartseite())}>Abbrechen</Knopf>} mitte={<Schritte aktiv={schritt} />} fuss={<>
+    <Seite hilfe={schritt === 1 ? 'auswahl' : schritt === 2 ? 'angaben' : vormerken ? 'vormerkenPruefen' : 'einpacken'} bereich={vormerken ? 'stoebern' : undefined} links={<Knopf symbol="x" aus={laeuft || !!offen} onClick={() => (gesamt ? setVerwerfen(true) : zurStartseite())}>Abbrechen</Knopf>} mitte={<Schritte aktiv={schritt} />} fuss={<>
       {schritt > 1 ? <Knopf symbol="zurueck" aus={laeuft || !!offen} onClick={() => { setFehler(''); setMeldung(''); setSchritt(schritt - 1); }}>Zurück</Knopf> : <span />}
       <span class="leise">{laeuft ? 'Wird gespeichert …' : schritt === 1 && gesamt ? `${stueck(gesamt)} ausgewählt` : ''}</span>
       {schritt < 3 ? <Knopf art="haupt" symbolRechts="weiter" aus={!gesamt || ohneSchluessel} onClick={weiter}>Weiter</Knopf> : <Knopf art="haupt" symbol="ok" aus={laeuft} onClick={() => void abschliessen()}>{offen ? 'Noch einmal versuchen' : vormerken ? 'Jetzt vormerken' : 'Ausleihe abschließen'}</Knopf>}</>}>

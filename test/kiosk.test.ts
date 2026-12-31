@@ -46,6 +46,11 @@ beforeAll(async () => {
 });
 afterAll(async () => { const p = [...(u?.probleme ?? []), ...(u?.php.probleme() ?? [])]; await u?.ende(); expect(p).toEqual([]); });
 
+test('Hilfe auf jeder Seite, auch mitten im Ablauf geht dabei nichts verloren', async () => {
+  const hilfe = async (titel: string, bild: string) => { await knopf(t1, 'Hilfe').click(); await t1.getByRole('dialog').getByRole('heading', { name: titel }).waitFor(); await seite(t1, `hilfe-${bild}`, true); await knopf(t1, 'Schließen').click(); };
+  await hilfe('So funktioniert’s', 'start'); await knopf(t1, 'Katalog').click(); await hilfe('Hilfe zum Katalog', 'katalog'); await knopf(t1, 'Zurück').click(); await knopf(t1, 'Was ist gerade frei?').click(); await hilfe('Hilfe zum Kalender', 'kalender'); await knopf(t1, 'Zurück').click(); await knopf(t1, /Etwas zurückgeben/).click(); await hilfe('Hilfe zum Zurückgeben', 'zurueck'); await knopf(t1, 'Abbrechen').click();
+  await knopf(t1, /Etwas ausleihen/).click(); await hilfe('Hilfe zum Auswählen', 'auswahl'); await scannen(t1, await code('Fußball')); await t1.getByText('„Fußball“ ist dabei.').waitFor(); await knopf(t1, 'Weiter').click(); await t1.getByLabel(/Dein Name/).fill('Kim'); await hilfe('Hilfe zu deinen Angaben', 'angaben'); expect(await t1.getByLabel(/Dein Name/).inputValue()).toBe('Kim'); await knopf(t1, 'In einer Woche').click(); await knopf(t1, 'Weiter').click(); await hilfe('Hilfe zum Einpacken', 'einpacken'); await knopf(t1, 'Abbrechen').click(); await t1.getByRole('dialog').getByRole('button').last().click(); await t1.getByText('Was möchtest du tun?').waitFor();
+}, 60000);
 test('Scannen meldet sich: Ton und Rand, grün oder rot, abschaltbar', async () => {
   const [ball, beamer] = [await code('Fußball'), await code('Beamer')]; await t1.evaluate(() => { const w = window as any; w.toene = []; const f = AudioContext.prototype.createOscillator; AudioContext.prototype.createOscillator = function () { const o = f.call(this); const s = o.start.bind(o); o.start = (z?: number) => { w.toene.push(o.frequency.value); s(z); }; return o; }; });
   const melden = async (c: string, art: 'gut' | 'schlecht' | null, toene: number[]) => { await t1.evaluate(() => { (window as any).toene = []; }); await scannen(t1, c); if (art) await t1.locator(`.aufleuchten.${art}`).waitFor(); else { await t1.waitForTimeout(250); expect(await t1.locator('.aufleuchten').count()).toBe(0); } await expect.poll(() => t1.evaluate(() => (window as any).toene.map(Math.round))).toEqual(toene); await t1.locator('.aufleuchten').waitFor({ state: 'detached' }); };
@@ -92,7 +97,8 @@ test('Ausgeliehen an Tablet 1, zurückgegeben an Tablet 2, mit dem Scanner', asy
 
 test('Internet-Ausfall mitten in der Buchung: Nichts geht verloren, auch nicht bei einem Neustart', async () => {
   await t1.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated');
-  await knopf(t1, /Etwas ausleihen/).click(); await knopf(t1, 'Slackline: mehr').click();
+  await knopf(t1, /Etwas ausleihen/).click(); await zeile(t1, 'Beamer').getByText('noch 1 frei').waitFor({ timeout: 40000 }); // erst offline gehen, wenn die Rückgabe von Tablet 2 hier angekommen ist
+  await knopf(t1, 'Slackline: mehr').click();
   await knopf(t1, 'Weiter').click(); await t1.getByLabel(/Dein Name/).fill('Klettergruppe'); await knopf(t1, 'Morgen').click(); await knopf(t1, 'Weiter').click(); await unterschreiben(t1);
   await netz(t1, false); // genau jetzt
   await knopf(t1, 'Ausleihe abschließen').click(); await knopf(t1, 'Ja, alles dabei').click(); await t1.getByText('wird von selbst nachgetragen').waitFor({ timeout: 25000 });

@@ -63,6 +63,12 @@ html, body { height: 100%; }
 .leiste { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--a4); padding: 10px 20px; background: var(--leiste); color: #fff; border-bottom: 6px solid var(--akzent); }
 .leiste > :last-child:not(:first-child) { justify-self: end; }
 .leiste .knopf { background: rgba(255, 255, 255, .12); color: #fff; border-color: transparent; justify-self: start; }
+/* Das „?“ auf jeder Seite */
+.leiste > .rechts { display: flex; align-items: center; gap: var(--a3); }
+.knopf.frage { flex: none; padding: 0; width: 56px; }
+.hilfetext { display: flex; flex-direction: column; gap: var(--a4); }
+.hilfetext dt { font-weight: 700; }
+.hilfetext dd { margin: 0; }
 /* Startseite: die drei Bereichsfarben als Streifen */
 .leiste.start { border-image: linear-gradient(90deg, var(--marke-1) 0 33.3%, var(--zurueck) 33.3% 66.6%, var(--stoebern) 66.6%) 1; }
 .marke { display: inline-flex; align-items: center; gap: var(--a3); font-weight: 800; font-size: var(--s-gross); }
@@ -306,7 +312,10 @@ button.zeile { flex: none; }
   .knopf { padding: 0 14px; }
   .knopf.haupt { padding: 0 16px; }
   .fuss .leise { font-size: var(--s-klein); }
-  .leiste { grid-template-columns: auto 1fr; }
+  .leiste { grid-template-columns: auto 1fr; gap: var(--a2); padding: 10px 12px; }
+  .leiste > .rechts { gap: var(--a2); }
+  .leiste .marke { gap: var(--a2); font-size: 1rem; }
+  .knopf.frage { width: 48px; }
   .leiste > .schritte li:not(.aktiv) { display: none; }
   .leiste > span:empty { display: none; }
   .paar { grid-template-columns: minmax(0, 1fr); }
