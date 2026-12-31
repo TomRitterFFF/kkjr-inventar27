@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Sitzung } from '../abgleich/ablage.ts';
 import { useBestand, type Fund } from '../abgleich/bestand.ts';
 import { Fenster, Hinweis, Kachel, Knopf, Rueckfrage, Seite } from '../bausteine/index.tsx';
-import { pinSperren } from '../abgleich/server.ts';
+import { EINGEFUEHRT, pinSperren } from '../abgleich/server.ts';
 import { scannerHoeren } from '../geraet/scanner.ts';
 import { neueFassung } from '../start/offline.ts';
 import { Ausleihen, type Anfang } from './Ausleihen.tsx';
@@ -65,7 +65,7 @@ function Start({ gehe, abmelden, ...angaben }: KioskAngaben & { gehe: (o: Ort) =
   return (
     <Seite start rechts={<Knopf symbol="team" onClick={() => setTeam(true)}>Team</Knopf>}>
       {fehler ? <Hinweis art="gefahr">{fehler}</Hinweis> : <Notbetrieb lage={lage} />}
-      <div class="reihe"><h1 class="dehnen">Was möchtest du tun?</h1><span class="leise">Zum Üben. Oder einfach einen Code scannen</span></div>
+      <div class="reihe"><h1 class="dehnen">Was möchtest du tun?</h1><span class="leise">{EINGEFUEHRT ? 'Oder einfach einen Code scannen' : 'Zum Üben. Oder einfach einen Code scannen'}</span></div>
       <div class="kacheln"><Kachel symbol="hoch" titel="Etwas ausleihen" text="Box oder Gegenstand mitnehmen" onClick={() => gehe({ art: 'ausleihen' })} /><Kachel symbol="runter" bereich="zurueck" titel="Etwas zurückgeben" text="Ausgeliehenes zurückgeben" onClick={() => gehe({ art: 'zurueckgeben' })} /></div>
       <div class="reihe" data-bereich="stoebern"><Knopf dehnen symbol="kalender" onClick={() => gehe({ art: 'kalender' })}>Was ist gerade frei?</Knopf><Knopf dehnen symbol="buch" onClick={() => gehe({ art: 'katalog' })}>Katalog</Knopf></div>
       {beides && <Fenster titel={`Was möchtest du mit „${beides.art === 'box' ? beides.box.name : beides.art === 'gegenstand' ? beides.gegenstand.name : ''}“ tun?`} fuss={<><Knopf onClick={() => setBeides(null)}>Abbrechen</Knopf><Knopf onClick={() => gehe({ art: 'zurueckgeben', anfang: beides })}>Zurückgeben</Knopf><Knopf onClick={() => gehe({ art: 'ausleihen', anfang: { fund: beides } })}>Ausleihen</Knopf></>}><p>Einiges davon ist da, einiges ist ausgeliehen.</p></Fenster>}

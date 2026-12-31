@@ -58,6 +58,7 @@ final class Schnittstelle {
     $u = fn (): Unterwegs => new Unterwegs($b());
     $seit = is_string($_GET['seit'] ?? null) ? $_GET['seit'] : '';
     $v = fn (): Verwaltung => new Verwaltung($b());
+    $w = fn (): Schluesselwechsel => new Schluesselwechsel($z);
     $gegenstand = ['mehr', 'geheim', 'auftrag', 'fassung', 'name', 'code', 'gesamtzahl', 'box', 'platz', 'status', 'beschreibung', 'foto', 'unterwegs'];
     $box = ['auftrag', 'fassung', 'name', 'code', 'platz', 'foto', 'mehr', 'geheim'];
     $eintrag = ['auftrag', 'fassung', 'art', 'inhalt', 'geheim', 'code'];
@@ -82,6 +83,7 @@ final class Schnittstelle {
       case 'POST v1/nachschlagen': $z->ich('tablet'); json(200, ['treffer' => $b()->nachschlagen(angaben(['codes'])['codes'] ?? null)]);
       case 'POST v1/melden': $z->melden($z->ich('tablet'), angaben(['version', 'speicherFrei', 'wartend', 'probe', 'kopie'])); $post->anstossen($b(), $z->kopieZuletzt()); $u()->aufraeumen(); json(200, ['ok' => true]);
       case 'GET v1/sicherung': $z->ich('tablet'); json(200, (new Sicherung($b()))->holen((string) merker($z->db, 'schloss'), merker($z->db, 'notTresor')));
+      case 'GET v1/schluessel': $z->ich('tablet'); json(200, $w()->auskunft());
       case 'POST v1/freigabe': json(200, $z->pinEingeben($z->ich('tablet'), angaben(['pin'])));
       case 'POST v1/freigabe-ende': $z->pinZu($z->ich('tablet')); json(200, ['ok' => true]);
       case 'POST v1/abmelden': $z->abmelden($z->ich('tablet')); json(200, ['ok' => true]);
@@ -115,6 +117,8 @@ final class Schnittstelle {
         $z->ich('team');
         if ($bereich !== 'probe') nein(403, 'nur_probe', 'Das geht nur beim Üben.');
         json(200, Probe::neu($b(), text(angaben(['umfang']), 'umfang')));
+      case 'GET v1/generalprobe': $z->ich('team'); json(200, Generalprobe::lesen($z->db));
+      case 'POST v1/generalprobe': $z->ich('team'); json(200, Generalprobe::eintragen($z->db, angaben(['fall', 'ergebnis'])));
       // Leitung
       case 'POST v1/uebernahme/*': $z->ich('leitung'); json(201, (new Uebernahme($b()))->teilAblegen($ziel));
       case 'POST v1/uebernahme': $ich = $z->ich('leitung'); json(200, (new Uebernahme($b()))->abschliessen(angaben(['auftrag', 'teile']), $ich));
@@ -128,8 +132,12 @@ final class Schnittstelle {
       case 'GET v1/benachrichtigung': $z->ich('leitung'); json(200, $post->einstellung());
       case 'POST v1/benachrichtigung': $z->ich('leitung'); json(200, $post->speichern(angaben(['an', 'was'])));
       case 'POST v1/benachrichtigung-probe': $z->ich('leitung'); $post->probe(); json(200, ['ok' => true]);
-      case 'GET v1/staende': $z->ich('leitung'); json(200, (new Sicherung($b()))->liste());
+      case 'GET v1/staende': $z->ich('leitung'); json(200, (new Sicherung($b()))->liste() + ['fremd' => $w()->fremd($b())]);
       case 'POST v1/zurueckholen': $ich = $z->ich('leitung'); json(200, (new Sicherung($b()))->zurueckholen(angaben(['auftrag', 'stand']), $ich));
+      case 'GET v1/schluesselteile': $z->ich('leitung'); json(200, $w()->teile($b(), $_GET['tabelle'] ?? null, $_GET['ab'] ?? '0', isset($_GET['fremd'])));
+      case 'POST v1/schluesselteile': $z->ich('leitung'); json(200, $w()->ablegen());
+      case 'POST v1/schluesselwechsel': $ich = $z->ich('leitung'); json(200, $w()->wechseln($ich, angaben(['schloss', 'tresor', 'notTresor', 'alte', 'ohne', 'eigenerBeweis']), new Bestand($ordner, 'echt', $z->schlossKennung()), new Bestand($ordner, 'probe', $z->schlossKennung())));
+      case 'POST v1/nachverschliessen': $z->ich('leitung'); json(200, $w()->nachholen($b(), angaben(['ohne'])));
       case 'GET v1/konten': $z->ich('leitung'); json(200, ['konten' => $z->konten()]);
       case 'POST v1/konten': $z->kontoNeu($z->ich('leitung'), angaben(['name', 'rolle', 'beweis', 'tresor', 'eigenerBeweis'])); json(201, ['ok' => true]);
       case 'POST v1/passwort': $z->passwort($z->ich('leitung'), angaben(['name', 'beweis', 'tresor', 'eigenerBeweis'])); json(200, ['ok' => true]);

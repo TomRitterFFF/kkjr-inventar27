@@ -250,7 +250,7 @@ test('Daten der bisherigen App übernehmen: ansehen, ersetzen, Tablets haben sof
   const alt = (await laptop.locator('.steckbrief dd').first().textContent())!;
   for (const [name, reiter] of [['Übersicht'], ['Boxen'], ['Packlisten'], ['Lager und Plätze', 'Raumplan'], ['Anleitungen'], ['Ausgeliehen', 'Verlauf'], ['Schäden und Wünsche', 'Wünsche'], ['Etiketten'], ['Inventur'], ['Auswertung', 'Mittelgeber'], ['Sicherung'], ['Einstellungen', 'Leihvertrag']] as [string, string?][]) {
     await laptop.locator('.menue').getByRole('button', { name }).click(); if (reiter) await laptop.getByRole('tab', { name: reiter }).click();
-    const erste = laptop.locator('.liste button.zeile, .liste .zeile > button').first(); if (await erste.isVisible()) await erste.click();
+    const erste = laptop.locator('.liste button.zeile').first(); if (await erste.isVisible()) await erste.click(); // nur ansehen, keine Knöpfe wie „Zurückholen“
     await laptop.waitForTimeout(150); expect(await laptop.locator('.hinweis.gefahr').count(), name).toBe(0); await seite(laptop, `alte-daten-${name.split(' ')[0]!.toLowerCase()}`);
   }
   await laptop.locator('h1').click(); await laptop.keyboard.type(`${alt}\n`); await laptop.locator('.steckbrief').getByText(alt, { exact: true }).waitFor(); await laptop.getByRole('heading', { name: 'Fußball' }).waitFor();

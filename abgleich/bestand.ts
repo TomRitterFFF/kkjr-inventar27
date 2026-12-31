@@ -7,7 +7,7 @@ import { platzAusCode, platzText, scanFormen, codeForm, type Lager } from '../ke
 import { oeffnen, type Schluessel } from '../kern/schluessel.ts';
 import { standLesen, standMerken, standVergessen } from './ablage.ts';
 import type { Anleitung, Ausleihe, Bestandsantwort, Box, Eintrag, Gegenstand, Klaerung, Packliste, Plan, Vormerkung } from './arten.ts';
-import { BEREICH, lesen } from './server.ts';
+import { BEREICH, lesen, UEBEN } from './server.ts';
 import { ueberlagern } from './ueberlagern.ts';
 import { beiAenderung, nachtragen, wartende, type Eingereiht } from './warteschlange.ts';
 
@@ -22,6 +22,7 @@ export interface Lage {
 interface Roh { bereich: string; stand: string; gegenstaende: Map<number, Gegenstand>; boxen: Map<number, Box>; eintraege: Map<string, Eintrag>; bilder: Record<string, string>; vertrag: string | null; raumplan?: string | null; lager: Lager; ausleihen: Ausleihe[] | null; zuletzt: number }
 
 const ABSTAND = 4000;
+const FACH = UEBEN ? 'ueben' : 'bestand';
 const leererStand = (): Roh => ({ bereich: BEREICH, stand: '', gegenstaende: new Map(), boxen: new Map(), eintraege: new Map(), bilder: {}, vertrag: null, lager: { regale: [], orte: [] }, ausleihen: null, zuletzt: 0 });
 let roh = leererStand();
 let alsTablet = false; // nur Tablets holen Ausleihen und merken sich den Stand
@@ -33,7 +34,7 @@ let laeuft: Promise<void> | null = null;
 
 function rechnen(verbindung: Lage['verbindung']): Lage {
   const eintraege = <T,>(art: Eintrag['art']): T[] => [...roh.eintraege.values()].filter((e) => e.art === art && !e.geloescht).map((e) => ({ ...JSON.parse(e.inhalt), id: e.id, fassung: e.fassung, geheim: e.geheim, zu: e.art === 'anleitung' ? JSON.parse(e.inhalt).zu : e.zu ?? `${e.art}:${e.id}` }));
-  const wartend = wartende();
+  const wartend = wartende().filter((w) => w.weg.includes(`bereich=${BEREICH}`)); // Geübtes und Echtes nie vermischen
   const x = ueberlagern([...roh.gegenstaende.values()], roh.ausleihen ?? [], wartend);
   return {
     gegenstaende: x.gegenstaende.sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true })), ausleihen: x.ausleihen, boxen: roh.boxen, lager: roh.lager, bilder: roh.bilder, vertrag: roh.vertrag, plan: planLesen(roh.raumplan, roh.lager),
@@ -53,7 +54,7 @@ function einordnen<S, T extends { geloescht: boolean }>(alt: Map<S, T>, neu: T[]
   for (const x of neu) if (x.geloescht) m.delete(schluessel(x)); else m.set(schluessel(x), x);
   return m;
 }
-const merken = () => { if (alsTablet) void standMerken('bestand', roh).then(() => { speicherVoll = false; }, () => { speicherVoll = true; }); };
+const merken = () => { if (alsTablet) void standMerken(FACH, roh).then(() => { speicherVoll = false; }, () => { speicherVoll = true; }); };
 let gemerkt = 0;
 async function holen(): Promise<void> {
   try {
@@ -83,7 +84,7 @@ export const nachladen = async (): Promise<void> => { if (laeuft) await laeuft; 
 export async function standLaden(tablet: boolean): Promise<void> {
   alsTablet = tablet;
   if (!tablet) return;
-  const da = await standLesen<Roh>('bestand').catch(() => undefined);
+  const da = await standLesen<Roh>(FACH).catch(() => undefined);
   if (da && da.bereich === BEREICH && da.eintraege && !roh.stand) { roh = da; lage = rechnen('laedt'); }
 }
 export function bestandVergessen(): void { roh = leererStand(); offeneNamen.clear(); lage = rechnen('laedt'); void standVergessen().catch(() => undefined); }

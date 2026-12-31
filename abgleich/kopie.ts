@@ -5,7 +5,7 @@
 import type { Schluessel } from '../kern/schluessel.ts';
 import { alsDatei, pruefen, type Kopie } from '../importieren/sicherung.ts';
 import { kopieLesen, kopieMerken, kopieFotos, kopieAufraeumen } from './ablage.ts';
-import { BEREICH, lesen } from './server.ts';
+import { BEREICH, lesen, UEBEN } from './server.ts';
 
 const foto = async (id: string): Promise<Uint8Array> => { const r = await fetch(`${__SERVER__}/v1/fotos/${id}?bereich=${BEREICH}`, { signal: AbortSignal.timeout(30000) }); if (!r.ok) throw new Error(`Foto ${r.status}`); return new Uint8Array(await r.arrayBuffer()); };
 let laeuft: Promise<string> | null = null;
@@ -25,8 +25,10 @@ async function machen(schluessel: Schluessel): Promise<string> {
 }
 /** Höchstens eine am Tag, außer jemand möchte jetzt eine. Liefert, von wann die Kopie ist */
 export async function taeglicheKopie(schluessel: Schluessel | undefined, jetzt = false): Promise<string | undefined> {
-  const zuletzt = await kopieDatum();
-  if (!schluessel || (!jetzt && zuletzt === tagVon(new Date().toISOString()))) return zuletzt;
+  const da = await kopieLesen<Kopie>('neu'); const zuletzt = da && tagVon(da.zeit);
+  if (!schluessel || UEBEN) return zuletzt; // beim Üben bleibt die Kopie der echten Daten liegen
+  const passt = da?.schloss === schluessel.schloss && da.bereich === BEREICH; // nach einem Schlüsselwechsel und nach der Einführung gleich eine neue
+  if (!jetzt && passt && zuletzt === tagVon(new Date().toISOString())) return zuletzt;
   return (laeuft ??= machen(schluessel).finally(() => { laeuft = null; }));
 }
 /** Als Datei, zum Beispiel für einen USB-Stick. Am Tablet aus der eigenen Kopie: Das geht auch ohne Server */

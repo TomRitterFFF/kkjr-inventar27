@@ -83,7 +83,9 @@ describe('Katalog', () => {
   test('Zeigt, was wann frei ist, aber nichts Vertrauliches', async () => {
     await frisch(); const nr = auftrag();
     await tablet.ruf(`POST v1/ausleihen?${B}`, { auftrag: nr, positionen: [{ gegenstand: 2, menge: 2 }], rueckgabeGeplant: tag(3), geheim: await S.verschliessen({ name: 'Geheime Person' }, schloss, nr) });
-    const { o } = await aussen('GET v1/katalog'); const t = JSON.stringify(o);
+    const { o } = await aussen('GET v1/katalog');
+    // Die Kennung im Stand ist gewürfelt und enthält manchmal zufällig „549“. Deshalb eigens geprüft
+    expect(o.stand).toMatch(/^[0-9a-f]+\.\d+\.\d{4}-\d\d-\d\d$/); const t = JSON.stringify({ ...o, stand: '' });
     expect(o.gegenstaende.find((g: any) => g.id === 2).weg).toEqual([{ menge: 2, bis: tag(3) }]); expect(o.gegenstaende.find((g: any) => g.id === 6).vor).toEqual([{ menge: 1, von: tag(5), bis: tag(7) }]);
     expect(Object.keys(o).sort()).toEqual(['boxen', 'gegenstaende', 'kontakt', 'stand']); expect(Object.keys(o.boxen[0]).sort()).toEqual(['foto', 'id', 'name']);
     for (const x of ['G1.', 'ART-', 'BOX-', 'R:A', 'preis', '549', 'Beispiel-Stiftung', nr]) expect(t, x).not.toContain(x);

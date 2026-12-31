@@ -15,6 +15,7 @@ import { Verwaltung } from '../verwaltung/Verwaltung.tsx';
 import { Anmelden } from './Anmelden.tsx';
 import { Baukasten } from './Baukasten.tsx';
 import { Einrichten } from './Einrichten.tsx';
+import { Uebung } from './Uebung.tsx';
 
 type Zustand = { art: 'laedt' | 'weg' | 'speicher' | 'ohneServer' | 'einrichten' } | { art: 'anmelden'; grund?: string } | { art: 'da'; sitzung: Sitzung };
 
@@ -23,7 +24,7 @@ const TASTATUR = eigeneTastatur();
 export function App() {
   const [weg, setWeg] = useState(location.hash);
   useEffect(() => { const h = () => setWeg(location.hash); addEventListener('hashchange', h); return () => removeEventListener('hashchange', h); }, []);
-  return vonAussen(weg) ? <Unterwegs weg={weg} /> : <><Inhalt />{TASTATUR && <Tastatur />}</>;
+  return vonAussen(weg) ? <Unterwegs weg={weg} /> : <><Uebung><Inhalt /></Uebung>{TASTATUR && <Tastatur />}</>;
 }
 function Inhalt() {
   const [weg, setWeg] = useState(location.hash);

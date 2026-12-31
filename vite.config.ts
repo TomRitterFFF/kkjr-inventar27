@@ -13,12 +13,15 @@ const NACHSCHLAGEN = 'https://services.dnb.de https://openlibrary.org https://co
 /** Öffentlicher Schlüssel, mit dem Namen von unterwegs verschlüsselt werden. Er steht fest in der App, damit ihn niemand auf dem Webspace austauschen kann. Ohne ihn geht nur Ansehen */
 const schloss = (process.env.SCHLOSS ?? '').trim();
 if (schloss && !/^[A-Za-z0-9+/]{87}=$/.test(schloss)) throw new Error('SCHLOSS stimmt nicht. Den richtigen Wert zeigt die App unter „Von unterwegs“.');
+/** Erst „echt“ führt die 1.0 ein (docs/einfuehrung.md). Fehlt die Angabe, bleibt es beim Üben */
+const bereich = process.env.BEREICH || 'probe';
+if (!['echt', 'probe'].includes(bereich)) throw new Error(`BEREICH stimmt nicht: „${bereich}“ (echt oder probe)`);
 const thema = process.env.THEMA || 'neutral';
 
 export default defineConfig({
   base: './', // läuft unter jeder Adresse, auch in einem Unterordner
   publicDir: 'oeffentlich',
-  define: { __VERSION__: JSON.stringify(version), __SERVER__: JSON.stringify(server), __THEMA__: JSON.stringify(thema), __SCHLOSS__: JSON.stringify(schloss) },
+  define: { __VERSION__: JSON.stringify(version), __SERVER__: JSON.stringify(server), __THEMA__: JSON.stringify(thema), __SCHLOSS__: JSON.stringify(schloss), __BEREICH__: JSON.stringify(bereich) },
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
   optimizeDeps: { noDiscovery: true, include: ['@mmote/niimbluelib', 'qrcode-generator', 'preact', 'preact/hooks', 'preact/jsx-runtime', 'preact/jsx-dev-runtime'] },
   build: { outDir: 'ausgabe', target: 'es2022', sourcemap: false, assetsInlineLimit: 0, modulePreload: { polyfill: false } },

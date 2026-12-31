@@ -33,6 +33,7 @@ Im Projekt: *Settings → Pages*
 | Variables | `SERVER_ADRESSE` | `https://verleih-server.example.org` |
 | Variables | `THEMA` | `neutral` oder ein eigenes |
 | Variables | `SCHLOSS` | erst nach Schritt 5, siehe „Von unterwegs reservieren“ |
+| Variables | `BEREICH` | fehlt bis zur Einführung, danach `echt`, siehe [Einführung](einfuehrung.md) |
 | Secrets | `FTP_SERVER` | Name des FTP-Servers, ohne `ftp://` |
 | Secrets | `FTP_BENUTZER` | der Benutzer aus Schritt 2 |
 | Secrets | `FTP_PASSWORT` | sein Passwort |

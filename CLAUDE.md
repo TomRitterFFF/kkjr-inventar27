@@ -25,5 +25,5 @@ Oberfläche, Kommentare, Commit-Texte und Antworten sind **deutsch**, in Alltags
 
 ## Arbeiten
 * Eigener Zweig, kleine Änderungen, alle Prüfungen grün. Neue Funktion heißt neuer Test. Keine Prüfung überspringen.
-* Veröffentlichen nur nach ausdrücklichem Ja des Inhabers. Bis zur 1.0 läuft die App nur mit Übungsdaten (`BEREICH` in `abgleich/server.ts`).
+* Veröffentlichen nur nach ausdrücklichem Ja des Inhabers. Bis zur 1.0 läuft die App nur mit Übungsdaten (Angabe `BEREICH` beim Bauen, siehe `docs/einfuehrung.md`).
 * Nichts behaupten, was nicht getestet wurde. Drucken, Scanner, Bluetooth und Tastatur zeigen sich erst am Gerät.

@@ -2,12 +2,13 @@
 import { useState } from 'preact/hooks';
 import { kopieDatei } from '../abgleich/kopie.ts';
 import { pinEingeben } from '../abgleich/server.ts';
+import { wartende } from '../abgleich/warteschlange.ts';
 import { dateiname, speichern } from '../bausteine/drucken.ts';
 import { Fenster, Hinweis, Knopf, PinFeld } from '../bausteine/index.tsx';
 import type { KioskAngaben } from './gemeinsam.tsx';
 
 export function TeamFenster({ sitzung, lage, zu, abmelden, verwalten, zurStartseite }: KioskAngaben & { zu: () => void; abmelden: () => void; verwalten: () => void }) {
-  const [pinAn, setPinAn] = useState(false); const [pin, setPin] = useState(''); const [laeuft, setLaeuft] = useState(false); const [fehler, setFehler] = useState(''); const [sagt, setSagt] = useState(''); const wartend = lage.wartend.length;
+  const [pinAn, setPinAn] = useState(false); const [pin, setPin] = useState(''); const [laeuft, setLaeuft] = useState(false); const [fehler, setFehler] = useState(''); const [sagt, setSagt] = useState(''); const wartend = wartende().length; // auch, was beim Üben wartet
   const eingeben = async (p: string) => {
     setPin(p); setFehler(''); if (p.length < 4) return;
     setLaeuft(true); try { await pinEingeben(p, zurStartseite); verwalten(); return; } catch (e) { setFehler((e as Error).message); } setPin(''); setLaeuft(false);

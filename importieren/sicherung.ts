@@ -51,8 +51,9 @@ export async function alsDatei(k: Kopie, foto: (id: string) => Promise<Uint8Arra
   return new Blob([...stuecke, '}}'], { type: 'application/json' });
 }
 /** Passt der Schlüssel dieses Geräts nicht, braucht es den vom Papier */
-export async function zumOeffnen(k: Kopie, mein: S.Schluessel, papier: string): Promise<S.Schluessel | null> {
-  if (await S.kennung(k.schloss) === await S.kennung(mein.schloss)) return null;
+export async function zumOeffnen(k: Kopie, mein: S.Schluessel, papier: string, fruehere?: Map<string, S.Schluessel>): Promise<S.Schluessel | null> {
+  const kennung = await S.kennung(k.schloss); if (kennung === await S.kennung(mein.schloss)) return null;
+  const alt = fruehere?.get(kennung); if (alt) return alt; // von diesem Server, aus der Zeit vor einem Schlüsselwechsel
   if (!papier.trim()) throw new KopieFehler('Diese Sicherung kommt von einem anderen Server. Dafür braucht ihr den Wiederherstellungsschlüssel vom Papier.', true);
   if (!k.notTresor) throw new KopieFehler('In dieser Sicherung fehlt der Teil, den der Wiederherstellungsschlüssel öffnet.');
   try { return await S.schluesselLaden(await S.tresorOeffnen(k.notTresor, await S.ausWiederherstellung(papier))); } catch { throw new KopieFehler('Der Wiederherstellungsschlüssel passt nicht zu dieser Sicherung. Prüft bitte jedes Zeichen.', true); }

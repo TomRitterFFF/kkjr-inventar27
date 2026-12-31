@@ -38,7 +38,7 @@ export function Reservieren({ katalog, wahl, setWahl, zurueck, fertig, nachladen
       else {
         if (a) eigeneVergessen(a.zeichen);
         setAntrag(null); setSchritt(2); const s = e as ServerAbsage;
-        setFehler(s.art === 'nicht_frei' ? `Leider nicht mehr frei, jemand war schneller. ${s.message} Reserviert ist noch nichts. Nimm andere Tage oder weniger.` : s.message); await nachladen(); // die Auswahl bleibt, daneben steht jetzt, was noch frei ist
+        setFehler(s.art === 'nicht_frei' ? `Leider nicht mehr frei, jemand war schneller. ${s.message} Reserviert ist noch nichts. Nimm andere Tage oder weniger.` : s.art === 'schloss_alt' ? 'Reservieren geht gerade nicht, das Team stellt etwas um. Reserviert ist noch nichts. Versuch es bitte morgen wieder.' : s.message); await nachladen(); // die Auswahl bleibt, daneben steht jetzt, was noch frei ist
       }
     } finally { setLaeuft(false); }
   };

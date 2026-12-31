@@ -4,7 +4,8 @@
  * dass er nur einmal zählt.
  */
 import { warteFertig, warteLesen, warteMerken } from './ablage.ts';
-import { auftragSenden, KeineVerbindung, ServerAbsage, type Auftrag } from './server.ts';
+import { buchungUmschliessen } from './schluesselwechsel.ts';
+import { auftragSenden, KeineVerbindung, meinSchluessel, ServerAbsage, type Auftrag } from './server.ts';
 import type { Wartend, Wirkung } from './ueberlagern.ts';
 
 export interface Eingereiht extends Wartend, Auftrag { fehler?: string; erneutAb?: number }
@@ -52,9 +53,13 @@ export function nachtragen(): Promise<void> { laeuft ??= alles().finally(() => {
 async function alles(): Promise<void> {
   for (const w of wartende()) {
     if ((w.erneutAb ?? 0) > Date.now()) continue;
-    try { await auftragSenden({ ...w, weg: `${w.weg}&nachtrag=1` }, 12000, []); await weg(w); } catch (e) {
-      if (!(e instanceof ServerAbsage) || e.status === 401) throw e; // später noch einmal, nach dem Anmelden
-      w.fehler = e.message; w.erneutAb = Date.now() + ERNEUT;
+    try {
+      const mein = meinSchluessel(); const neu = mein && await buchungUmschliessen(w, mein); // der Schlüssel wurde gewechselt, während sie wartete
+      if (neu) { await warteMerken(w.nr, { ...w, ...neu }); Object.assign(w, neu); }
+      await auftragSenden({ ...w, weg: `${w.weg}&nachtrag=1` }, 12000, []); await weg(w);
+    } catch (e) {
+      if (e instanceof KeineVerbindung || (e instanceof ServerAbsage && e.status === 401)) throw e; // später noch einmal, nach dem Anmelden
+      w.fehler = (e as Error).message; w.erneutAb = Date.now() + ERNEUT;
       await warteMerken(w.nr, w).catch(() => undefined);
     }
     hoerer();

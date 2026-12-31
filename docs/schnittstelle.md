@@ -75,3 +75,14 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 
 Rechnung in [`kern/schluessel.ts`](../kern/schluessel.ts). Aus dem Passwort entstehen auf dem Gerät zwei Werte: der `beweis` zum Anmelden und ein Schlüssel, der den `tresor` öffnet. Darin liegt der private Schlüssel für die Namen.
 Der Server kennt nur den Prüfwert des Beweises und den verschlossenen Tresor. `geheim` ist mit dem öffentlichen Schlüssel (`schloss`) verschlüsselt und an die Auftragsnummer gebunden.
+
+## Schlüsselwechsel und Generalprobe
+
+| Anfrage | Wer | Was |
+|---|---|---|
+| `GET v1/schluessel` | Tablet | öffentlicher Schlüssel und frühere Schlüssel, mit dem heutigen verschlossen |
+| `GET v1/schluesselteile?bereich=…&tabelle=…&ab=…[&fremd=1]` | Leitung | verschlüsselte Teile, stückweise |
+| `POST v1/schluesselteile` | Leitung | neu verschlüsselte Teile, abgelegt unter dem Prüfwert des alten |
+| `POST v1/schluesselwechsel` | Leitung, mit Passwort | tauscht alles auf einmal und meldet alle Geräte ab. 409 `zwischendurch`: Es kam Neues dazu, nichts geändert |
+| `POST v1/nachverschliessen` | Leitung | dasselbe für einen zurückgeholten älteren Tagesstand |
+| `GET`, `POST v1/generalprobe` | Team | Liste der Generalprobe: `fall`, `ergebnis` (`gut`, `schlecht`, `null`) |
