@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { THEMEN } from './bausteine/themenliste.ts';
 
+process.env.TZ = 'Europe/Berlin'; // wie Server und Tablet. Sonst rechnen die Tests kurz nach Mitternacht mit dem falschen Tag
 const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version as string;
 // Angaben der Installation kommen beim Bauen von außen (GitHub → Settings → Variables), nie aus dem Programm
 const server = process.env.SERVER_ADRESSE ?? '';

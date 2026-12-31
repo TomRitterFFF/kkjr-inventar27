@@ -1,4 +1,5 @@
 /* Inventur: Bereich wählen, zählen, prüfen, abschließen. Der Zwischenstand liegt auf dem Server, mehrere Tage sind also kein Problem */
+import { uhrzeit } from '../abgleich/warteschlange.ts';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { orteText, plaetzeVon, woLiegt } from '../abgleich/bestand.ts';
 import { KeineVerbindung, lesen } from '../abgleich/server.ts';
@@ -13,7 +14,6 @@ import { foto, stueck, symbolVon, useScan } from '../kiosk/gemeinsam.tsx';
 import { absender, Inventurbericht } from './Druckblaetter.tsx';
 import { datum, mehrzahl, passt, platzWahl, Tippt, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
 
-const jetzt = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
 export function bereichName(r: Rahmen, b: string): string {
   const lager = r.v.lage.lager; const box = /^(?:box|B):(\d+)$/.exec(b);
   return b === 'alle' ? 'Alles' : box ? `Box „${r.v.lage.boxen.get(Number(box[1]))?.name ?? '?'}“` : platzText(b, lager) ?? lager.regale.find((x) => `R:${x.id}` === b)?.name ?? b;
@@ -36,7 +36,7 @@ function Beginnen({ r, weg, fertig, zu }: { r: Rahmen; weg: boolean; fertig: str
   });
   const zahlen = (x: Lauf): [string, string | number][] => (x.ergebnis ? [['Gezählt', mehrzahl(x.ergebnis.gezaehlt ?? 0, 'Gegenstand', 'Gegenstände')], ['Hat gestimmt', x.ergebnis.richtig ?? 0], ...(x.ergebnis.offen === undefined ? [['Hat gefehlt oder nicht gezählt', x.ergebnis.fehlt ?? 0] as [string, number]] : [['Hat gefehlt', x.ergebnis.fehlt ?? 0], ['Nicht gezählt', x.ergebnis.offen]] as [string, number][]), ...(x.ergebnis.woanders === undefined ? [] : [['Lag woanders', x.ergebnis.woanders] as [string, number]]), ['War ausgeliehen', stueck(x.ergebnis.verliehen ?? 0)]]
     : alt ? [['Geprüft', mehrzahl(alt.length, 'Teil', 'Teile')], ['Hat gestimmt', alt.filter((z) => z.ergebnis.startsWith('gefunden')).length], ['Hat gefehlt', alt.filter((z) => z.ergebnis.startsWith('nicht gefunden')).length], ['Lag woanders', alt.filter((z) => z.fund).length]] : []);
-  const los = () => tun.los(async () => { await tun.senden('POST eintraege', { art: 'inventur', inhalt: { bereich, status: 'laeuft', start: jetzt() } }); });
+  const los = () => tun.los(async () => { await tun.senden('POST eintraege', { art: 'inventur', inhalt: { bereich, status: 'laeuft', start: uhrzeit() } }); });
   return <VSeite r={r} tun={tun} titel="Inventur" text="Ist noch alles da? Einmal im Jahr zählen reicht meistens." fenster={fertig && <FensterFertig titel="Inventur abgeschlossen" text={fertig} zu={zu} />}>
     {weg && <Hinweis art="achtung">Jemand anderes hat die Inventur gerade abgeschlossen oder verworfen. Was ihr in den letzten Sekunden gezählt habt, ist vielleicht nicht mehr dabei.</Hinweis>}
     <Karte><h2>Neue Inventur</h2><div class="reihe"><Auswahl name="Was wollt ihr zählen?" wert={bereich} setzen={setBereich} wahl={[{ wert: 'alle', name: 'Alles' }, ...v.lage.lager.regale.map((x) => ({ wert: `R:${x.id}`, name: x.name, gruppe: 'Ganzes Regal' })), ...v.lage.lager.regale.flatMap((x) => Array.from({ length: x.ebenen }, (_, i) => ({ wert: `R:${x.id}:${i + 1}`, name: `${x.name} · Ebene ${i + 1}`, gruppe: `${x.name}, nur eine Ebene` }))), ...v.lage.lager.orte.map((x) => ({ wert: `O:${x.id}`, name: x.name, gruppe: 'Sonstige Orte' })), ...v.boxen.map((b) => ({ wert: `B:${b.id}`, name: b.name, gruppe: 'Eine Box' }))]} /><Knopf art="tat" aus={tun.laeuft || !v.da} onClick={los}>Inventur beginnen</Knopf></div></Karte>
@@ -102,7 +102,7 @@ function Zaehlen({ r, lauf, selbst, fertig }: { r: Rahmen; lauf: Lauf; selbst: (
     for (const b of falscheKisten.filter((x) => umraeumen.has(`b${x.id}`))) await tun.senden('POST umraeumen', { platz: kisten.get(b.id)!, boxen: [b.id] });
     for (const g of woanders.filter((x) => umraeumen.has(`g${x.id}`))) { const p = fund.get(g.id)!; await tun.senden('POST umraeumen', { platz: p, gegenstaende: [g.id], ...(!g.box && fachVon(g.platz) && fachVon(p) ? { wie: 'dazu' } : {}) }); }
     selbst(true);
-    await tun.senden(`PUT eintraege/${lauf.id}`, { art: 'inventur', fassung: lauf.fassung, inhalt: { status: 'abgeschlossen', ende: jetzt(), ...bild.current } }).catch((x: Error) => { selbst(false); throw x; }); fertig(`${mehrzahl(gezaehlt, 'Gegenstand', 'Gegenstände')} gezählt, ${richtig} haben gestimmt. Den Bericht könnt ihr hier jederzeit drucken.`);
+    await tun.senden(`PUT eintraege/${lauf.id}`, { art: 'inventur', fassung: lauf.fassung, inhalt: { status: 'abgeschlossen', ende: uhrzeit(), ...bild.current } }).catch((x: Error) => { selbst(false); throw x; }); fertig(`${mehrzahl(gezaehlt, 'Gegenstand', 'Gegenstände')} gezählt, ${richtig} haben gestimmt. Den Bericht könnt ihr hier jederzeit drucken.`);
   });
   const orte = platzWahl(v).filter((p) => /^B:|^box:|^alle$/.test(lauf.bereich) || imBereich(lauf.bereich, p.wert, null));
   const zumPruefen = () => tun.los(async () => { if (schmutzig) await sichern(); setPruefen(true); });
