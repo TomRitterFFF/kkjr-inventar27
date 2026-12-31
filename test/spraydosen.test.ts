@@ -4,10 +4,11 @@ import path from 'node:path';
 import type { Page } from 'playwright';
 import { afterAll, afterEach, beforeAll, expect, test } from 'vitest';
 import { messen } from '../bausteine/messen.js';
+import { verschliessen } from '../kern/schluessel.ts';
 import { einrichten, LEITUNG, type Geraet } from '../server/test/hilfe.ts';
 import { umgebung, type Umgebung } from './umgebung.ts';
 
-let u: Umgebung; let leitung: Geraet; let l: Page; let t: Page; let code = ''; const bilder = process.env.BILDER; if (bilder) mkdirSync(bilder, { recursive: true });
+let u: Umgebung; let leitung: Geraet; let l: Page; let t: Page; let code = ''; let schloss = ''; const bilder = process.env.BILDER; if (bilder) mkdirSync(bilder, { recursive: true });
 const TABLET = 'tablet-passwort-22'; const BABY = 'Montana GOLD G5020 Baby Blue'; const BABY_EAN = '4048500284823'; // so steht er auf jeder Dose dieser Farbe
 const tag = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
 const seite = async (p: Page, name: string, kiosk = true) => { await p.waitForTimeout(80); if (bilder) await p.screenshot({ path: path.join(bilder, `s-${name}.png`) }); expect(await p.locator('.seite, .verwaltung').evaluate(messen as any, { kiosk, breit: p.viewportSize()!.width > 900 }), name).toEqual([]); expect(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), `${name} lässt sich seitlich schieben`).toBe(false); };
@@ -22,7 +23,7 @@ const bestand = async () => new Map<number, any>((await leitung.ruf('GET v1/best
 
 beforeAll(async () => {
   u = await umgebung(4412, 8815, 'kkjr', undefined, async (php) => {
-    const e = await einrichten(php); leitung = e.leitung; await leitung.ruf('POST v1/probe?bereich=probe', { umfang: 'klein' }); return e.schloss;
+    const e = await einrichten(php); leitung = e.leitung; schloss = e.schloss; await leitung.ruf('POST v1/probe?bereich=probe', { umfang: 'klein' }); return e.schloss;
   });
   l = await u.geraet(); await anmelden(l, LEITUNG.name, LEITUNG.passwort, 'Laptop'); await l.locator('.menue').waitFor();
   await menue(l, 'Zugänge'); await knopf(l, 'Neuer Zugang').click(); await l.getByLabel('Neues Passwort').fill(TABLET); await l.getByLabel('Euer eigenes Passwort').fill(LEITUNG.passwort); await l.getByLabel(/Benutzername|Name/).first().fill('wand'); await knopf(l, 'Zugang anlegen').click(); await l.getByRole('dialog').waitFor({ state: 'detached' });
@@ -61,9 +62,17 @@ test('Rückgabe: Der Strichcode der leeren Dose zählt, ohne Internet, egal aus 
 
 test('Nachkaufen: Liste mit Farb- und Artikelnummern, drucken und als Tabelle, Hinweis auf der Übersicht', async () => {
   await menue(l, 'Übersicht'); await zeile(l, '3 Farben Spraydosen gehen zur Neige').waitFor({ timeout: 20000 }); await seite(l, '7-uebersicht', false); await zeile(l, '3 Farben Spraydosen gehen zur Neige').click();
-  await l.getByText('22 Stück nachkaufen').waitFor(); await zeile(l, 'G5020 Baby Blue').getByText('noch 1 da · Artikelnummer 284823').waitFor(); await zeile(l, 'G5020 Baby Blue').getByText('7 ×').waitFor(); await zeile(l, 'Knete').getByText('8 ×').waitFor(); await seite(l, '8-nachkaufen', false);
-  const [d] = await Promise.all([l.waitForEvent('download'), knopf(l, 'Tabelle speichern').click()]); expect(readFileSync(await d.path(), 'utf8')).toContain('Baby Blue;Montana;GOLD Colors;G5020;284823;4048500284823;1;7'.replace('GOLD Colors', 'GOLD'));
+  await l.getByText('22 Stück nachkaufen').waitFor(); await zeile(l, 'G5020 Baby Blue').getByText(/^noch 1 da · zuletzt [1-9]\d* verbraucht · Artikelnummer 284823$/).waitFor(); await zeile(l, 'G5020 Baby Blue').getByText('7 ×').waitFor(); await zeile(l, 'Knete').getByText('8 ×').waitFor(); await seite(l, '8-nachkaufen', false);
+  const [d] = await Promise.all([l.waitForEvent('download'), knopf(l, 'Tabelle speichern').click()]); expect(readFileSync(await d.path(), 'utf8')).toMatch(/Baby Blue;Montana;GOLD;G5020;284823;4048500284823;[1-9]\d*;1;7/);
   await l.evaluate(() => { window.print = () => {}; }); await knopf(l, 'Liste drucken').click(); await l.locator('#druck td', { hasText: '284823' }).first().waitFor({ state: 'attached' });
+}, 60000);
+
+test('Auffüllen nach dem Einkauf und Vorschlag für den Mindestbestand', async () => {
+  const id = [...(await bestand()).values()].find((g) => g.name.startsWith('Knete')).id; const los = async (weg: string, d: (nr: string) => object) => { const nr = crypto.randomUUID(); const a = await leitung.ruf(`POST v1/${weg}?bereich=probe`, { auftrag: nr, ...(d(nr)) }); expect(a.s).toBe(201); return a.o; };
+  for (const n of [2, 3]) { const nr = crypto.randomUUID(); const geheim = await verschliessen({ name: 'Kim' }, schloss, nr); const a = await leitung.ruf('POST v1/ausleihen?bereich=probe', { auftrag: nr, positionen: [{ gegenstand: id, menge: n }], geheim }); expect(a.s).toBe(201); await los('rueckgaben', () => ({ positionen: [{ ausleihe: nr, gegenstand: id, menge: 0, verbraucht: n }] })); }
+  await menue(l, 'Übersicht'); await menue(l, 'Auswertung'); await l.getByRole('tab', { name: 'Nachkaufen' }).click(); const kaufen = zeile(l, 'Knete').first(); await kaufen.getByText('noch 7 da · zuletzt 5 verbraucht').waitFor({ timeout: 20000 }); await kaufen.getByRole('button', { name: 'Auffüllen' }).click();
+  const feld = l.getByLabel('Wie viele kommen dazu?'); expect(await feld.inputValue()).toBe('13'); await feld.fill(''); await knopf(l, 'Aufgefüllt').click(); await l.getByText('Tragt bitte ein, wie viele dazugekommen sind.').waitFor(); await feld.fill('15'); await seite(l, '8b-auffuellen', false); await knopf(l, 'Aufgefüllt').click(); await sagt(l, '15 Stück dazu, jetzt 22.'); expect((await bestand()).get(id).gesamtzahl).toBe(22);
+  await knopf(l, /^Vorschläge für den Mindestbestand/).click(); await zeile(l, 'bisher mindestens 20').getByText('5', { exact: true }).waitFor(); await knopf(l, '2 Monate').click(); await zeile(l, 'bisher mindestens 20').getByText('10', { exact: true }).waitFor(); await seite(l, '8c-vorschlaege', false); await knopf(l, 'Übernehmen').click(); await sagt(l, 'sollen jetzt mindestens 10 da sein'); await l.getByText('Gerade gibt es keinen Vorschlag.').waitFor();
 }, 60000);
 
 test('Verwaltung: nach Farben suchen und filtern, dieselbe und ähnliche Farben', async () => {

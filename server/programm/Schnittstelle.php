@@ -59,7 +59,7 @@ final class Schnittstelle {
     $seit = is_string($_GET['seit'] ?? null) ? $_GET['seit'] : '';
     $v = fn (): Verwaltung => new Verwaltung($b());
     $w = fn (): Schluesselwechsel => new Schluesselwechsel($z);
-    $gegenstand = ['mehr', 'geheim', 'auftrag', 'fassung', 'name', 'code', 'gesamtzahl', 'box', 'platz', 'status', 'beschreibung', 'foto', 'unterwegs'];
+    $gegenstand = ['mehr', 'geheim', 'auftrag', 'fassung', 'name', 'code', 'gesamtzahl', 'box', 'platz', 'status', 'beschreibung', 'foto', 'unterwegs', 'gezaehlt'];
     $box = ['auftrag', 'fassung', 'name', 'code', 'platz', 'foto', 'mehr', 'geheim'];
     $eintrag = ['auftrag', 'fassung', 'art', 'inhalt', 'geheim', 'code'];
     $post = new Post($z, $einst);
@@ -94,6 +94,7 @@ final class Schnittstelle {
       case 'GET v1/verlauf': $z->ich('team'); json(200, $v()->verlauf());
       case 'GET v1/unterschrift': $z->ich('team'); json(200, $v()->unterschrift());
       case 'GET v1/historie': $z->ich('team'); json(200, $v()->historie());
+      case 'GET v1/verbrauch': $z->ich('team'); json(200, $v()->verbrauch());
       case 'GET v1/statistik': $z->ich('team'); json(200, $v()->statistik());
       case 'POST v1/boxen': $ich = $z->ich('team'); json(201, $v()->boxSpeichern(null, angaben($box), $ich));
       case 'PUT v1/boxen/*': $ich = $z->ich('team'); json(200, $v()->boxSpeichern((int) $ziel, angaben($box), $ich));
@@ -110,7 +111,9 @@ final class Schnittstelle {
       case 'POST v1/gruppen': $ich = $z->ich('team'); json(201, $u()->gruppeSpeichern(null, angaben(['auftrag', 'kennwert', 'geheim']), $ich));
       case 'PUT v1/gruppen/*': $ich = $z->ich('team'); json(200, $u()->gruppeSpeichern((int) $ziel, angaben(['auftrag', 'fassung', 'geheim', 'gesperrt']), $ich));
       case 'POST v1/verlaengern': $ich = $z->ich('team'); json(200, $v()->verlaengern(angaben(['auftrag', 'vorgang', 'bis']), $ich));
-      case 'POST v1/erledigt': $ich = $z->ich('team'); json(200, $v()->erledigt(angaben(['auftrag', 'art', 'id', 'offen']), $ich));
+      case 'POST v1/erledigt': $ich = $z->ich('team'); json(200, $v()->erledigt(angaben(['auftrag', 'art', 'id', 'offen', 'ziele', 'geheim']), $ich));
+      case 'POST v1/notieren': $ich = $z->ich('team'); json(201, $v()->notieren(angaben(['auftrag', 'typ', 'ziele', 'geheim']), $ich));
+      case 'POST v1/auffuellen': $ich = $z->ich('team'); json(200, $v()->auffuellen(angaben(['auftrag', 'gegenstaende']), $ich));
       case 'POST v1/geklaert/*': $ich = $z->ich('team'); json(200, $b()->geklaert((int) $ziel, angaben(['auftrag']), $ich));
       case 'POST v1/fotos': $z->ich('team'); json(201, $b()->fotoAblegen());
       case 'POST v1/probe':

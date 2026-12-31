@@ -33,12 +33,15 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `GET sicherung` | tablet | Alles für eine Kopie, Namen verschlüsselt. Fotos einzeln |
 | `POST freigabe`, `POST freigabe-ende` | tablet | `pin` → `freigabe`. Nach fünf falschen Versuchen 15 Minuten Pause |
 | `GET verwaltung` | team | Zusätze zum Bestand, Packlisten, Mittelgeber, Inventuren, Wünsche, Meldungen, offene Ausleihen, Einstellungen |
-| `GET verlauf`, `GET historie`, `GET statistik`, `GET unterschrift` | team | `vor, gegenstand` · `art, id` · `von, bis` · `vorgang` |
-| `POST`/`PUT boxen`, `gegenstaende`, `eintraege` | team | Anlegen und ändern, Ändern mit `/<id>` und `fassung`. Den Barcode vergibt der Server, wenn keiner angegeben ist |
+| `GET verlauf`, `GET historie`, `GET statistik`, `GET unterschrift` | team | `vor, gegenstand` · `art, id`, liefert Änderungen, Einträge des Teams und Meldungen bei Rückgaben · `von, bis` · `vorgang` |
+| `GET verbrauch` | team | Was in den letzten 180 Tagen aufgebraucht wurde, je Gegenstand `menge, mal, seit` |
+| `POST notieren` | team | Eintrag im Verlauf: `typ` (repariert, schaden, pruefung, notiz), `ziele: [{art, id}]`, `geheim: {text}`. Löschen mit `POST loeschen`, `art: verlauf` |
+| `POST auffuellen` | team | `gegenstaende: [{id, dazu}]`. Kommt zur Anzahl dazu, deshalb ohne `fassung` |
+| `POST`/`PUT boxen`, `gegenstaende`, `eintraege` | team | Anlegen und ändern, Ändern mit `/<id>` und `fassung`. Den Barcode vergibt der Server, wenn keiner angegeben ist. `gezaehlt: true` heißt: Die neue Anzahl kommt aus einer Inventur |
 | `POST zaehlen` | team | `inventur, gezaehlt: [{id, menge, vorher}]`, nur die eigenen Zahlen. `vorher` ist die Zahl, die das Gerät kannte (`null` = keine). Steht inzwischen eine andere da, bleibt sie und kommt unter `anders` zurück |
 | `POST loeschen` | team | `art, id, fassung`. Geht nur, wenn nichts mehr daran hängt |
 | `POST umraeumen`, `POST etikettiert` | team | `boxen, gegenstaende` und `platz` oder `box` · `boxen, gegenstaende, packlisten` |
-| `POST verlaengern`, `POST absagen`, `POST erledigt` | team | `vorgang, bis` · `vormerkung`, dazu `grund` (gebraucht, kaputt, melden) · `art, id, offen` |
+| `POST verlaengern`, `POST absagen`, `POST erledigt` | team | `vorgang, bis` · `vormerkung`, dazu `grund` (gebraucht, kaputt, melden) · `art, id, offen`, bei Meldungen dazu `ziele, geheim: {text}` für „Was wurde gemacht?“ |
 | `PUT vormerkungen/<id>` | team | `fassung, von, bis, positionen`. Menge 0 nimmt etwas heraus |
 | `POST`/`PUT gruppen` | team | Neu: `kennwert, geheim`. Ändern mit `/<id>` und `fassung`: `geheim` oder `gesperrt`. Der Server kennt vom Code nur den Prüfwert |
 | `POST katalog` | leitung | `fassung, offen, kontakt` |

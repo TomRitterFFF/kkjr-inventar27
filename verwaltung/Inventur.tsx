@@ -63,7 +63,7 @@ function Zaehlen({ r, lauf, selbst, fertig }: { r: Rahmen; lauf: Lauf; selbst: (
     tun.setFehler(''); const n = (m.get(g.id) ?? 0) + 1; setzen(g.id, n); setZuletzt(`${g.name}: ${n} gezählt${n < sollDa(g) ? `, ${sollDa(g)} sollten es sein` : ''}.`);
   });
   const abschliessen = () => tun.los(async () => {
-    for (const x of e.abweichungen.filter((y) => korrigieren.has(y.id))) { const g = v.gegenstaende.find((y) => y.id === x.id)!; await tun.senden(`PUT gegenstaende/${g.id}`, { gesamtzahl: x.ist + g.ausgeliehen, fassung: g.fassung }); }
+    for (const x of e.abweichungen.filter((y) => korrigieren.has(y.id))) { const g = v.gegenstaende.find((y) => y.id === x.id)!; await tun.senden(`PUT gegenstaende/${g.id}`, { gesamtzahl: x.ist + g.ausgeliehen, gezaehlt: true, fassung: g.fassung }); }
     const fehlt = e.abweichungen.filter((x) => x.ist < x.soll).length + e.offen.length; selbst(true);
     await tun.senden(`PUT eintraege/${lauf.id}`, { art: 'inventur', fassung: lauf.fassung, inhalt: { status: 'abgeschlossen', ende: jetzt(), ergebnis: { gezaehlt: e.gezaehlt, richtig: e.richtig, verliehen: e.verliehen, fehlt } } }).catch((x: Error) => { selbst(false); throw x; }); fertig(`${mehrzahl(e.gezaehlt, 'Gegenstand', 'Gegenstände')} gezählt, ${e.richtig} haben gestimmt.`);
   });

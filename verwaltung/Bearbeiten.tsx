@@ -1,6 +1,6 @@
 /* Eine Box oder einen Gegenstand anlegen und ändern */
-import { useState } from 'preact/hooks';
-import { orteText } from '../abgleich/bestand.ts';
+import { useEffect, useState } from 'preact/hooks';
+import { orteText, type Fund } from '../abgleich/bestand.ts';
 import { useOffen, type Mehr, type Prueftermin, type VBox, type VGegenstand } from '../abgleich/verwaltung.ts';
 import { Auswahl, Bild, Chip, DateiFeld, Feld, Fenster, Hinweis, Knopf, Reiter, Zeile } from '../bausteine/index.tsx';
 import { buchSuchen, doseName, doseZuCode, dosenLaden, dosenSuchen, filmBeschreibung, filmSuchen, FSK, holen, isbn, MARKEN, MEDIEN, type Buch, type Dose, type Farbe, type Film, type FilmFund } from '../kern/medien.ts';
@@ -26,13 +26,15 @@ function anfang(x: VBox | VGegenstand | null, notiz: string) {
 type Form = ReturnType<typeof anfang>;
 const NAMEN: Partial<Record<keyof Form, string>> = { name: 'Den Namen', zahl: 'Die Anzahl', liegt: 'Den Platz', status: 'Den Zustand', code: 'Den Barcode', beschreibung: 'Die Beschreibung', foto: 'Das Foto', unterwegs: '„Darf es aus dem Haus?“', art: 'Die Art', buch: 'Angaben zum Buch', film: 'Angaben zum Film', farbe: 'Angaben zur Farbe', pruefungen: 'Einen Prüftermin', anschaffung: '„Gekauft am“', preis: 'Den Preis', mg: '„Bezahlt von“', verbrauch: '„Wird es aufgebraucht?“', mindest: '„Mindestens da sein sollten“', notiz: 'Die Notiz' };
 
-export function Bearbeiten({ r, art, x, zu }: { r: Rahmen; art: 'box' | 'gegenstand'; x: VBox | VGegenstand | null; zu: (id?: number) => void }) {
+/** Was bei etwas Neuem schon drinsteht: der gescannte Code, oder was der Gegenstand davor auch hatte */
+export interface Vorgabe { nr?: number; code?: string; davor?: string; form?: Partial<Form> }
+export function Bearbeiten({ r, art, x, vorgabe, zu }: { r: Rahmen; art: 'box' | 'gegenstand'; x: VBox | VGegenstand | null; vorgabe?: Vorgabe; zu: (id?: number, noch?: Vorgabe) => void }) {
   const { v, sitzung } = r; const istBox = art === 'box'; const tun = useTun(sitzung);
   const [seite, setSeite] = useState('Allgemein'); const [suche, setSuche] = useState('');
   const stand = x && ((istBox ? v.boxen : v.gegenstaende).find((y) => y.id === x.id) ?? x); const g = stand && 'gesamtzahl' in stand ? stand : null;
   const geheim = useOffen<{ anmerkungen?: string }>(stand ? [stand] : [], sitzung.schluessel).get(stand?.zu ?? ''); const zu1 = !!stand?.geheim && !!sitzung.schluessel && !geheim; // die Notiz ist noch nicht geöffnet
   const wo = (l: string) => (l.startsWith('B:') ? v.lage.boxen.get(Number(l.slice(2)))?.name : platzText(l, v.lage.lager)) ?? 'kein Platz';
-  const gem = useGemeinsam<Form>({ fassung: x?.fassung ?? 0, form: anfang(x, '') }, stand && !zu1 ? { fassung: stand.fassung, form: anfang(stand, geheim?.anmerkungen ?? '') } : undefined, (p) => NAMEN[p[0] as keyof Form], (p, m) => (p[0] === 'liegt' ? wo(String(m)) : p[0] === 'status' ? ZUSTAND.find(([k]) => k === m)?.[1] : p[0] === 'mg' ? v.mittelgeber.find((y) => String(y.id) === m)?.name ?? 'Eigene Mittel' : p[0] === 'foto' || p[0] === 'pruefungen' ? '' : undefined));
+  const gem = useGemeinsam<Form>({ fassung: x?.fassung ?? 0, form: { ...anfang(x, ''), ...vorgabe?.form } }, stand && !zu1 ? { fassung: stand.fassung, form: anfang(stand, geheim?.anmerkungen ?? '') } : undefined, (p) => NAMEN[p[0] as keyof Form], (p, m) => (p[0] === 'liegt' ? wo(String(m)) : p[0] === 'status' ? ZUSTAND.find(([k]) => k === m)?.[1] : p[0] === 'mg' ? v.mittelgeber.find((y) => String(y.id) === m)?.name ?? 'Eigene Mittel' : p[0] === 'foto' || p[0] === 'pruefungen' ? '' : undefined));
   const { f, setF, setzen } = gem;
   // ---------- Nachschlagen ----------
   const [filme, setFilme] = useState<FilmFund[] | null>(null); const [dosen, setDosen] = useState<Dose[]>([]);
@@ -45,15 +47,16 @@ export function Bearbeiten({ r, art, x, zu }: { r: Rahmen; art: 'box' | 'gegenst
   const filmNehmen = (d: FilmFund) => tun.los(async () => { const beschreibung = await filmBeschreibung(d); setFilme(null); setF((a) => ({ ...a, name: d.titel, film: { medium: a.film.medium, ...d.film, ...(beschreibung ? { beschreibung } : {}) }, dauer: String(d.film.dauer ?? '') })); return 'Eingetragen. Vergleicht bitte die Altersfreigabe mit der Hülle.'; });
   const doseNehmen = (d: Dose) => { setDosen([]); setSuche(''); setF((a) => ({ ...a, art: 'spray', name: a.name || doseName(d), verbrauch: true, farbe: { marke: d.marke, linie: d.linie, code: d.code, name: d.name, hex: d.hex, deckkraft: d.deckkraft, effekt: d.effekt } })); };
   const dosenFinden = (t: string) => { setSuche(t); void dosenLaden().then((alle) => { const d = doseZuCode(alle, t); if (d) doseNehmen(d); else setDosen(t.trim().length > 1 ? dosenSuchen(alle, t) : []); }, (e: Error) => tun.setFehler(e.message)); };
-  useScan((fund, code) => { // Der Strichcode vom Hersteller darf gleichzeitig der Barcode sein
+  const gelesen = (fund: Fund, code: string) => { // Der Strichcode vom Hersteller darf gleichzeitig der Barcode sein
     if (fund && !(fund.art === art && (fund.art === 'gegenstand' ? fund.gegenstand.id : fund.art === 'box' ? fund.box.id : 0) === stand?.id)) return tun.setFehler(`Den Barcode „${code}“ gibt es schon.`);
     tun.setFehler(''); if (istBox) return setzen({ code });
     if (isbn(code)) { setzen({ art: 'buch', code: stand?.code || code, eigenerCode: true, buch: { ...f.buch, isbn: isbn(code)! } }); setSeite('Details'); if (!f.name) void buchHolen(code); return; }
     void dosenLaden().then((alle) => { const d = doseZuCode(alle, code); setzen({ code: stand?.code || code, eigenerCode: true }); if (d) { doseNehmen(d); setSeite('Details'); } }, () => setzen({ code, eigenerCode: true }));
-  });
+  };
+  useScan(gelesen); useEffect(() => { if (vorgabe?.code) gelesen(null, vorgabe.code); }, []);
 
   // ---------- Speichern ----------
-  const speichern = () => tun.los(async () => {
+  const speichern = (noch = false) => tun.los(async () => {
     const p = f.pruefungen.filter((q) => q.bezeichnung.trim());
     if (p.length < f.pruefungen.length) throw new Error('Bei einem Prüftermin fehlt, was geprüft wird.');
     const mehr = { foerderer_id: f.mg ? Number(f.mg) : null, pruefungen: p.length ? p : null, ...(istBox ? {} : {
@@ -65,14 +68,14 @@ export function Bearbeiten({ r, art, x, zu }: { r: Rahmen; art: 'box' | 'gegenst
     const mitNotiz = f.notiz.trim() !== gem.alt.notiz.trim() ? { inhalt: voll({ ...geheim, anmerkungen: f.notiz.trim() }) } : undefined;
     const weg = istBox ? 'boxen' : 'gegenstaende';
     const a = await gem.sicher(() => tun.senden<{ box?: { id: number }; gegenstand?: { id: number } }>(stand ? `PUT ${weg}/${stand.id}` : `POST ${weg}`, d, mitNotiz));
-    zu((a.box ?? a.gegenstand)!.id);
+    zu((a.box ?? a.gegenstand)!.id, noch ? { nr: (vorgabe?.nr ?? 0) + 1, davor: f.name, form: { liegt: f.liegt, mg: f.mg, art: f.art, anschaffung: f.anschaffung, verbrauch: f.verbrauch, unterwegs: f.unterwegs, ...(f.art === 'spray' ? { farbe: { marke: f.farbe.marke, linie: f.farbe.linie } as Farbe, mindest: f.mindest } : {}) } } : undefined);
   });
 
   const termin = (i: number, neu: Partial<Prueftermin> | null) => setzen({ pruefungen: neu ? f.pruefungen.map((p, j) => (j === i ? { ...p, ...neu } : p)) : f.pruefungen.filter((_, j) => j !== i) });
   const geprueft = (i: number) => { const p = f.pruefungen[i]!; const d = new Date(`${tag(0)}T12:00:00`); const t = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + (p.intervall_monate || 12)); d.setDate(Math.min(t, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); termin(i, { faellig: tag(0, d) }); };
   const reiter = istBox ? ['Allgemein', 'Prüftermine'] : ['Allgemein', 'Details', 'Prüftermine', 'Mehr'];
-  return <Fenster breit titel={stand ? `${istBox ? 'Box' : 'Gegenstand'} bearbeiten` : istBox ? 'Neue Box' : 'Neuer Gegenstand'} fuss={<><Knopf aus={tun.laeuft} onClick={() => zu()}>Abbrechen</Knopf><Knopf art="tat" aus={tun.laeuft} onClick={speichern}>Speichern</Knopf></>}>
-    <div class="felder">{tun.anzeige}{gem.anzeige}<Reiter namen={reiter} aktiv={seite} wahl={setSeite} />
+  return <Fenster breit titel={stand ? `${istBox ? 'Box' : 'Gegenstand'} bearbeiten` : istBox ? 'Neue Box' : 'Neuer Gegenstand'} fuss={<><Knopf aus={tun.laeuft} onClick={() => zu()}>{vorgabe?.davor && !gem.geaendert ? 'Schließen' : 'Abbrechen'}</Knopf>{!stand && !istBox && <Knopf aus={tun.laeuft} onClick={() => void speichern(true)}>Speichern und noch einen</Knopf>}<Knopf art="tat" aus={tun.laeuft} onClick={() => void speichern()}>Speichern</Knopf></>}>
+    <div class="felder">{tun.anzeige ?? (vorgabe?.davor && <Hinweis art="gut">„{vorgabe.davor}“ ist gespeichert. Tragt jetzt den nächsten Gegenstand ein. Platz, Art und Mittelgeber sind übernommen.</Hinweis>)}{gem.anzeige}<Reiter namen={reiter} aktiv={seite} wahl={setSeite} />
       {seite === 'Allgemein' && <div class="paar"><div class="felder"><Feld name="Name" wert={f.name} setzen={(name) => setzen({ name })} />
         {!istBox && <Feld name="Wie viele habt ihr?" art="number" wert={f.zahl} setzen={(zahl) => setzen({ zahl })} hilfe={g?.ausgeliehen ? `Davon sind gerade ${g.ausgeliehen} ausgeliehen.` : undefined} />}
         <Auswahl name="Wo liegt es?" leer="Noch kein Platz" wert={f.liegt} setzen={(liegt) => setzen({ liegt })} wahl={istBox ? platzWahl(v) : [...boxWahl(v), ...platzWahl(v)]} />{!!g?.auch?.length && <Hinweis>Steht auch hier: {orteText(g.auch, v.lage, 'und', 6)}. Wählt ihr einen anderen Platz, gilt danach nur noch der.</Hinweis>}

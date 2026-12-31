@@ -108,8 +108,30 @@ test('Verleih: Tablet leiht aus, Schaden melden, Vertrag drucken, verlängern, z
   await l.waitForFunction(() => document.body.classList.contains('druckt')); if (bilder) await l.pdf({ path: path.join(bilder, 'v-vertrag.pdf'), preferCSSPageSize: true }); await l.evaluate(() => { dispatchEvent(new Event('afterprint')); });
   await knopf(l, 'Verlängern').click(); await l.getByRole('dialog').getByRole('button', { name: 'Vier Wochen' }).click(); await l.getByRole('dialog').getByRole('button', { name: 'Verlängern' }).click(); await gut(l, 'Verlängert bis'); await knopf(l, 'Zurücknehmen').click(); await seite(l, 'zuruecknehmen'); await knopf(l, 'Rückgabe abschließen').click(); await l.getByText('1 Stück ist wieder da.').waitFor(); await knopf(l, 'Schließen').click();
   await reiter(l, 'Vormerkungen'); await l.locator('button.zeile').first().click(); await knopf(l, 'Absagen').click(); await knopf(l, 'Vormerkung absagen').click(); await l.getByText('Die Vormerkung ist abgesagt').waitFor(); await knopf(l, 'Schließen').click(); await reiter(l, 'Verlauf'); await l.getByRole('button', { name: /^Jugendclub Nord: zurückgegeben/ }).waitFor(); await l.getByRole('button', { name: /^Kim Muster: ausgeliehen/ }).click(); await seite(l, 'verlauf');
-  await l.locator('.menue').getByRole('button', { name: 'Schäden und Wünsche' }).click(); await l.getByRole('button', { name: /^Frisbee: kaputt – Rand ist gebrochen/ }).click(); await seite(l, 'schaeden'); await knopf(l, 'Erledigt').click(); await l.getByText('Keine offenen Schäden').waitFor();
+  await l.locator('.menue').getByRole('button', { name: 'Schäden und Wünsche' }).click(); await l.getByRole('button', { name: /^Frisbee: kaputt – Rand ist gebrochen/ }).click(); await l.getByLabel('Was wurde gemacht?').fill('Rand geklebt, hält wieder'); await seite(l, 'schaeden'); await knopf(l, 'Erledigt').click(); await l.getByText('Keine offenen Schäden').waitFor();
 }, 120000);
+
+test('Verlauf: Schaden, Reparatur und eigener Eintrag stehen zusammen', async () => {
+  const z = (t: string) => l.getByRole('dialog').locator('.zeile', { hasText: t }); await scannen(l, 'ART-0003'); await knopf(l, 'Verlauf').click();
+  await z('Rand ist gebrochen').getByText('Schaden', { exact: true }).waitFor(); await z('Rand geklebt, hält wieder').getByText('Repariert').waitFor();
+  await knopf(l, 'Eintrag dazu').click(); await knopf(l, 'Schaden').click(); await knopf(l, 'Eintragen').click(); await l.getByText('Schreibt bitte kurz auf').waitFor(); await l.getByLabel('Was ist kaputt?').fill('Neuer Riss am Rand'); await knopf(l, 'Nicht mehr ausleihen').click(); await seite(l, 'verlauf-eintrag');
+  await scannen(l, 'ART-0001'); expect(await l.getByLabel('Was ist kaputt?').inputValue()).toContain('Neuer Riss'); await knopf(l, 'Eintragen').click(); await z('Neuer Riss am Rand').waitFor(); await z('defekt').waitFor(); await knopf(l, /^Schäden und Reparaturen 3/).click(); await seite(l, 'verlauf-fenster'); expect(await z('defekt').count()).toBe(0);
+  await z('Neuer Riss am Rand').getByRole('button', { name: 'Löschen' }).click(); await knopf(l, 'Eintrag löschen').click(); await gut(l, 'Der Eintrag ist gelöscht'); expect(await z('Neuer Riss am Rand').count()).toBe(0);
+  await knopf(l, 'Eintrag dazu').click(); await knopf(l, 'Wieder ausleihbar machen').waitFor(); await l.getByLabel('Was wurde gemacht?').fill('Ausgetauscht'); await knopf(l, 'Eintragen').click(); await z('Ausgetauscht').waitFor(); await knopf(l, 'Schließen').click(); await l.locator('.karte .steckbrief').waitFor(); expect(await l.locator('button.zeile.aktiv').getByText('defekt').count()).toBe(0);
+}, 60000);
+
+test('Unbekannter Code: gleich neu anlegen, noch einen Gegenstand', async () => {
+  await menue(l, 'Übersicht'); await scannen(l, '4006381333931'); await l.getByRole('dialog').getByText('4006381333931').waitFor(); await seite(l, 'code-unbekannt'); await knopf(l, 'Neuer Gegenstand').last().click();
+  await expect.poll(() => l.getByLabel('Barcode').inputValue()).toBe('4006381333931'); await l.getByLabel('Name').fill('Textmarker'); await l.getByLabel('Wo liegt es?').selectOption({ label: 'Regal A · Ebene 4' }); await seite(l, 'neu-mit-code'); await knopf(l, 'Speichern und noch einen').click();
+  await gut(l, '„Textmarker“ ist gespeichert'); expect(await l.getByLabel('Name').inputValue()).toBe(''); expect(await l.getByLabel('Barcode').inputValue()).toBe(''); expect(await l.getByLabel('Wo liegt es?').inputValue()).toBe('R:A:4'); await seite(l, 'noch-einen');
+  await l.getByLabel('Name').fill('Bleistifte'); await knopf(l, 'Speichern').click(); await weg(l); await l.locator('.steckbrief').getByText('Regal A · Ebene 4').waitFor(); await scannen(l, '4006381333931'); await l.getByRole('heading', { name: 'Textmarker' }).waitFor();
+  await scannen(l, 'PLATZ-Z9'); expect(await l.getByRole('dialog').count()).toBe(0); await scannen(l, 'KISTE-77'); await knopf(l, 'Neue Box').last().click(); await expect.poll(() => l.getByLabel('Barcode').inputValue()).toBe('KISTE-77'); await knopf(l, 'Abbrechen').click(); await weg(l);
+}, 60000);
+
+test('Filter: Art, was noch fehlt, Boxen', async () => {
+  await menue(l, 'Gegenstände'); const nur = l.getByLabel('Nur bestimmte zeigen'); const n = () => l.locator('.spalten > .liste button.zeile').count(); await nur.selectOption('box'); const ohne = await n(); expect(ohne).toBeGreaterThan(0); expect(await nur.locator('option:checked').textContent()).toBe(`Ohne Box (${ohne})`); await seite(l, 'filter');
+  await nur.selectOption('verbrauch'); await l.locator('button.zeile', { hasText: 'Knete' }).waitFor(); await nur.selectOption(''); await menue(l, 'Boxen'); await knopf(l, /^Alle \d/).click(); await seite(l, 'filter-boxen');
+});
 
 test('Inventur: zählen, Abweichung übernehmen, abschließen', async () => {
   await menue(l, 'Inventur'); await l.getByLabel('Was wollt ihr zählen?').selectOption({ label: 'Regal A' }); await knopf(l, 'Inventur beginnen').click(); await l.getByRole('heading', { name: 'Inventur: Regal A' }).waitFor();

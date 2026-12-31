@@ -12,7 +12,7 @@ import { verschliessen } from '../kern/schluessel.ts';
 import { einsetzen, gleich, zusammenfuehren, type Strittig } from '../kern/zusammen.ts';
 import { tag } from '../kiosk/gemeinsam.tsx';
 
-export type Ziel = { art: 'box' | 'gegenstand' | 'packliste' | 'reiter' | 'etikett'; id: number | string };
+export type Ziel = { art: 'box' | 'gegenstand' | 'packliste' | 'reiter' | 'etikett' | 'neu'; id: number | string };
 /** amTablet: hinter der PIN. Was nur die Leitung darf, geht dort nicht */
 export interface Rahmen { punkte: MenuePunkt[]; aktiv: string; wahl: (id: string, ziel?: Ziel) => void; sitzung: Sitzung; amTablet: boolean; v: Verwaltungslage; ziel?: Ziel; /** öffnet die Kamera, fehlt am Tablet */ scannen?: () => void }
 
