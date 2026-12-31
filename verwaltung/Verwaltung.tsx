@@ -1,5 +1,5 @@
 /* Menü und Wege der Verwaltung. Am Tablet liegt sie hinter der PIN und zeigt nur, was das Team darf */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Sitzung } from '../abgleich/ablage.ts';
 import { auffrischen, finden } from '../abgleich/bestand.ts';
 import { useVerwaltung } from '../abgleich/verwaltung.ts';
@@ -45,7 +45,7 @@ export function Verwaltung({ sitzung, abmelden, zurueck }: { sitzung: Sitzung; a
   const letzte = useRef(r); letzte.current = r;
   const [unbekannt, setUnbekannt] = useState(''); const neu = (seite: string) => { const code = unbekannt; setUnbekannt(''); wahl(seite, { art: 'neu', id: code }); };
   useScan((f, code) => { const z = zielAus(f); if (z) { setUnbekannt(''); letzte.current.wahl(...z); } else if (!f && letzte.current.v.da && code.trim().length > 2 && !/^PLATZ/i.test(code.trim())) setUnbekannt(code.trim()); }, true); // Scannen geht überall: Es öffnet, was der Code meint. Seiten mit eigenem Scannen gehen vor
-  useEffect(() => (zurueck ? undefined : scannerHoeren((s) => gescannt(s.code, letzte.current.v.lage))), []); // am Tablet hört schon der Kiosk zu
+  useLayoutEffect(() => (zurueck ? undefined : scannerHoeren((s) => gescannt(s.code, letzte.current.v.lage))), []); // am Tablet hört schon der Kiosk zu
   const gelesen = (code: string) => { const f = finden(code, v.lage); gescannt(code, v.lage); return f ? `Gelesen: ${f.art === 'box' ? f.box.name : f.art === 'gegenstand' ? f.gegenstand.name : f.art === 'packliste' ? f.packliste.name : platzText(f.platz, v.lage.lager) ?? code}. Fürs nächste Mal kurz wegschwenken.` : `Gelesen: ${code.slice(0, 30)}. Diesen Code kennt die App noch nicht.`; };
   return <><Seite r={r} n={ort.n} ansehen={() => { void auffrischen(); wahl('gegenstaende'); }} />{unbekannt && <Fenster breit titel="Diesen Code gibt es noch nicht" fuss={<><Knopf onClick={() => setUnbekannt('')}>Abbrechen</Knopf><Knopf onClick={() => neu('boxen')}>Neue Box</Knopf><Knopf art="tat" onClick={() => neu('gegenstaende')}>Neuer Gegenstand</Knopf></>}><p>Gelesen: <b>{unbekannt.slice(0, 60)}</b></p><p>Wollt ihr damit etwas neu anlegen? Der Code steht dann schon drin.</p></Fenster>}{kamera && <Kamera gelesen={gelesen} zu={() => setKamera(false)} />}</>;
 }

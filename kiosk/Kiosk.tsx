@@ -1,14 +1,14 @@
 /* Der Kiosk am Wand-Tablet: Startseite, Scannen und der Weg zu den Abläufen */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Sitzung } from '../abgleich/ablage.ts';
-import { gleiche } from '../kern/farben.ts';
-import { useBestand, type Fund } from '../abgleich/bestand.ts';
+import { dingeVon, nameVonFund, useBestand, type Fund } from '../abgleich/bestand.ts';
 import { Fenster, Hinweis, Kachel, Knopf, Rueckfrage, Seite } from '../bausteine/index.tsx';
 import { EINGEFUEHRT, pinSperren } from '../abgleich/server.ts';
 import { scannerHoeren } from '../geraet/scanner.ts';
+import { wachHalten } from '../geraet/wach.ts';
 import { neueFassung } from '../start/offline.ts';
 import { Ausleihen, type Anfang } from './Ausleihen.tsx';
-import { gescannt, Notbetrieb, unbekannt, useScan, ZEITEN, type KioskAngaben } from './gemeinsam.tsx';
+import { beimWeggehen, gescannt, Notbetrieb, unbekannt, useScan, ZEITEN, type KioskAngaben } from './gemeinsam.tsx';
 import { TeamFenster } from './Team.tsx';
 import { Verwaltung } from '../verwaltung/Verwaltung.tsx';
 import { Kalender, Katalog } from './Stoebern.tsx';
@@ -22,8 +22,9 @@ export function Kiosk({ sitzung, abmelden }: { sitzung: Sitzung; abmelden: () =>
   const [frage, setFrage] = useState(0); // Sekunden, bis es von selbst zur Startseite geht
   const jetzt = useRef(lage); jetzt.current = lage;
   const getan = useRef(Date.now());
-  useEffect(() => scannerHoeren((s) => { getan.current = Date.now(); gescannt(s.code, jetzt.current); }), []);
+  useLayoutEffect(() => scannerHoeren((s) => { getan.current = Date.now(); gescannt(s.code, jetzt.current); }), []);
   useEffect(() => { const h = () => { getan.current = Date.now(); }; addEventListener('pointerdown', h, true); addEventListener('keydown', h, true); return () => { removeEventListener('pointerdown', h, true); removeEventListener('keydown', h, true); }; }, []);
+  useEffect(wachHalten, []);
   const zuStart = () => { pinSperren(); setOrt({ art: 'start' }); }; // Wer weggeht, lässt nie eine offene Verwaltung zurück
   const start = ort.art === 'start';
   useEffect(() => {
@@ -31,7 +32,7 @@ export function Kiosk({ sitzung, abmelden }: { sitzung: Sitzung; abmelden: () =>
     const u = setInterval(() => {
       const still = (Date.now() - getan.current) / 1000;
       if (start) { if (still > 30 && neueFassung() && jetzt.current.verbindung === 'da') location.reload(); return; } // neue Fassung nur, wenn gerade niemand da ist
-      if (still > ZEITEN.nochDa + ZEITEN.nochDaFrage) zuStart(); else setFrage(still > ZEITEN.nochDa ? Math.ceil(ZEITEN.nochDa + ZEITEN.nochDaFrage - still) : 0);
+      if (still > ZEITEN.nochDa + ZEITEN.nochDaFrage) { const retten = beimWeggehen(); if (!retten) return zuStart(); getan.current = Date.now(); setFrage(0); retten(); } else setFrage(still > ZEITEN.nochDa ? Math.ceil(ZEITEN.nochDa + ZEITEN.nochDaFrage - still) : 0);
     }, 1000);
     return () => clearInterval(u);
   }, [start]);
@@ -47,7 +48,7 @@ export function Kiosk({ sitzung, abmelden }: { sitzung: Sitzung; abmelden: () =>
       case 'kalender': return <Kalender {...angaben} vormerken={() => setOrt({ art: 'vormerken' })} abholen={(id) => setOrt({ art: 'ausleihen', anfang: { vormerkung: id } })} />;
     }
   };
-  return <>{seite()}{!start && frage > 0 && <Rueckfrage titel="Bist du noch da?" text={`Sonst geht es in ${frage} Sekunden zur Startseite. Noch nicht Gespeichertes ist dann weg.`} ok="Ja, weitermachen" nein="Zur Startseite" zu={angaben.zurStartseite} ja={() => setFrage(0)} />}</>;
+  return <>{seite()}{!start && frage > 0 && <Rueckfrage titel="Bist du noch da?" text={beimWeggehen() ? `Sonst speichert die App deine Rückgabe in ${frage} Sekunden von selbst.` : `Sonst geht es in ${frage} Sekunden zur Startseite. Noch nicht Gespeichertes ist dann weg.`} ok="Ja, weitermachen" nein={beimWeggehen() ? 'Rückgabe abschließen' : 'Zur Startseite'} zu={() => { const retten = beimWeggehen(); if (!retten) return zuStart(); getan.current = Date.now(); setFrage(0); retten(); }} ja={() => setFrage(0)} />}</>;
 }
 
 function Start({ gehe, abmelden, ...angaben }: KioskAngaben & { gehe: (o: Ort) => void; abmelden: () => void }) {
@@ -58,8 +59,7 @@ function Start({ gehe, abmelden, ...angaben }: KioskAngaben & { gehe: (o: Ort) =
     setFehler('');
     if (!f) return setFehler(unbekannt(code));
     if (f.art === 'platz') return setFehler('Das ist der Code eines Platzes. Scanne bitte den Code auf der Box oder dem Gegenstand.');
-    if (f.art === 'packliste') return gehe({ art: 'ausleihen', anfang: { fund: f } });
-    const dinge = f.art === 'box' ? lage.gegenstaende.filter((g) => g.box === f.box.id) : gleiche(f.gegenstand, lage.gegenstaende); const ids = new Set(dinge.map((g) => g.id));
+    const dinge = dingeVon(f, lage); const ids = new Set(dinge.map((g) => g.id));
     const weg = lage.ausleihen.some((a) => enthaelt(a, ids)); const frei = dinge.some((g) => g.frei);
     if (weg && frei) setBeides(f); else gehe(weg ? { art: 'zurueckgeben', anfang: f } : { art: 'ausleihen', anfang: { fund: f } });
   }, true);
@@ -69,7 +69,7 @@ function Start({ gehe, abmelden, ...angaben }: KioskAngaben & { gehe: (o: Ort) =
       <div class="reihe"><h1 class="dehnen">Was möchtest du tun?</h1><span class="leise">{EINGEFUEHRT ? 'Oder einfach einen Code scannen' : 'Zum Üben. Oder einfach einen Code scannen'}</span></div>
       <div class="kacheln"><Kachel symbol="hoch" titel="Etwas ausleihen" text="Box oder Gegenstand mitnehmen" onClick={() => gehe({ art: 'ausleihen' })} /><Kachel symbol="runter" bereich="zurueck" titel="Etwas zurückgeben" text="Ausgeliehenes zurückgeben" onClick={() => gehe({ art: 'zurueckgeben' })} /></div>
       <div class="reihe" data-bereich="stoebern"><Knopf dehnen symbol="kalender" onClick={() => gehe({ art: 'kalender' })}>Was ist gerade frei?</Knopf><Knopf dehnen symbol="buch" onClick={() => gehe({ art: 'katalog' })}>Katalog</Knopf></div>
-      {beides && <Fenster titel={`Was möchtest du mit „${beides.art === 'box' ? beides.box.name : beides.art === 'gegenstand' ? beides.gegenstand.name : ''}“ tun?`} fuss={<><Knopf onClick={() => setBeides(null)}>Abbrechen</Knopf><Knopf onClick={() => gehe({ art: 'zurueckgeben', anfang: beides })}>Zurückgeben</Knopf><Knopf onClick={() => gehe({ art: 'ausleihen', anfang: { fund: beides } })}>Ausleihen</Knopf></>}><p>Einiges davon ist da, einiges ist ausgeliehen.</p></Fenster>}
+      {beides && <Fenster titel={`Was möchtest du mit „${nameVonFund(beides)}“ tun?`} fuss={<><Knopf onClick={() => setBeides(null)}>Abbrechen</Knopf><Knopf onClick={() => gehe({ art: 'zurueckgeben', anfang: beides })}>Zurückgeben</Knopf><Knopf onClick={() => gehe({ art: 'ausleihen', anfang: { fund: beides } })}>Ausleihen</Knopf></>}><p>Einiges davon ist da, einiges ist ausgeliehen.</p></Fenster>}
       {team && <TeamFenster {...angaben} zu={() => setTeam(false)} abmelden={abmelden} verwalten={() => gehe({ art: 'verwaltung' })} />}
     </Seite>
   );

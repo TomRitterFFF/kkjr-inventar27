@@ -75,7 +75,7 @@ final class Bestand {
       $g['gesperrt'] = Regeln::gesperrt([...self::pruefungen($g['mehr']), ...self::pruefungen($g['box_mehr'])], heute());
       $mehr = strlen($g['mehr']) > 2 ? json_decode($g['mehr'], true) ?: [] : [];
       unset($g['mehr'], $g['box_mehr']);
-      $g += ['verbrauch' => !empty($mehr['verbrauch']), 'art' => is_string($mehr['art'] ?? null) ? $mehr['art'] : null, 'fsk' => zahl($mehr['film']['fsk'] ?? null) ?? 0, 'hex' => $mehr['farbe']['hex'] ?? null, 'dose' => ($mehr['art'] ?? null) === 'spray' ? array_intersect_key((array) ($mehr['farbe'] ?? []), ['marke' => 1, 'linie' => 1, 'code' => 1, 'name' => 1]) ?: null : null, 'autoren' => $mehr['buch']['autoren'] ?? null, 'auch' => is_array($mehr['weitere_plaetze'] ?? null) ? $mehr['weitere_plaetze'] : []];
+      $g += ['verbrauch' => !empty($mehr['verbrauch']), 'art' => is_string($mehr['art'] ?? null) ? $mehr['art'] : null, 'fsk' => zahl($mehr['film']['fsk'] ?? null) ?? 0, 'hex' => $mehr['farbe']['hex'] ?? null, 'dose' => ($mehr['art'] ?? null) === 'spray' ? array_intersect_key((array) ($mehr['farbe'] ?? []), ['marke' => 1, 'linie' => 1, 'code' => 1, 'name' => 1]) ?: null : null, 'autoren' => $mehr['buch']['autoren'] ?? null, 'zusatz' => ($mehr['platz_zusatz'] ?? '') ?: null, 'auch' => is_array($mehr['weitere_plaetze'] ?? null) ? $mehr['weitere_plaetze'] : []];
       return ['unterwegs' => (bool) $g['unterwegs'], 'geloescht' => (bool) $g['geloescht'], 'frei' => Regeln::verfuegbar($g)] + $g;
     }, frage($this->db, 'SELECT g.id, g.code, g.name, g.gesamtzahl, g.box, g.platz, g.status, g.beschreibung, g.foto, g.unterwegs, g.fassung, g.geloescht, g.mehr, b.mehr AS box_mehr, ' . self::GELIEHEN . " AS ausgeliehen FROM gegenstaende g LEFT JOIN boxen b ON b.id = g.box WHERE $wo ORDER BY g.id", $werte)->fetchAll());
   }
@@ -106,7 +106,7 @@ final class Bestand {
       if ($seit === $stand) return ['stand' => $stand, 'unveraendert' => true];
       $ab = $this->ab($seit);
       return ['stand' => $stand, 'alles' => $ab === 0, 'gegenstaende' => $this->gegenstaende('g.stand > ?' . ($ab ? '' : ' AND g.geloescht = 0'), [$ab]),
-        'boxen' => array_map(fn ($b) => ['geloescht' => (bool) $b['geloescht']] + $b, frage($this->db, 'SELECT id, code, name, platz, foto, fassung, geloescht FROM boxen WHERE stand > ?' . ($ab ? '' : ' AND geloescht = 0') . ' ORDER BY id', [$ab])->fetchAll()),
+        'boxen' => array_map(fn ($b) => ['geloescht' => (bool) $b['geloescht']] + $b, frage($this->db, "SELECT id, code, name, platz, NULLIF(json_extract(mehr, '$.platz_zusatz'), '') AS zusatz, foto, fassung, geloescht FROM boxen WHERE stand > ?" . ($ab ? '' : ' AND geloescht = 0') . ' ORDER BY id', [$ab])->fetchAll()),
         'eintraege' => array_map(fn ($e) => ['geloescht' => (bool) $e['geloescht']] + $e, frage($this->db, "SELECT art, id, inhalt, CASE art WHEN 'vormerkung' THEN geheim END AS geheim, zu, fassung, geloescht FROM eintraege WHERE art IN ('packliste', 'anleitung', 'vormerkung', 'klaerung') AND stand > ?"
           . ($ab ? '' : " AND geloescht = 0 AND (art != 'vormerkung' OR json_extract(inhalt, '$.status') = 'aktiv') AND (art != 'klaerung' OR json_extract(inhalt, '$.erledigt_am') IS NULL)") . ' ORDER BY art, id', [$ab])->fetchAll()),
         'bilder' => frage($this->db, "SELECT name, foto FROM bilder WHERE foto IS NOT NULL AND (name LIKE 'anleitung:%' OR name LIKE 'anbild:%') AND stand > ? ORDER BY name", [$ab])->fetchAll(PDO::FETCH_KEY_PAIR) ?: new stdClass]

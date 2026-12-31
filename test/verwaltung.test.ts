@@ -88,6 +88,9 @@ test('Ein neues und ein altes Etikett lassen sich drucken und wieder scannen', a
 
 test('Umräumen mit dem Scanner, neues Regal, Raumplan zeichnen', async () => {
   await menue(l, 'Lager und Plätze'); await seite(l, 'lager'); await knopf(l, 'Neues Regal').click(); await l.getByLabel('Wie viele Ebenen?').fill('2'); await seite(l, 'regal-neu'); await knopf(l, 'Speichern').click(); await weg(l); await l.getByRole('heading', { name: 'Regal C' }).waitFor();
+  // Wo genau: sehen alle, und nach dem Umräumen gilt es nicht mehr
+  const genau = async (text: string) => { await menue(l, 'Boxen'); await l.getByRole('button', { name: /^Spielekiste/ }).first().click(); await l.locator('.steckbrief', { hasText: text }).waitFor(); };
+  await genau('PlatzRegal A'); await knopf(l, 'Bearbeiten').click(); await l.getByLabel(/^Wo genau/).fill('links hinten'); await seite(l, 'wo-genau'); await knopf(l, 'Speichern').click(); await weg(l); await genau('(links hinten)'); await menue(l, 'Lager und Plätze');
   await reiter(l, 'Umräumen'); await scannen(l, 'ART-0001'); await scannen(l, 'BOX-0003'); await scannen(l, 'PLATZ-C2'); await seite(l, 'umraeumen'); await knopf(l, 'Nach „Regal C · Ebene 2“ räumen').click(); await gut(l, '2 Teile liegen jetzt hier: Regal C · Ebene 2');
   await reiter(l, 'Raumplan'); await knopf(l, '+ Regal C').click(); const r = (await l.locator('.plan .an').boundingBox())!; await l.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await l.mouse.down(); await l.mouse.move(r.x + r.width / 2 + 80, r.y + r.height / 2 + 120, { steps: 4 }); await l.mouse.up();
   const n = (await l.locator('.plan .an').boundingBox())!; expect(n.y - r.y).toBeGreaterThan(80); await seite(l, 'raumplan'); await knopf(l, 'Raumplan speichern').click(); await gut(l, 'Der Raumplan ist gespeichert');
@@ -171,7 +174,7 @@ test('Mittelgeber vielen auf einmal zuordnen', async () => {
 
 test('Auswertung und Tabelle', async () => {
   await menue(l, 'Auswertung'); await l.getByText('Am beliebtesten').waitFor(); await seite(l, 'statistik'); await reiter(l, 'Listen'); await seite(l, 'listen'); const d = l.waitForEvent('download'); await l.locator('.zeile', { hasText: 'Inventarliste' }).getByRole('button', { name: 'Tabelle speichern' }).click(); const t2 = readFileSync((await (await d).path())!, 'utf8'); expect(t2).toContain('Gaskocher;ART-0029;3;Campingkiste;Regal A · Ebene 5;in Ordnung;;1234,5;Beispiel-Stiftung');
-  await reiter(l, 'Mittelgeber'); await l.getByRole('button', { name: /^Beispiel-Stiftung/ }).click(); await seite(l, 'mittelgeber');
+  await reiter(l, 'Mittelgeber'); await l.getByRole('button', { name: /^Beispiel-Stiftung/ }).click(); await knopf(l, 'Bearbeiten').click(); await l.getByLabel(/^Anmerkungen/).fill('Logo muss auf jedes Teil'); await seite(l, 'mittelgeber-bearbeiten'); await knopf(l, 'Speichern').click(); await weg(l); await l.getByText('Logo muss auf jedes Teil').waitFor(); await seite(l, 'mittelgeber');
   expect(await gedruckt(l, 'Liste drucken', 'inventarliste', true)).toMatch(/Inventarliste: Beispiel-Stiftung, 2023.*Fußball.*Summe \(\d+ Einträge ohne Preis\).*Ort, DatumUnterschrift/); await reiter(l, 'Listen');
   expect(await gedruckt(l.locator('.zeile', { hasText: 'Inventarliste' }), 'Drucken', 'inventarliste-alles', true)).toMatch(/Übersicht.*Beispiel-Stiftung, 2023.*Ohne Mittelgeber.*Alles zusammen/);
 });
@@ -197,6 +200,10 @@ test('Kopie auf dem Tablet, Datei speichern und auf einem neuen Server einlesen'
   } finally { await neu.ende(); }
 }, 150000);
 
+test('Von unterwegs, solange zum Reservieren noch der Schlüssel fehlt: nichts wird abgeschnitten', async () => {
+  await menue(l, 'Von unterwegs'); await l.getByText('Zum Reservieren fehlt noch ein Schritt').waitFor(); await knopf(l, /^Katalog (freigeben|schließen)/).waitFor(); await seite(l, 'unterwegs-ohne-schluessel');
+  await knopf(l, 'So geht es').click(); await l.getByRole('dialog').getByText('Er ist nicht geheim').waitFor(); await seite(l, 'unterwegs-so-geht-es'); await knopf(l, 'Schließen').click(); await weg(l);
+});
 test('Am Handy lässt sich alles bedienen', async () => {
   const h = await u.geraet(390, 844); await h.goto(u.adresse); await anmelden(h, 'leitung', LEITUNG, 'Handy'); await h.getByText('Was ist zu tun?').waitFor(); for (const m of ['Übersicht', 'Boxen', 'Gegenstände', 'Lager und Plätze', 'Ausgeliehen', 'Etiketten', 'Inventur', 'Auswertung', 'Sicherung', 'Einstellungen']) { await menue(h, m); await h.waitForTimeout(150); await seite(h, `handy-${m.toLowerCase().replace(/\W+/g, '-')}`); }
 }, 60000);

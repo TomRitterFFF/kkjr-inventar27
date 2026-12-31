@@ -28,12 +28,12 @@ export const imPlan = (plan: Plan | null, plaetze: (string | null)[]): string[] 
 
 /** Was in einem Fach steht oder gesucht wird. hex: Farbton, wenn es Spraydosen sind */
 export interface Inhalt { platz: string | null; name: string; hex?: string | null }
-/** Ein Regal mit Fächern von vorn: Ebene 1 unten, Fach 1 links. In einem Fach können mehrere Farben stehen. Ohne „wahl“ ist jedes gefüllte Fach ein Ziel */
-export function Regalbild({ regal, inhalt, aktiv, wahl }: { regal: Regal; inhalt: Inhalt[]; aktiv?: string; wahl?: (platz: string) => void }) {
+/** Ein Regal mit Fächern von vorn: Ebene 1 unten (oder oben, wenn so eingestellt), Fach 1 links. In einem Fach können mehrere Farben stehen. Ohne „wahl“ ist jedes gefüllte Fach ein Ziel */
+export function Regalbild({ regal, inhalt, aktiv, wahl, oben }: { oben?: boolean; regal: Regal; inhalt: Inhalt[]; aktiv?: string; wahl?: (platz: string) => void }) {
   const je = new Map<string, Inhalt[]>(); for (const x of inhalt) if (x.platz) je.set(x.platz, [...(je.get(x.platz) ?? []), x]);
   const spalten = Array.from({ length: regal.faecher ?? 1 }, (_, i) => i + 1);
   return <div class={wahl ? 'regalbild waehlbar' : 'regalbild'} role="group" aria-label={regal.name} style={{ gridTemplateColumns: `auto repeat(${spalten.length}, minmax(0, 1fr))` }}>
-    {Array.from({ length: regal.ebenen }, (_, i) => regal.ebenen - i).map((e) => <>
+    {Array.from({ length: regal.ebenen }, (_, i) => (oben ? i + 1 : regal.ebenen - i)).map((e) => <>
       <span class="leise">Ebene {e}</span>
       {spalten.map((f) => { const platz = `R:${regal.id}:${e}:${f}`; const l = je.get(platz) ?? []; const name = `Ebene ${e}, Fach ${f}: ${l.map((x) => x.name).join(', ') || 'leer'}`;
         const punkte = [...l.slice(0, l.length > 4 ? 3 : 4).map((x, i) => <i key={i} class={x.hex ? '' : 'ohne'} style={x.hex ? { background: x.hex } : undefined} />), l.length > 4 && <b key="mehr">+{l.length - 3}</b>];
@@ -43,10 +43,10 @@ export function Regalbild({ regal, inhalt, aktiv, wahl }: { regal: Regal; inhalt
 }
 
 /** Wo die Sachen liegen: Regale im Raumplan und einzelne Fächer. null, wenn die App nichts davon zeigen kann */
-export interface Weg { plan: Plan | null; ziele: string[]; regale: { regal: Regal; inhalt: Inhalt[] }[] }
+export interface Weg { /** Ebene 1 ist oben */ oben?: boolean; plan: Plan | null; ziele: string[]; regale: { regal: Regal; inhalt: Inhalt[] }[] }
 export function wegZu(plan: Plan | null, lager: Lager, sachen: Inhalt[]): Weg | null {
   const ziele = imPlan(plan, sachen.map((x) => x.platz)); const regale = lager.regale.map((regal) => ({ regal, inhalt: sachen.filter((x) => fachVon(x.platz)?.regal === regal.id) })).filter((x) => x.regal.faecher && x.inhalt.length);
-  return ziele.length || regale.length ? { plan: ziele.length ? plan : null, ziele, regale } : null;
+  return ziele.length || regale.length ? { oben: lager.ebene1 === 'oben', plan: ziele.length ? plan : null, ziele, regale } : null;
 }
-export const Wegweiser = ({ weg: { plan, ziele, regale }, zu }: { weg: Weg; zu: () => void }) => <Fenster breit titel="Hier findest du es" fuss={<Knopf art="tat" onClick={zu}>Schließen</Knopf>}>
-  <div class="wegweiser">{plan && <Raumbild plan={plan} ziele={ziele} />}{regale.map(({ regal, inhalt }) => <div key={regal.id}><h3>{regal.name}</h3><Regalbild regal={regal} inhalt={inhalt} /></div>)}</div></Fenster>;
+export const Wegweiser = ({ weg: { oben, plan, ziele, regale }, zu }: { weg: Weg; zu: () => void }) => <Fenster breit titel="Hier findest du es" fuss={<Knopf art="tat" onClick={zu}>Schließen</Knopf>}>
+  <div class="wegweiser">{plan && <Raumbild plan={plan} ziele={ziele} />}{regale.map(({ regal, inhalt }) => <div key={regal.id}><h3>{regal.name}</h3><Regalbild oben={oben} regal={regal} inhalt={inhalt} /></div>)}</div></Fenster>;

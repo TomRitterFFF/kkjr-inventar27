@@ -1,9 +1,10 @@
 /* Was alle Kiosk-Seiten brauchen */
 import type { ComponentChildren } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Sitzung } from '../abgleich/ablage.ts';
 import { finden, type Ausleihe, type Fund, type Gegenstand, type Lage } from '../abgleich/bestand.ts';
 import { BEREICH } from '../abgleich/server.ts';
+import { useOffen } from '../abgleich/verwaltung.ts';
 import { Hinweis, Knopf, type SymbolName } from '../bausteine/index.tsx';
 import { gleichMelden } from '../geraet/signal.ts';
 import { istDose } from '../kern/farben.ts';
@@ -21,6 +22,11 @@ export const stueck = (n: number) => `${n} Stück`;
 export const foto = (id: string | null | undefined) => (id ? `${__SERVER__}/v1/fotos/${id}?bereich=${BEREICH}` : null);
 export const symbolVon = (g: Pick<Gegenstand, 'art'>): SymbolName => (g.art === 'buch' ? 'buch' : g.art === 'film' ? 'film' : 'teil');
 export const kaputt = (g: Gegenstand) => (g.gesperrt ? 'muss erst geprüft werden' : g.status !== 'verfuegbar' ? 'gerade kaputt' : null);
+
+/** Läuft die Zeit ab, weil jemand gegangen ist, geschieht das hier, statt alles zu verwerfen. Gesetzt nur, solange es etwas zu retten gibt */
+let retten: (() => void) | null = null;
+export const beimWeggehen = (): (() => void) | null => retten;
+export function useWeggehen(tun: (() => void) | null): void { const r = useRef(tun); r.current = tun; const an = !!tun; useEffect(() => { if (!an) return; const h = () => r.current?.(); retten = h; return () => { if (retten === h) retten = null; }; }, [an]); }
 
 export interface KioskAngaben { sitzung: Sitzung; lage: Lage; zurStartseite: () => void }
 
@@ -56,6 +62,13 @@ export function useNamen(ausleihen: Ausleihe[], sitzung: Sitzung): Map<string, s
     return () => { da = false; };
   }, [ausleihen]);
   return namen;
+}
+/** In der früheren App stand „Fehlte schon beim Ausleihen“ im verschlüsselten Teil */
+export interface AltFehlt { fehlteile_bei_ausleihe?: { menge?: number; artikel_name?: string }[] }
+export const altFehlt = (x: AltFehlt | null | undefined): { menge: number; name: string }[] => (Array.isArray(x?.fehlteile_bei_ausleihe) ? x.fehlteile_bei_ausleihe.map((f) => ({ menge: f.menge ?? 1, name: f.artikel_name ?? 'etwas' })) : []);
+export function useFehlteSchon(ausleihen: Ausleihe[], sitzung: Sitzung): Map<string, { menge: number; name: string }[]> {
+  const offen = useOffen<AltFehlt>(ausleihen.map((a) => ({ zu: a.auftrag, geheim: a.geheim })), sitzung.schluessel);
+  return useMemo(() => new Map([...offen].map(([k, x]) => [k, altFehlt(x)])), [offen]);
 }
 export const Notbetrieb = ({ lage }: { lage: Lage }) => {
   const n = lage.wartend.length; const warten = n ? `${n === 1 ? '1 Buchung ist' : `${n} Buchungen sind`} noch nicht übertragen` : '';
