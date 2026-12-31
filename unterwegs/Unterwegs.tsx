@@ -23,7 +23,7 @@ export function Unterwegs({ weg }: { weg: string }) {
 
 function Katalogseite() {
   const k = useKatalog(); const [wahl, setWahl] = useState<Wahl>({}); const [reservieren, setReservieren] = useState(false); const [fenster, setFenster] = useState<'schutz' | 'meine' | null>(null); const meine = eigene();
-  if (!k.katalog) return <Seite bereich="stoebern">{k.lage === 'laedt' ? <p class="leise">Einen Moment …</p>
+  if (!k.katalog) return <Seite hilfe={null} bereich="stoebern">{k.lage === 'laedt' ? <p class="leise">Einen Moment …</p>
     : k.lage === 'zu' ? <Leer symbol="buch" titel="Der Katalog ist gerade geschlossen"><p>Schau später noch einmal vorbei oder frag das Team.</p></Leer>
       : <Leer symbol="info" titel="Der Katalog ist nicht erreichbar"><p>Prüf bitte dein Internet und versuch es dann noch einmal.</p><Knopf art="tat" onClick={() => void k.nachladen()}>Noch einmal versuchen</Knopf></Leer>}</Seite>;
   const hinweis: ComponentChildren = k.lage === 'weg' ? <Hinweis art="achtung"><b>Gerade kein Internet.</b> Stand von {uhr(k.zuletzt!)}.</Hinweis> : BEREICH === 'probe' ? <Hinweis>Nur zum Üben: Was du hier reservierst, zählt noch nicht.</Hinweis> : null;

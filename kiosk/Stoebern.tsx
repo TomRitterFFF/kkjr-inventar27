@@ -23,7 +23,7 @@ export function Katalog({ sitzung, lage, zurStartseite, ausleihen }: KioskAngabe
   const [offen, setOffen] = useState<number | null>(null);
   const [wunsch, setWunsch] = useState(false);
   const [fehler, setFehler] = useState(''); const [weg, setWeg] = useState(false);
-  useScan((f, code) => { setFehler(''); if (f?.art === 'gegenstand') setOffen(f.gegenstand.id); else if (f?.art === 'box') setSuche(f.box.name); else setFehler(f ? 'Scanne bitte den Code auf der Box oder dem Gegenstand.' : unbekannt(code)); }, true);
+  useScan((f, code) => { setFehler(''); if (f?.art === 'gegenstand') setOffen(f.gegenstand.id); else if (f?.art === 'box') setSuche(f.box.name); else { setFehler(f ? 'Scanne bitte den Code auf der Box oder dem Gegenstand.' : unbekannt(code)); return false; } }, true);
   const dosen = lage.gegenstaende.filter(istDose);
   const passend = lage.gegenstaende.filter((g) => (art === null || artVon(g) === art) && (!nurFrei || g.frei) && (art !== 'spray' || !farbe || familie(g.hex) === farbe) && enthaelt(suche, g.name, g.code, g.beschreibung, g.autoren, g.box ? lage.boxen.get(g.box)?.name : null, farbworte(g)));
   const liste = zusammen(art === 'spray' ? farblich(passend) : passend);
@@ -32,7 +32,7 @@ export function Katalog({ sitzung, lage, zurStartseite, ausleihen }: KioskAngabe
   const aehnlich = g && istDose(g) ? aehnliche(g, dosen.filter((x) => x.frei)) : [];
   const dorthin = g ? wegZu(lage.plan, lage.lager, alle.filter((x) => x.frei || alle.length === 1).flatMap((x) => plaetzeVon(x, lage).map((platz) => ({ platz, name: x.name, hex: x.hex })))) : null;
   const anleitungen = g ? lage.anleitungen.filter((a) => a.zu?.some((z) => (z.typ === 'artikel' ? z.id === g.id : z.id === g.box))) : [];
-  return <Seite bereich="stoebern" links={<Knopf symbol="zurueck" onClick={zurStartseite}>Zurück</Knopf>} mitte={<b class="gross">Katalog</b>} rechts={<Knopf aus={lage.verbindung !== 'da' || !sitzung.schluessel} onClick={() => setWunsch(true)}>Etwas wünschen</Knopf>}>
+  return <Seite hilfe="katalog" bereich="stoebern" links={<Knopf symbol="zurueck" onClick={zurStartseite}>Zurück</Knopf>} mitte={<b class="gross">Katalog</b>} rechts={<Knopf aus={lage.verbindung !== 'da' || !sitzung.schluessel} onClick={() => setWunsch(true)}>Etwas wünschen</Knopf>}>
     {fehler ? <Hinweis art="gefahr">{fehler}</Hinweis> : <Notbetrieb lage={lage} />}
     <div class="reihe"><Feld name="Im Katalog suchen" ohneTitel art="search" platzhalter="Suchen" wert={suche} setzen={setSuche} /><Chip an={art === null} onClick={() => setArt(null)}>Alles</Chip>{ARTEN.filter(([a]) => lage.gegenstaende.some((x) => artVon(x) === a)).map(([a, n]) => <Chip key={a} an={art === a} onClick={() => setArt(a)}>{n}</Chip>)}<Chip an={nurFrei} onClick={() => setNurFrei(!nurFrei)}>Gerade frei</Chip></div>
     {art === 'spray' && <Farbwahl farben={familienVon(dosen)} aktiv={farbe} wahl={setFarbe} />}
@@ -76,7 +76,7 @@ export function Kalender({ lage, zurStartseite, vormerken, abholen }: KioskAngab
   const t = suche.trim(); const liste = zeilen.filter((z) => (alle || t || z.belegt) && enthaelt(t, z.g.name, farbworte(z.g))).slice(0, 200);
   const bald = lage.vormerkungen.filter((v) => v.bis >= heute).sort((a, b) => a.von.localeCompare(b.von));
   const da = lage.verbindung === 'da';
-  return <Seite bereich="stoebern" links={<Knopf symbol="zurueck" onClick={zurStartseite}>Zurück</Knopf>} mitte={<b class="gross">Was ist gerade frei?</b>} rechts={<Knopf symbol="kalender" aus={!da} onClick={vormerken}>Etwas vormerken</Knopf>}>
+  return <Seite hilfe="kalender" bereich="stoebern" links={<Knopf symbol="zurueck" onClick={zurStartseite}>Zurück</Knopf>} mitte={<b class="gross">Was ist gerade frei?</b>} rechts={<Knopf symbol="kalender" aus={!da} onClick={vormerken}>Etwas vormerken</Knopf>}>
     <Notbetrieb lage={lage} />
     {!da && lage.verbindung === 'weg' && <p class="leise">Vormerken geht wieder, sobald das Internet da ist.</p>}
     <div class="reihe"><Feld name="Gegenstand suchen" ohneTitel art="search" platzhalter="Gegenstand suchen" wert={suche} setzen={setSuche} /><Chip an={!alle} onClick={() => setAlle(false)}>Nur Ausgeliehenes und Vorgemerktes</Chip><Chip an={alle} onClick={() => setAlle(true)}>Alles</Chip></div>

@@ -29,9 +29,9 @@ export function Einrichten({ fertig }: { fertig: () => void }) {
     if (ende.trim().toUpperCase() !== papier.slice(-4)) return setFehler('Das sind nicht die letzten vier Zeichen. Schaut bitte auf eurem Zettel nach.');
     setSchritt(4);
   };
-  if (schritt === 4) return <Seite bereich="verwaltung" mitte={<Schritte aktiv={4} namen={NAMEN} />}><Geschafft titel="Der Server ist eingerichtet" text="Meldet euch jetzt mit dem neuen Zugang an."><Knopf art="haupt" symbolRechts="weiter" onClick={fertig}>Zur Anmeldung</Knopf></Geschafft></Seite>;
+  if (schritt === 4) return <Seite hilfe={null} bereich="verwaltung" mitte={<Schritte aktiv={4} namen={NAMEN} />}><Geschafft titel="Der Server ist eingerichtet" text="Meldet euch jetzt mit dem neuen Zugang an."><Knopf art="haupt" symbolRechts="weiter" onClick={fertig}>Zur Anmeldung</Knopf></Geschafft></Seite>;
   return (
-    <Seite bereich="verwaltung" mitte={<Schritte aktiv={schritt} namen={NAMEN} />} fuss={<>
+    <Seite hilfe="einrichten" bereich="verwaltung" mitte={<Schritte aktiv={schritt} namen={NAMEN} />} fuss={<>
       {schritt === 2 ? <Knopf symbol="zurueck" aus={laeuft} onClick={() => { setFehler(''); setSchritt(1); }}>Zurück</Knopf> : <span />}<span class="leise">{laeuft ? 'Einen Moment …' : ''}</span>
       <Knopf art="haupt" aus={laeuft} symbolRechts="weiter" onClick={weiter}>{schritt === 2 ? 'Server einrichten' : 'Weiter'}</Knopf></>}>
       <Karte schmal>

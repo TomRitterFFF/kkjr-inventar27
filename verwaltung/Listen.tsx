@@ -13,7 +13,7 @@ import { fotoHochladen, Kameraknopf, mehrzahl, passt, Tippt, useGemeinsam, useTu
 function Zusammenstellen({ r, liste, setzen, mengen }: { r: Rahmen; liste: Verweis[]; setzen: (l: Verweis[]) => void; mengen?: boolean }) {
   const { v } = r; const [suche, setSuche] = useState(''); const gleich = (a: Verweis, typ: string, id: number) => a.typ === typ && a.id === id;
   const dazu = (typ: Verweis['typ'], id: number) => { if (!liste.some((x) => gleich(x, typ, id))) setzen([...liste, { typ, id, ...(mengen && typ === 'artikel' ? { menge: 1 } : {}) }]); setSuche(''); };
-  useScan((f) => { if (f?.art === 'box') dazu('box', f.box.id); else if (f?.art === 'gegenstand') dazu('artikel', f.gegenstand.id); });
+  useScan((f) => { if (f?.art === 'box') dazu('box', f.box.id); else if (f?.art === 'gegenstand') dazu('artikel', f.gegenstand.id); else return false; });
   const s = suche.trim();
   return <div class="felder"><Feld name="Dazunehmen" art="search" platzhalter="Name suchen oder Barcode scannen" wert={suche} setzen={setSuche} /><Kameraknopf r={r} />
     {s.length > 1 ? <>{v.boxen.filter((b) => passt(s, b.name, b.code)).slice(0, 5).map((b) => <Zeile key={`b${b.id}`} symbol="box" titel={b.name} text="ganze Box" onClick={() => dazu('box', b.id)} />)}{v.gegenstaende.filter((g) => g.status !== 'ausgemustert' && passt(s, g.name, g.code)).slice(0, 8).map((g) => <Zeile key={g.id} symbol={symbolVon(g)} titel={g.name} text={`${g.gesamtzahl} Stück`} onClick={() => dazu('artikel', g.id)} />)}</>

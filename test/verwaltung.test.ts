@@ -2,7 +2,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { messen } from '../bausteine/messen.js';
 import { auslesen } from '../geraet/strichcode.ts';
@@ -27,6 +27,11 @@ const einrichten = async (v: Umgebung, p: Page) => {
   await p.goto(v.adresse); await p.getByLabel('Einrichtungscode').fill(readFileSync(path.join(v.php.daten, 'EINRICHTUNGSCODE.txt'), 'utf8').trim()); await knopf(p, 'Weiter').click();
   await p.getByLabel(/^Passwort(?! noch)/).first().fill(LEITUNG); await p.getByLabel('Passwort noch einmal').fill(LEITUNG); await knopf(p, 'Server einrichten').click();
   const s = (await p.locator('.schluessel').textContent())!; await p.getByLabel(/letzten vier Zeichen/).fill(s.slice(-4)); await knopf(p, 'Weiter').click(); await knopf(p, 'Zur Anmeldung').click(); await anmelden(p, 'leitung', LEITUNG, 'Laptop'); await p.getByText('Noch keine Gegenstände').waitFor(); return s;
+};
+/** Druckt und liefert den Text auf dem Papier */
+const gedruckt = async (wo: Page | Locator, name: string, datei: string, quer = false): Promise<string> => {
+  await wo.getByRole('button', { name, exact: true }).click(); await l.waitForFunction(() => document.body.classList.contains('druckt')); const t = (await l.locator('#druck').textContent())!;
+  if (bilder) await l.pdf({ path: path.join(bilder, `v-${datei}.pdf`), preferCSSPageSize: true, landscape: quer }); await l.evaluate(() => { dispatchEvent(new Event('afterprint')); }); return t;
 };
 /** Liest eine Zeile schwarzer und weißer Punkte wie ein Scanner */
 function lesen(zeile: number[]): string | null {
@@ -137,12 +142,38 @@ test('Inventur: zählen, Abweichung übernehmen, abschließen', async () => {
   await menue(l, 'Inventur'); await l.getByLabel('Was wollt ihr zählen?').selectOption({ label: 'Regal A' }); await knopf(l, 'Inventur beginnen').click(); await l.getByRole('heading', { name: 'Inventur: Regal A' }).waitFor();
   await scannen(l, 'ART-0014'); await gut(l, 'Springseil: 1 gezählt, 10 sollten es sein'); await knopf(l, /^Alle \d+$/).click(); for (let i = 0; i < 7; i++) await knopf(l, 'Springseil: mehr').click(); await seite(l, 'inventur'); await l.getByText('Alles gespeichert.').waitFor();
   await knopf(l, 'Weiter').click(); await l.getByText('8 gezählt, 10 erwartet').waitFor(); await knopf(l, 'Anzahl anpassen').click(); await seite(l, 'inventur-pruefen'); await knopf(l, 'Inventur abschließen').click(); await l.getByText('Inventur abgeschlossen').waitFor(); await knopf(l, 'Schließen').click();
+  await l.getByRole('button', { name: /^Regal A, / }).click(); await seite(l, 'inventur-fertig'); const t1 = await gedruckt(l, 'Bericht drucken', 'inventurbericht'); expect(t1).toMatch(/Inventurbericht.*Gezählt wurdeRegal A.*Was nicht gestimmt hat.*ART-0014SpringseilRegal A · Ebene 2108es fehlen 2.*Ort, DatumUnterschrift/); expect(t1).toContain('Beispielweg 1');
   await scannen(l, 'ART-0014'); await l.locator('.steckbrief', { hasText: 'Gesamt8' }).waitFor();
+}, 60000);
+
+test('Inventur mit Platz: eine Ebene, was woanders lag, wird auf Wunsch umgeräumt', async () => {
+  await menue(l, 'Inventur'); await l.getByLabel('Was wollt ihr zählen?').selectOption({ label: 'Regal A · Ebene 3' }); await knopf(l, 'Inventur beginnen').click(); await l.getByRole('heading', { name: 'Inventur: Regal A · Ebene 3' }).waitFor();
+  await scannen(l, 'ART-0004'); await l.getByText('gehört eigentlich woandershin: Regal A · Ebene 2. Soll die App sich merken').waitFor(); await scannen(l, 'PLATZ-B1'); await l.getByText('gehört nicht zu dieser Inventur').waitFor();
+  await scannen(l, 'PLATZ-A3'); await gut(l, 'Ihr zählt jetzt hier: Regal A · Ebene 3'); expect(await l.getByLabel('Wo zählt ihr gerade?').inputValue()).toBe('R:A:3'); await knopf(l, 'Alle hier Gezeigten stimmen').click();
+  await scannen(l, 'ART-0004'); await gut(l, /liegt hier, eingetragen ist: Regal A · Ebene 2/); await scannen(l, 'BOX-0003'); await gut(l, 'Box „Bastelkiste“ steht hier, eingetragen ist: Regal C · Ebene 2'); await knopf(l, 'Alle hier Gezeigten stimmen').click(); await seite(l, 'inventur-box'); await l.getByLabel('Suchen').fill(''); await knopf(l, /^Alle \d+$/).click(); await l.getByText('lag woanders').first().waitFor(); await seite(l, 'inventur-platz'); await l.getByText('Alles gespeichert.').waitFor();
+  await knopf(l, 'Weiter').click(); const z = (t: string) => l.locator('.zeile', { hasText: t }); await z('Box „Bastelkiste“').getByText('gefunden: Regal A · Ebene 3 · eingetragen: Regal C · Ebene 2').waitFor(); expect(await knopf(l, 'Platz übernehmen').count()).toBe(2); // der Inhalt der Box zählt nicht extra
+  await z('Box „Bastelkiste“').getByRole('button').click(); await seite(l, 'inventur-woanders'); await knopf(l, 'Inventur abschließen').click(); await l.getByText('1 Teil bekommt den Platz').waitFor(); await seite(l, 'inventur-uebernehmen'); await knopf(l, 'Übernehmen und abschließen').click(); await l.getByText('Inventur abgeschlossen').waitFor(); await knopf(l, 'Schließen').click();
+  await l.getByRole('button', { name: /^Regal A · Ebene 3, / }).click(); await l.locator('.steckbrief', { hasText: 'Lag woanders2' }).waitFor(); expect(await gedruckt(l, 'Bericht drucken', 'inventurbericht-platz')).toMatch(/BOX-0003Box „Bastelkiste“Regal C · Ebene 2stand woanders: Regal A · Ebene 3/);
+  await scannen(l, 'BOX-0003'); await l.locator('.steckbrief', { hasText: 'Regal A · Ebene 3' }).waitFor(); await scannen(l, 'ART-0004'); await l.locator('.steckbrief', { hasText: 'Regal A · Ebene 2' }).waitFor(); // nicht angetippt, also nicht geändert
+}, 60000);
+
+test('Hinter dem „?“ steht auf jeder Seite eine Hilfe', async () => {
+  const namen = await l.locator('.menue .punkte button').evaluateAll((x) => x.map((b) => [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim())); const titel = new Set<string>(); expect(namen.length).toBeGreaterThan(16);
+  for (const n of namen.filter((x) => !['Abmelden', 'Baukasten'].includes(x))) { await menue(l, n); await knopf(l, 'Hilfe').click(); const f = l.getByRole('dialog'); titel.add((await f.locator('h2').textContent())!); expect(await f.locator('dt').count(), n).toBeGreaterThan(1); if (n !== 'Von unterwegs') await seite(l, `hilfe-${n.toLowerCase().replace(/[^a-z]/g, '')}`); /* dort fehlt hier der Schlüssel, die Karte zum Einrichten braucht dann Platz; geprüft wird die Seite in unterwegs.test.ts */ await f.getByRole('button', { name: 'Schließen' }).click(); await f.waitFor({ state: 'detached' }); }
+  expect(titel.size).toBe(namen.length - 2); await menue(l, 'Einstellungen'); await reiter(l, 'Töne'); await seite(l, 'toene'); await knopf(l, 'Aus').click(); expect(await l.evaluate(() => localStorage.getItem('toene'))).toBe('aus'); await knopf(l, 'An').click();
+}, 60000);
+
+test('Mittelgeber vielen auf einmal zuordnen', async () => {
+  await menue(l, 'Gegenstände'); await knopf(l, 'Mehrere auswählen').click(); await l.getByText('Noch nichts ausgewählt').waitFor(); for (const n of ['Beamer', 'Fußball']) await l.getByRole('button', { name: new RegExp(`^${n}`) }).click(); await l.getByLabel('Gegenstand suchen').fill('Frisbee'); await knopf(l, 'Alle 1 aus der Liste anhaken').click(); await l.getByText('3 Gegenstände ausgewählt').waitFor(); await l.getByLabel('Gegenstand suchen').fill(''); await seite(l, 'mehrere');
+  await knopf(l, 'Mittelgeber zuordnen').click(); await l.getByLabel('Wer hat das bezahlt?').selectOption('keiner'); await l.getByText('Bei einem davon steht ein Mittelgeber. Der Eintrag wird entfernt.').waitFor(); await seite(l, 'zuordnen'); await l.getByLabel('Wer hat das bezahlt?').selectOption({ label: 'Beispiel-Stiftung, 2023' }); await knopf(l, 'Zuordnen').click(); await gut(l, '3 Gegenstände zugeordnet: Beispiel-Stiftung.');
+  await l.getByRole('button', { name: /^Fußball/ }).click(); await l.locator('.steckbrief', { hasText: 'MittelgeberBeispiel-Stiftung' }).waitFor(); await menue(l, 'Boxen'); await knopf(l, 'Mehrere auswählen').click(); await l.getByRole('button', { name: /^Dosenbox/ }).click(); await l.getByText('1 Box ausgewählt').waitFor(); await seite(l, 'mehrere-boxen'); await knopf(l, 'Abbrechen').click();
 }, 60000);
 
 test('Auswertung und Tabelle', async () => {
   await menue(l, 'Auswertung'); await l.getByText('Am beliebtesten').waitFor(); await seite(l, 'statistik'); await reiter(l, 'Listen'); await seite(l, 'listen'); const d = l.waitForEvent('download'); await l.locator('.zeile', { hasText: 'Inventarliste' }).getByRole('button', { name: 'Tabelle speichern' }).click(); const t2 = readFileSync((await (await d).path())!, 'utf8'); expect(t2).toContain('Gaskocher;ART-0029;3;Campingkiste;Regal A · Ebene 5;in Ordnung;;1234,5;Beispiel-Stiftung');
   await reiter(l, 'Mittelgeber'); await l.getByRole('button', { name: /^Beispiel-Stiftung/ }).click(); await seite(l, 'mittelgeber');
+  expect(await gedruckt(l, 'Liste drucken', 'inventarliste', true)).toMatch(/Inventarliste: Beispiel-Stiftung, 2023.*Fußball.*Summe \(\d+ Einträge ohne Preis\).*Ort, DatumUnterschrift/); await reiter(l, 'Listen');
+  expect(await gedruckt(l.locator('.zeile', { hasText: 'Inventarliste' }), 'Drucken', 'inventarliste-alles', true)).toMatch(/Übersicht.*Beispiel-Stiftung, 2023.*Ohne Mittelgeber.*Alles zusammen/);
 });
 
 test('Am Tablet: PIN, Verwaltung ohne Leitungs-Bereiche, schließt sich', async () => {

@@ -2,7 +2,7 @@
 /** Läuft im Browser; wurzel = die sichtbare Seite. Liefert eine Liste von Verstößen */
 export function messen(wurzel, { kiosk = true, breit = true } = {}) {
   const fehler = [];
-  const name = (e) => (e.getAttribute('aria-label') || e.textContent || e.className).trim().slice(0, 40);
+  const name = (e) => (e.getAttribute('aria-label') || e.textContent || e.getAttribute('class') || e.tagName).trim().slice(0, 40);
   const farbe = (t) => { const z = (t.match(/[\d.]+/g) || [0, 0, 0, 0]).map(Number); return z.length < 4 ? [...z, 1] : z; };
   const mischen = (o, u) => [0, 1, 2].map((i) => o[i] * o[3] + u[i] * (1 - o[3])).concat(1);
   const grund = (e) => { const s = []; for (let x = e; x; x = x.parentElement) { const f = farbe(getComputedStyle(x).backgroundColor); s.push(f); if (f[3] === 1) break; } return s.reduceRight((u, o) => mischen(o, u), [255, 255, 255, 1]); };
