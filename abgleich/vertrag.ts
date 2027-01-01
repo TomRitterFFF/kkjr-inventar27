@@ -2,8 +2,8 @@
 import { THEMA } from '../bausteine/themen.ts';
 import { oeffnen, type Schluessel } from '../kern/schluessel.ts';
 
-export interface Vertrag { aktiv: boolean; unterschriftArt: string; organisation: string; anschrift: string; bedingungen: string }
-export const VERTRAG: Vertrag = { aktiv: true, unterschriftArt: 'tablet', organisation: THEMA.organisation, anschrift: '', bedingungen: [
+export interface Vertrag { aktiv: boolean; unterschriftArt: string; organisation: string; anschrift: string; bedingungen: string; /** Auf Papier: Druckfenster gleich öffnen */ automatisch: boolean; /** Wohin der unterschriebene Vertrag kommt */ fach: string; /** Wohin Einzelteile kommen, deren Box gerade unterwegs ist */ ruecklaeufer: string; /** zweites Feld für uns. Der Name stammt aus der früheren App */ unterschriftKkjr: boolean }
+export const VERTRAG: Vertrag = { aktiv: true, unterschriftArt: 'tablet', organisation: THEMA.organisation, anschrift: '', automatisch: true, fach: 'Fach „Leihverträge“ neben dem Tablet', ruecklaeufer: 'Kiste „Rückläufer“ neben dem Tablet', unterschriftKkjr: false, bedingungen: [
   '1. Die aufgeführten Gegenstände werden unentgeltlich für Zwecke der Kinder- und Jugendarbeit ausgeliehen.',
   '2. Die entleihende Person behandelt die Gegenstände sorgfältig und gibt sie vollständig und sauber bis zum vereinbarten Datum zurück.',
   '3. Schäden oder fehlende Teile werden bei der Rückgabe gemeldet. Bei Verlust oder Beschädigung durch grobe Fahrlässigkeit oder Vorsatz kann Ersatz verlangt werden.',

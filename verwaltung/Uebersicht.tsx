@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import { BEREICH, senden, ueben } from '../abgleich/server.ts';
 import { allesNachladen } from '../abgleich/verwaltung.ts';
 import { Hinweis, Karte, Knopf, Leer, Rueckfrage, Zahl, Zeile } from '../bausteine/index.tsx';
+import { anzahlVon } from '../abgleich/druckauftraege.ts';
 import { kurz, tag } from '../kiosk/gemeinsam.tsx';
 import { dosenKurz, istDose, zusammen } from '../kern/farben.ts';
 import { bereichName } from './Inventur.tsx';
@@ -18,7 +19,7 @@ export function Uebersicht({ r }: { r: Rahmen }) {
   const wenig = nachkaufen(v); const leereDosen = zusammen(wenig.filter(istDose));
   const bald = v.vormerkungen.filter((x) => x.bis >= heute && x.von <= tag(3)); const lose = ohnePlatz(v); const ohneOrt = lose.boxen.length + lose.dinge.length;
   const neu = async () => { setLeeren(false); await tun.los(async () => { await senden('probe', { umfang: 'klein' }); await allesNachladen(); return 'Die Übungsdaten sind neu angelegt.'; }); };
-  const zeile = (key: string, symbol: 'uhr' | 'werkzeug' | 'info' | 'teil' | 'kalender' | 'herz' | 'schild', titel: string, text: string, zu: () => void) => <Zeile key={key} symbol={symbol === 'uhr' ? 'kalender' : symbol === 'herz' ? 'info' : symbol} titel={titel} text={text} onClick={zu} />;
+  const zeile = (key: string, symbol: 'uhr' | 'werkzeug' | 'info' | 'teil' | 'kalender' | 'herz' | 'etikett', titel: string, text: string, zu: () => void) => <Zeile key={key} symbol={symbol === 'uhr' ? 'kalender' : symbol === 'herz' ? 'info' : symbol} titel={titel} text={text} onClick={zu} />;
   const punkte = [
     ...ueberfaellig.slice(0, 5).map((a) => zeile(`a${a.id}`, 'uhr', `Seit ${kurz(a.rueckgabe_geplant!)} überfällig`, a.positionen.filter((p) => p.menge > p.menge_zurueck).map((p) => p.name).join(', '), () => r.wahl('verleih', { art: 'reiter', id: 'Ausgeliehen' }))),
     ...(v.meldungen.length ? [zeile('m', 'werkzeug', mehrzahl(v.meldungen.length, 'Meldung bei einer Rückgabe', 'Meldungen bei Rückgaben'), 'Ansehen, reparieren und abhaken', () => r.wahl('meldungen', { art: 'reiter', id: 'Schäden' }))] : []),
@@ -32,6 +33,7 @@ export function Uebersicht({ r }: { r: Rahmen }) {
     ...bald.slice(0, 3).map((x) => zeile(`v${x.id}`, 'kalender', `Vorgemerkt ab ${kurz(x.von)}`, x.positionen.map((p) => `${p.menge} × ${p.artikel_name}`).join(', '), () => r.wahl('verleih', { art: 'reiter', id: 'Vormerkungen' }))),
     ...bindung.map((m) => zeile(`z${m.id}`, 'kalender', `Zweckbindung endet am ${datum(m.zweckbindung_bis)}`, `${[m.name, m.jahr].filter(Boolean).join(', ')}. Bis dahin darf davon nichts weggegeben werden`, () => r.wahl('auswertung', { art: 'reiter', id: 'Mittelgeber' }))),
     ...(wuensche.length ? [zeile('wu', 'herz', mehrzahl(wuensche.length, 'offener Wunsch', 'offene Wünsche'), 'Was sich Jugendliche wünschen', () => r.wahl('meldungen', { art: 'reiter', id: 'Wünsche' }))] : []),
+    ...(r.amTablet && v.lage.druckauftraege.length ? [zeile('dr', 'etikett', `Vom Laptop: ${mehrzahl(anzahlVon(v.lage.druckauftraege), 'Etikett wartet', 'Etiketten warten')}`, 'Drucker einschalten und drucken', () => r.wahl('etiketten'))] : []),
     ...(ohneOrt ? [zeile('o', 'info', `${mehrzahl(ohneOrt, 'Teil hat', 'Teile haben')} noch keinen Platz`, 'So findet sie niemand. Scannt sie einfach an ihren Platz', () => r.wahl('lager', { art: 'reiter', id: 'Umräumen' }))] : []),
   ];
   const leer = !v.gegenstaende.length && !v.boxen.length;

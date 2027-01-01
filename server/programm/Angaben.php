@@ -26,6 +26,8 @@ final class Angaben {
       'dinge' => ['*' => ['id' => 't20', 'art' => ['regal', 'ort', 'tuer', 'fenster', 'moebel', 'tablet'], 'bezug' => 't20', 'name' => 't60', 'x' => 'mass', 'y' => 'mass', 'b' => 'mass', 't' => 'mass', 'raum' => 't20']]],
     'wartezeiten' => ['nachfrage' => 'zahl', 'ruhe' => 'zahl'], // in Minuten
     'wunsch' => ['art' => ['farbe', 'buch', 'film', 'sonst', 'anleitung'], 'hex' => 'farbe'],
+    'druckauftrag' => ['format' => 't30', 'kopfzeile' => 't80', 'praefix' => 't40', 'name' => 'ja', 'je' => 'zahl', 'stuecke' => ['*' => ['key' => 't80', 'titel' => 't300', 'code' => 't80', 'foerderung' => 't200', 'inhalt' => 't20000']]],
+    'niimbot' => ['dichte' => 'zahl', 'richtung' => ['auto', 'top', 'left'], 'verfahren' => 't20', 'art' => 'zahl', 'versatz' => 'mass', 'schwelle' => 'zahl', 'autoFern' => 'ja'], // der Etikettendrucker, Namen wie in der bisherigen App
     'etiketten' => ['format' => 't30', 'kopfzeile' => 't80', 'praefix' => 't40', 'name' => 'ja'],
   ];
   /** Diese Angabe muss da sein */

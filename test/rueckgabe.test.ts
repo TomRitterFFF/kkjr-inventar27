@@ -86,9 +86,9 @@ test('Spraydosen: nur die leeren scannen, auch ohne Internet', async () => {
 }, 90000);
 const sagt2 = (p: Page, text: string) => zeile(p, text).waitFor();
 
-test('Die Box ist verliehen, ein Einzelteil kommt zurück: Es geht zum Team statt in die leere Lücke', async () => {
+test('Die Box ist verliehen, ein Einzelteil kommt zurück: Es geht in die Kiste für Rückläufer statt in die leere Lücke', async () => {
   await leihen(t, ['ART-0004'], 'Kim Muster'); await leihen(t2, ['ART-0005'], 'Kim Muster'); await leihen(t2, ['ART-0008'], 'Hort Mitte');
   await scannen(t2, 'BOX-0002'); await t2.getByRole('dialog').getByRole('button', { name: 'Ausleihen' }).click(); await knopf(t2, 'Weiter').click(); await t2.getByLabel(/Dein Name/).fill('Ferienlager'); await knopf(t2, 'Morgen').click(); await knopf(t2, 'Weiter').click(); await unterschreiben(t2); await knopf(t2, 'Ausleihe abschließen').click(); await knopf(t2, 'Ja, alles dabei').click(); await nachHause(t2);
-  await knopf(t, /Etwas zurückgeben/).click(); await t.getByLabel('Suchen').fill('hort'); await zeile(t, 'Hort Mitte').click(); await knopf(t, 'Alles dabei').click(); await knopf(t, 'Weiter').click(); await t.getByText('Die Box „Technik & Musik“ ist gerade verliehen. Leg es bitte zum Team').waitFor(); await seite(t, 'box-verliehen');
+  await knopf(t, /Etwas zurückgeben/).click(); await t.getByLabel('Suchen').fill('hort'); await zeile(t, 'Hort Mitte').click(); await knopf(t, 'Alles dabei').click(); await knopf(t, 'Weiter').click(); await t.getByText('Die Box „Technik & Musik“ ist gerade verliehen. Leg es bitte hierhin: Kiste „Rückläufer“ neben dem Tablet').waitFor(); await seite(t, 'box-verliehen');
   await knopf(t, 'Rückgabe abschließen').click(); await t.getByText('Danke!').waitFor(); await nachHause(t);
 });

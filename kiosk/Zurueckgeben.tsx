@@ -4,6 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { auffrischen, dingeVon, faecherVon, mitZusatz, nachladen, nameVonFund, orteText, woLiegt, type Ausleihe, type Fund, type Gegenstand, type Position } from '../abgleich/bestand.ts';
 import { dochNicht, gleichMelden } from '../geraet/signal.ts';
 import { auftragBauen, auftragSenden, pinSperren } from '../abgleich/server.ts';
+import { VERTRAG, vertragLesen } from '../abgleich/vertrag.ts';
 import { wegZu, Wegweiser } from '../bausteine/Raumbild.tsx';
 import { buchen, uhrzeit } from '../abgleich/warteschlange.ts';
 import { Chip, Feld, Fenster, Geschafft, Hinweis, Karte, Kennzeichen, Knopf, Leer, Rueckfrage, Schritte, Seite, Zaehler, Zeile } from '../bausteine/index.tsx';
@@ -82,6 +83,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
   };
 
   // ---------- Wegräumen ----------
+  const [ablage, setAblage] = useState(VERTRAG.ruecklaeufer); useEffect(() => { void vertragLesen(lage.vertrag, sitzung.schluessel).then((x) => setAblage(x.ruecklaeufer), () => undefined); }, [lage.vertrag]);
   const boxWeg = (id: number) => lage.ausleihen.some((a) => !auftraege.includes(a.auftrag) && a.boxen?.includes(id));
   const stationen = (): Station[] => {
     const m = new Map<string, { box?: number; ganz?: boolean; l: Offen[] }>();
@@ -91,7 +93,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
     }
     return [...m].map(([k, { box, ganz, l }]): Station => {
       const g = l[0]!.g; const n = l.reduce((x, o) => x + gezaehlt(o).menge, 0); const name = box ? lage.boxen.get(box)?.name ?? 'Box' : ''; const verliehen = !!box && !ganz && boxWeg(box); const dosen = k.startsWith('d');
-      const wo = !g ? 'Leg es bitte zum Team' : verliehen ? `Die Box „${name}“ ist gerade verliehen. Leg es bitte zum Team` : mitZusatz(orteText(faecherVon(g, lage), lage), g, lage);
+      const wo = !g ? 'Leg es bitte zum Team' : verliehen ? `Die Box „${name}“ ist gerade verliehen. Leg es bitte ${ablage ? `hierhin: ${ablage}` : 'zum Team'}` : mitZusatz(orteText(faecherVon(g, lage), lage), g, lage);
       return { k, box, ding: ganz || dosen ? undefined : g, titel: ganz ? name : dosen ? 'Spraydosen' : l[0]!.p.name, text: ganz ? `Ganze Box · ${wo}` : [!verliehen && name, wo].filter(Boolean).join(' · '), menge: stueck(n), plaetze: verliehen || !g ? [] : faecherVon(g, lage), ids: new Set(l.map((o) => o.p.gegenstand!)) };
     }).sort((x, y) => (x.plaetze[0] ?? 'zz').localeCompare(y.plaetze[0] ?? 'zz', 'de', { numeric: true }));
   };

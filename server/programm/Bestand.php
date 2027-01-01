@@ -107,12 +107,13 @@ final class Bestand {
       $ab = $this->ab($seit);
       return ['stand' => $stand, 'alles' => $ab === 0, 'gegenstaende' => $this->gegenstaende('g.stand > ?' . ($ab ? '' : ' AND g.geloescht = 0'), [$ab]),
         'boxen' => array_map(fn ($b) => ['geloescht' => (bool) $b['geloescht']] + $b, frage($this->db, "SELECT id, code, name, platz, NULLIF(json_extract(mehr, '$.platz_zusatz'), '') AS zusatz, foto, fassung, geloescht FROM boxen WHERE stand > ?" . ($ab ? '' : ' AND geloescht = 0') . ' ORDER BY id', [$ab])->fetchAll()),
-        'eintraege' => array_map(fn ($e) => ['geloescht' => (bool) $e['geloescht']] + $e, frage($this->db, "SELECT art, id, inhalt, CASE art WHEN 'vormerkung' THEN geheim END AS geheim, zu, fassung, geloescht FROM eintraege WHERE art IN ('packliste', 'anleitung', 'vormerkung', 'klaerung') AND stand > ?"
+        'eintraege' => array_map(fn ($e) => ['geloescht' => (bool) $e['geloescht']] + $e, frage($this->db, "SELECT art, id, inhalt, CASE art WHEN 'vormerkung' THEN geheim END AS geheim, zu, fassung, geloescht FROM eintraege WHERE art IN ('packliste', 'anleitung', 'vormerkung', 'klaerung', 'druckauftrag') AND stand > ?"
           . ($ab ? '' : " AND geloescht = 0 AND (art != 'vormerkung' OR json_extract(inhalt, '$.status') = 'aktiv') AND (art != 'klaerung' OR json_extract(inhalt, '$.erledigt_am') IS NULL)") . ' ORDER BY art, id', [$ab])->fetchAll()),
         'bilder' => frage($this->db, "SELECT name, foto FROM bilder WHERE (name LIKE 'anbild:%' AND foto IS NOT NULL OR name LIKE 'anleitung:%' AND " . ($ab ? '(foto IS NOT NULL OR geheim IS NULL)' : 'foto IS NOT NULL') . ') AND stand > ? ORDER BY name', [$ab])->fetchAll(PDO::FETCH_KEY_PAIR) ?: new stdClass]
         + ($ab ? [] : ['vertrag' => frage($this->db, "SELECT geheim FROM einstellungen WHERE name = 'vertrag'")->fetchColumn() ?: null])
         + (!$ab || frage($this->db, "SELECT 1 FROM einstellungen WHERE name = 'lager' AND stand > ?", [$ab])->fetchColumn() ? ['lager' => $this->lager()] : [])
         + (!$ab || frage($this->db, "SELECT 1 FROM einstellungen WHERE name = 'raumplan' AND stand > ?", [$ab])->fetchColumn() ? ['raumplan' => frage($this->db, "SELECT inhalt FROM einstellungen WHERE name = 'raumplan'")->fetchColumn() ?: null] : [])
+        + (!$ab || frage($this->db, "SELECT 1 FROM einstellungen WHERE name = 'niimbot' AND stand > ?", [$ab])->fetchColumn() ? ['niimbot' => frage($this->db, "SELECT inhalt FROM einstellungen WHERE name = 'niimbot'")->fetchColumn() ?: null] : [])
         + (!$ab || frage($this->db, "SELECT 1 FROM einstellungen WHERE name = 'wartezeiten' AND stand > ?", [$ab])->fetchColumn() ? ['wartezeiten' => json_decode((string) frage($this->db, "SELECT inhalt FROM einstellungen WHERE name = 'wartezeiten'")->fetchColumn(), true) ?: null] : [])
         + ($ab && ($v = frage($this->db, "SELECT geheim FROM einstellungen WHERE name = 'vertrag' AND stand > ?", [$ab])->fetchColumn()) ? ['vertrag' => $v] : []);
     });

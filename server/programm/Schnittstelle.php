@@ -110,6 +110,8 @@ final class Schnittstelle {
       case 'POST v1/zurueckraeumen': $ich = $z->ich('team'); json(200, $v()->zurueckraeumen(angaben(['auftrag', 'teile']), $ich));
       case 'POST v1/loeschen': $ich = $z->ich('team'); json(200, $v()->loeschen(angaben(['auftrag', 'art', 'id', 'fassung']), $ich));
       case 'POST v1/etikettiert': $ich = $z->ich('team'); json(200, $v()->etikettiert(angaben(['auftrag', 'boxen', 'gegenstaende', 'packlisten']), $ich));
+      case 'POST v1/druckauftraege': $ich = $z->ich('team'); json(201, $v()->druckauftrag(angaben(['auftrag', 'format', 'kopfzeile', 'praefix', 'name', 'je', 'stuecke'], 900000), $ich));
+      case 'POST v1/gedruckt': $ich = $z->ich('tablet'); json(200, $v()->gedruckt(angaben(['auftrag', 'id', 'stuecke', 'verworfen']), $ich)); // auch ohne PIN: Das Tablet druckt von selbst
       case 'POST v1/absagen': $ich = $z->ich('team'); json(200, $v()->absagen(angaben(['auftrag', 'vormerkung', 'grund']), $ich));
       case 'PUT v1/vormerkungen/*': $ich = $z->ich('team'); json(200, $v()->vormerkungAendern((int) $ziel, angaben(['auftrag', 'fassung', 'von', 'bis', 'positionen']), $ich));
       case 'POST v1/gruppen': $ich = $z->ich('team'); json(201, $u()->gruppeSpeichern(null, angaben(['auftrag', 'kennwert', 'geheim']), $ich));

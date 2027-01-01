@@ -151,14 +151,14 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
         await auftragSenden(a, 8000, [500, 1500]);
       } else {
         const zeit = uhrzeit(); let g = '';
-        if (vertrag.aktiv && !unterschreiben) papier = { nichtDabei: fehlt, vertrag, name: name.trim(), datum: zeit, bis, zeilen: liste.map((x) => ({ menge: wahl[x.id]!, name: x.name, code: x.code, box: x.box ? boxen.get(x.box)?.name : '' })) };
+        if (vertrag.aktiv && !unterschreiben) papier = { packlisten: ganze.packlisten.flatMap((id) => lage.packlisten.find((p) => p.id === id)?.name ?? []), boxen: ganzeBoxen.flatMap((id) => boxen.get(id)?.name ?? []), bemerkung: bemerkung?.trim() || undefined, nichtDabei: fehlt, vertrag, name: name.trim(), datum: zeit, bis, zeilen: liste.map((x) => ({ menge: wahl[x.id]!, name: x.name, code: x.code, box: x.box ? boxen.get(x.box)?.name : '' })) };
         const auftrag = await auftragBauen('POST ausleihen', async (nr) => ({
           zeit, positionen: nackt, rueckgabeGeplant: bis, geheim: g = await geheim(nr), boxen: ganzeBoxen, packlisten: ganze.packlisten, ...(vormerkung ? { vormerkung } : {}), ...(fsk >= 12 ? { fsk } : {}),
           ...(unterschreiben && striche.length ? { unterschrift: await verschliessen({ striche }, schloss, `bild:unterschrift:${nr}`) } : {}),
         }));
         gebucht = (await buchen(auftrag, zeit, { art: 'ausleihe', bis, geheim: g, boxen: ganzeBoxen, nicht_dabei: fehlt, positionen }, lage.verbindung !== 'da')).gebucht;
       }
-      setOffen(null); setName(''); setBemerkung(null); setStriche([]); setFertig({ gebucht, termin: termin(bis, positionen), papier }); if (papier) void drucken(<Vertragsblatt {...papier} />); void nachladen();
+      setOffen(null); setName(''); setBemerkung(null); setStriche([]); setFertig({ gebucht, termin: termin(bis, positionen), papier }); if (papier && vertrag.automatisch) void drucken(<Vertragsblatt {...papier} />); void nachladen();
     } catch (e) {
       if (vormerken && e instanceof KeineVerbindung) { setOffen(a); setFehler('Keine Antwort vom Server. Es ist noch nicht sicher, ob du vorgemerkt bist. Tippe bitte auf „Noch einmal versuchen“, es zählt nur einmal.'); }
       else {
@@ -187,7 +187,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
 
   if (fertig) return (
     <Seite hilfe={null} bereich={vormerken ? 'stoebern' : undefined} mitte={<Schritte aktiv={4} />}><Geschafft titel={vormerken ? 'Ist vorgemerkt!' : 'Viel Spaß damit!'} text={vormerken ? `Hol es ${von === bis ? `am ${schoen(von)}` : `ab ${schoen(von)}`} hier ab.` : `${stueck(gesamt)} ausgeliehen. Bring ${gesamt === 1 ? 'es' : 'alles'} bitte bis ${schoen(bis)} zurück.`}>
-      {fertig.papier && <Hinweis rechts={<Knopf symbol="druck" onClick={() => void drucken(<Vertragsblatt {...fertig.papier!} />)}>Noch einmal drucken</Knopf>}>Unterschreib bitte noch den Leihvertrag aus dem Drucker und gib ihn dem Team.</Hinweis>}
+      {fertig.papier && <Hinweis rechts={<Knopf symbol="druck" onClick={() => void drucken(<Vertragsblatt {...fertig.papier!} />)}>{vertrag.automatisch ? 'Noch einmal drucken' : 'Leihvertrag drucken'}</Knopf>}>{vertrag.automatisch ? 'Unterschreib bitte noch den Leihvertrag aus dem Drucker' : 'Druck bitte noch den Leihvertrag und unterschreib ihn'}. {vertrag.fach ? <>Leg ihn dann hierhin: <b>{vertrag.fach}</b></> : 'Gib ihn dann dem Team.'}</Hinweis>}
       {!fertig.gebucht && <Hinweis art="achtung">{NOCH_NICHT}</Hinweis>}
       <FertigKnopf zurStartseite={zurStartseite} sekunden={vormerken ? ZEITEN.fertig : ZEITEN.fertigMitCode}>{!vormerken && <><QrCode name="Code für deinen Kalender" text={fertig.termin} /><p>Mit dem Handy abfotografieren: Der Rückgabetag kommt in deinen Kalender.</p></>}</FertigKnopf></Geschafft></Seite>
   );

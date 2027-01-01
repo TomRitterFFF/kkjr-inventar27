@@ -1,7 +1,8 @@
 /* Der Kiosk am Wand-Tablet: Startseite, Scannen und der Weg zu den Abläufen */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Sitzung } from '../abgleich/ablage.ts';
-import { dingeVon, nameVonFund, useBestand, type Fund } from '../abgleich/bestand.ts';
+import { vonSelbst } from '../abgleich/druckauftraege.ts';
+import { auffrischen, dingeVon, nameVonFund, useBestand, type Fund } from '../abgleich/bestand.ts';
 import { Fenster, Hinweis, Kachel, Knopf, Rueckfrage, Seite } from '../bausteine/index.tsx';
 import { EINGEFUEHRT, pinSperren } from '../abgleich/server.ts';
 import { scannerHoeren } from '../geraet/scanner.ts';
@@ -39,6 +40,7 @@ export function Kiosk({ sitzung, abmelden }: { sitzung: Sitzung; abmelden: () =>
     }, 1000);
     return () => clearInterval(u);
   }, [start]);
+  useEffect(() => { if (start && lage.verbindung === 'da') void vonSelbst(lage.druckauftraege, lage.drucker, () => void auffrischen()); }, [start, lage]); // Etiketten vom Laptop
   const angaben: KioskAngaben = { sitzung, lage, zurStartseite: zuStart };
   const seite = () => {
     switch (ort.art) {
