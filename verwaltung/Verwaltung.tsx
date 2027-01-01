@@ -30,7 +30,7 @@ const PUNKTE: (MenuePunkt & { nurLeitung?: true })[] = [
   { id: 'start', name: 'Übersicht', symbol: 'haus' },
   { id: 'boxen', name: 'Boxen', symbol: 'box', gruppe: 'Bestand' }, { id: 'gegenstaende', name: 'Gegenstände', symbol: 'teil' }, { id: 'packlisten', name: 'Packlisten', symbol: 'liste' }, { id: 'lager', name: 'Lager und Plätze', symbol: 'plan' }, { id: 'anleitungen', name: 'Anleitungen', symbol: 'buch' },
   { id: 'verleih', name: 'Ausgeliehen', symbol: 'hoch', gruppe: 'Verleih' }, { id: 'meldungen', name: 'Schäden und Wünsche', symbol: 'werkzeug' }, { id: 'unterwegs', name: 'Von unterwegs', symbol: 'welt' },
-  { id: 'etiketten', name: 'Etiketten', symbol: 'schild', gruppe: 'Werkzeuge' }, { id: 'inventur', name: 'Inventur', symbol: 'ok' }, { id: 'auswertung', name: 'Auswertung', symbol: 'zahlen' }, ...(EINGEFUEHRT ? [] : [{ id: 'generalprobe', name: 'Generalprobe', symbol: 'liste' as const }]),
+  { id: 'etiketten', name: 'Etiketten', symbol: 'etikett', gruppe: 'Werkzeuge' }, { id: 'inventur', name: 'Inventur', symbol: 'ok' }, { id: 'auswertung', name: 'Auswertung', symbol: 'zahlen' }, ...(EINGEFUEHRT ? [] : [{ id: 'generalprobe', name: 'Generalprobe', symbol: 'liste' as const }]),
   { id: 'sicherung', name: 'Sicherung', symbol: 'runter', gruppe: 'Leitung', nurLeitung: true }, { id: 'einstellungen', name: 'Einstellungen', symbol: 'regler', nurLeitung: true }, { id: 'geraete', name: 'Geräte', symbol: 'geraet', nurLeitung: true }, { id: 'zugaenge', name: 'Zugänge', symbol: 'person', nurLeitung: true }, { id: 'einlesen', name: 'Daten einlesen', symbol: 'einlesen', nurLeitung: true },
   { id: 'baukasten', name: 'Baukasten', symbol: 'farbe', nurLeitung: true },
 ];

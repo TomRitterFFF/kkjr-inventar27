@@ -10,7 +10,7 @@ export interface Box { id: number; code: string; name: string; platz: string | n
 export interface Position { id: number; gegenstand: number | null; name: string; menge: number; menge_zurueck: number; /** nur im Verlauf bei Rückgaben */ verbraucht?: number | null }
 /** Nummern unter 0: von diesem Gerät, noch nicht übertragen. boxen: ganze Boxen, nicht_dabei: was darin schon beim Ausleihen fehlte */
 export interface Ausleihe { id: number; auftrag: string; datum: string; status: string; rueckgabe_geplant: string | null; geheim: string | null; positionen: Position[]; boxen?: number[]; nicht_dabei?: Fehlteil[] }
-export interface Eintrag { art: 'packliste' | 'anleitung' | 'vormerkung' | 'klaerung'; id: number; inhalt: string; geheim: string | null; zu: string | null; fassung: number; geloescht: boolean }
+export interface Eintrag { art: 'packliste' | 'anleitung' | 'vormerkung' | 'klaerung' | 'druckauftrag'; id: number; inhalt: string; geheim: string | null; zu: string | null; fassung: number; geloescht: boolean }
 export type Verweis = { typ: 'box' | 'artikel'; id: number; menge?: number };
 export interface Packliste { id: number; name: string; barcode?: string; beschreibung?: string; eintraege: Verweis[] }
 export interface Anleitung { id: number; titel: string; text?: string; zu?: Verweis[]; stil?: Stil; erstellt_am?: string; geaendert_am?: string }
@@ -19,7 +19,9 @@ export interface Stil { farbe?: string; gross?: boolean; foto?: boolean; strichc
 /** schein und gruppe: von unterwegs reserviert */
 export interface Vormerkung { id: number; fassung: number; schein?: string; gruppe?: number; von: string; bis: string; status: string; box_id?: number; geheim: string | null; zu: string; positionen: { artikel_id: number; artikel_name: string; menge: number }[] }
 export interface Klaerung { id: number; was: 'ausleihe' | 'rueckgabe'; vorgang: number | null; zeit: string; erledigt_am?: string; punkte: { art: string; gegenstand?: number; name: string | null; menge: number }[] }
-export interface Bestandsantwort { stand: string; unveraendert?: true; alles: boolean; gegenstaende: Gegenstand[]; boxen: Box[]; eintraege: Eintrag[]; bilder: Record<string, string | null>; vertrag?: string | null; lager?: Lager; raumplan?: string | null; wartezeiten?: Wartezeiten | null }
+export interface Bestandsantwort { stand: string; unveraendert?: true; alles: boolean; gegenstaende: Gegenstand[]; boxen: Box[]; eintraege: Eintrag[]; bilder: Record<string, string | null>; vertrag?: string | null; lager?: Lager; raumplan?: string | null; wartezeiten?: Wartezeiten | null; niimbot?: string | null }
+/** Etiketten, die ein Laptop ans Tablet geschickt hat. key: „b3“, „g7“, „p2“ oder ein Platz */
+export interface Druckauftrag { id: number; zeit: string; format: string; kopfzeile?: string; praefix?: string; name?: boolean; je: number; stuecke: { key: string; titel?: string; code: string; foerderung?: string; inhalt?: string }[] }
 /** In Minuten. nachfrage: „Bist du noch da?“, ruhe: Ruhebildschirm auf der Startseite, 0 ist aus */
 export interface Wartezeiten { nachfrage: number; ruhe: number }
 /** Maße in Zentimetern. bezug: Kennung des Regals oder Ortes */

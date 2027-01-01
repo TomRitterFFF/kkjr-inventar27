@@ -19,8 +19,8 @@ final class Verwaltung {
       return $immer + ['unterwegs' => $unterwegs,
         'gegenstaende' => $alle("SELECT id, mehr, geheim, COALESCE(zu, 'gegenstand:' || id) AS zu, fassung FROM gegenstaende WHERE geloescht = 0"),
         'boxen' => $alle("SELECT id, mehr, geheim, COALESCE(zu, 'box:' || id) AS zu, fassung FROM boxen WHERE geloescht = 0"),
-        'eintraege' => $alle("SELECT art, id, CASE art WHEN 'inventur' THEN json_remove(inhalt, '$.bericht') ELSE inhalt END AS inhalt, geheim, zu, fassung FROM eintraege WHERE geloescht = 0 AND art NOT IN ('klaerung', 'rest', 'vormerkung', 'verlauf') ORDER BY art, id"),
-        'einstellungen' => $alle("SELECT name, inhalt, geheim, fassung FROM einstellungen WHERE name IN ('lager', 'raumplan', 'etiketten', 'vertrag', 'wartezeiten', 'anleitung_frei')"),
+        'eintraege' => $alle("SELECT art, id, CASE art WHEN 'inventur' THEN json_remove(inhalt, '$.bericht') ELSE inhalt END AS inhalt, geheim, zu, fassung FROM eintraege WHERE geloescht = 0 AND art NOT IN ('klaerung', 'rest', 'vormerkung', 'verlauf', 'druckauftrag') ORDER BY art, id"),
+        'einstellungen' => $alle("SELECT name, inhalt, geheim, fassung FROM einstellungen WHERE name IN ('lager', 'raumplan', 'etiketten', 'vertrag', 'wartezeiten', 'niimbot', 'anleitung_frei')"),
         'meldungen' => $this->vorgaenge("v.status = 'meldung_offen'", [], 500),
         'ausleihen' => $this->b->offene(),
       ];
@@ -373,6 +373,36 @@ final class Verwaltung {
     });
   }
 
+  /** Etiketten vom Laptop: Sie warten hier, bis das Tablet mit dem Drucker sie druckt. Das Etikett steht fertig beschrieben dabei */
+  public function druckauftrag(array $d, array $ich): array {
+    return $this->b->auftrag($d, $ich, function (string $nr, int $stand) use ($d) {
+      $a = array_filter(Angaben::pruefen('druckauftrag', array_diff_key($d, ['auftrag' => 1])), fn ($x) => $x !== null);
+      $a['je'] = max(1, min(50, $a['je'] ?? 1));
+      if (!($a['stuecke'] ?? []) || array_filter($a['stuecke'], fn ($s) => ($s['key'] ?? '') === '' || ($s['code'] ?? '') === '')) nein(400, 'angabe', 'Es ist kein Etikett ausgewählt.');
+      if (count($a['stuecke']) * $a['je'] > 500) nein(400, 'zu_viele', 'Das sind zu viele auf einmal. Schickt höchstens 500 Etiketten.');
+      if ((int) $this->db->query("SELECT COUNT(*) FROM eintraege WHERE art = 'druckauftrag' AND geloescht = 0")->fetchColumn() >= 20) nein(409, 'zu_viele', 'Am Tablet warten schon 20 Aufträge. Druckt die bitte zuerst.');
+      return ['id' => $this->b->eintragNeu('druckauftrag', $a + ['zeit' => jetzt()], null, null, $stand)];
+    });
+  }
+  /** Was davon fertig oder verworfen ist, verschwindet. Der Rest wartet weiter */
+  public function gedruckt(array $d, array $ich): array {
+    return $this->b->auftrag($d, $ich, function (string $nr, int $stand) use ($d) {
+      $id = zahl($d['id'] ?? null) ?? nein(400, 'angabe', 'Der Auftrag fehlt.');
+      $keys = $d['stuecke'] ?? null;
+      if (!is_array($keys) || count($keys) > 2000 || array_filter($keys, fn ($k) => !is_string($k))) nein(400, 'angabe', 'Eine Angabe ist nicht lesbar.');
+      $t = frage($this->db, "SELECT inhalt FROM eintraege WHERE art = 'druckauftrag' AND id = ? AND geloescht = 0", [$id])->fetchColumn();
+      if ($t === false) return ['ok' => true]; // inzwischen zurückgezogen
+      $a = json_decode($t, true); $weg = array_filter($a['stuecke'], fn ($s) => in_array($s['key'], $keys, true));
+      if (($d['verworfen'] ?? false) !== true) foreach ($weg as $s) if (preg_match('/^([bgp])(\d{1,9})$/D', $s['key'], $m)) {
+        if ($m[1] === 'p') frage($this->db, "UPDATE eintraege SET inhalt = json_set(inhalt, '$.etikett_am', ?), stand = ? WHERE art = 'packliste' AND id = ?", [jetzt(), $stand, $m[2]]);
+        else frage($this->db, 'UPDATE ' . ($m[1] === 'b' ? 'boxen' : 'gegenstaende') . " SET mehr = json_set(mehr, '$.etikett_am', ?), stand = ? WHERE id = ?", [jetzt(), $stand, $m[2]]);
+      }
+      $a['stuecke'] = array_values(array_diff_key($a['stuecke'], $weg));
+      frage($this->db, "UPDATE eintraege SET inhalt = ?, geloescht = ?, stand = ?, fassung = fassung + 1 WHERE art = 'druckauftrag' AND id = ?", [Bestand::alsText($a), $a['stuecke'] ? 0 : 1, $stand, $id]);
+      return ['ok' => true];
+    });
+  }
+
   // ---------- Packlisten, Anleitungen, Mittelgeber, Inventuren ----------
   private function eintrag(string $art, int $id): array { return frage($this->db, 'SELECT * FROM eintraege WHERE art = ? AND id = ? AND geloescht = 0', [$art, $id])->fetch() ?: nein(404, 'gibt_es_nicht', 'Diesen Eintrag gibt es nicht mehr.'); }
   public function eintragSpeichern(?int $id, array $d, array $ich): array {
@@ -467,7 +497,7 @@ final class Verwaltung {
   // ---------- Einstellungen, die zum Bestand gehören ----------
   public function einstellungSpeichern(array $d, array $ich): array {
     $name = text($d, 'name');
-    if (!in_array($name, ['lager', 'raumplan', 'etiketten', 'vertrag', 'wartezeiten', 'anleitung_frei'], true)) nein(400, 'art', 'Diese Einstellung gibt es nicht.');
+    if (!in_array($name, ['lager', 'raumplan', 'etiketten', 'vertrag', 'wartezeiten', 'niimbot', 'anleitung_frei'], true)) nein(400, 'art', 'Diese Einstellung gibt es nicht.');
     return $this->b->auftrag($d, $ich, function (string $nr, int $stand) use ($d, $name) {
       $alt = frage($this->db, 'SELECT * FROM einstellungen WHERE name = ?', [$name])->fetch();
       $this->fassung($d, $alt['fassung'] ?? 0);
@@ -485,6 +515,7 @@ final class Verwaltung {
       } else {
         $neu = Angaben::pruefen($name, $d['inhalt'] ?? null);
         if ($name === 'wartezeiten' && (($neu['nachfrage'] ?? 0) < 1 || $neu['nachfrage'] > 30 || ($neu['ruhe'] ?? -1) < 0 || $neu['ruhe'] > 120)) nein(400, 'angabe', 'Die Nachfrage geht von 1 bis 30 Minuten, der Ruhebildschirm von 0 bis 120.');
+        foreach ($name === 'niimbot' ? ['dichte' => [1, 5], 'art' => [1, 11], 'versatz' => [-48, 48], 'schwelle' => [80, 230]] : [] as $k => [$von, $bis]) if (($neu[$k] ?? $von) < $von || ($neu[$k] ?? $von) > $bis) nein(400, 'angabe', 'Eine Angabe zum Drucker stimmt nicht: ' . ucfirst($k));
         $inhalt = self::ergaenzt(null, $neu);
       }
       frage($this->db, 'INSERT INTO einstellungen (name, inhalt, geheim, stand) VALUES (?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET inhalt = excluded.inhalt, geheim = excluded.geheim, stand = excluded.stand, fassung = fassung + 1', [$name, $inhalt, $geheim, $stand]);
