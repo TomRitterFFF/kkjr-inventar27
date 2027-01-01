@@ -219,3 +219,16 @@ test('Der Bildschirm bleibt tagsüber an, nachts nicht', async () => {
   await p.clock.install({ time: '2027-01-05T21:58:00+01:00' }); await p.goto(u.adresse); await anmelden(p, 'tablet', TABLET, 'Tablet 4'); await p.getByText('Was möchtest du tun?').waitFor();
   const an = (n: number) => p.waitForFunction((x) => (window as any).an === x, n); await an(1); await p.clock.fastForward(3 * 60 * 1000); await an(0); await p.clock.fastForward(8 * 60 * 60 * 1000); await an(1);
 });
+test('Kommt das Programm nicht hoch, bleibt der Bildschirm nicht weiß: Der Wächter lädt neu und repariert', async () => {
+  // Das Programm bleibt hängen, wie beim Einschalten: nach einer halben Minute ein neuer Versuch
+  const p = await u.geraet(); let haengt = true; let versuche = 0; await p.clock.install();
+  await p.route('**/assets/index-*.js', async (r) => { versuche++; if (haengt) { haengt = false; return; } await r.continue(); });
+  await p.goto(u.adresse, { waitUntil: 'commit' }); await p.locator('#app').waitFor({ state: 'attached' }); await p.clock.fastForward(3500); await p.getByText('Einen Moment …').waitFor(); expect(await p.getByLabel('Benutzername').count()).toBe(0);
+  await p.clock.fastForward(30 * 1000); await p.getByLabel('Benutzername').waitFor(); expect(versuche).toBeGreaterThan(1);
+  expect(await p.evaluate(() => sessionStorage.getItem('startversuch'))).toBe(null); await p.clock.fastForward(10 * 60 * 1000); await p.getByLabel('Benutzername').waitFor();
+  // Die gespeicherte Datei ist beschädigt: Sie wird frisch geholt, alles andere auf dem Gerät bleibt
+  const q = await u.geraet(); await q.goto(u.adresse); await q.getByLabel('Benutzername').waitFor(); await q.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated');
+  await q.evaluate(async () => { localStorage.setItem('bleibt', 'ja'); const c = await caches.open((await caches.keys()).find((k) => k.startsWith('verleih-app-'))!); await c.put(document.querySelector<HTMLScriptElement>('script[src]')!.src, new Response('', { status: 404 })); });
+  await q.reload({ waitUntil: 'commit' }); await q.getByText('Einen Moment …').waitFor(); await q.getByLabel('Benutzername').waitFor({ timeout: 20000 }); expect(await q.evaluate(() => localStorage.getItem('bleibt'))).toBe('ja');
+  await netz(q, false); await q.reload(); await q.getByLabel('Benutzername').or(q.getByText(/Internet/)).first().waitFor(); // repariert auch für den Start ohne Internet
+}, 60000);

@@ -11,5 +11,6 @@ import { vonAussen } from '../unterwegs/Unterwegs.tsx';
 themaAnwenden(); zurueckTasteFangen();
 await Promise.race([probeZurueckholen().catch(() => undefined), new Promise((ok) => setTimeout(ok, 3000))]); // ein klemmender Speicher darf den Start nicht aufhalten
 if (dauerlaufAufnehmen()) location.hash = '#/geraeteprobe'; // nach einem Neustart gleich dort weitermachen
-render(<App />, document.getElementById('app')!);
+const ort = document.getElementById('app')!; ort.textContent = ''; render(<App />, ort);
+document.documentElement.dataset.gestartet = ''; try { sessionStorage.removeItem('startversuch'); } catch { /* gesperrt */ } // der Wächter (waechter.js) kann aufhören
 if (!vonAussen(location.hash)) offlineBereit(); // wer nur den Katalog ansieht, soll nicht die ganze App laden

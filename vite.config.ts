@@ -18,6 +18,8 @@ if (schloss && !/^[A-Za-z0-9+/]{87}=$/.test(schloss)) throw new Error('SCHLOSS s
 const bereich = process.env.BEREICH || 'probe';
 if (!['echt', 'probe'].includes(bereich)) throw new Error(`BEREICH stimmt nicht: „${bereich}“ (echt oder probe)`);
 const thema = process.env.THEMA || 'neutral';
+/** Steht direkt in der Seite. Erlaubt ist genau dieser Text, sonst kein Programm in der Seite */
+const waechter = readFileSync(new URL('./start/waechter.js', import.meta.url), 'utf8');
 
 export default defineConfig({
   base: './', // läuft unter jeder Adresse, auch in einem Unterordner
@@ -30,8 +32,8 @@ export default defineConfig({
     // GitHub Pages kann keine eigenen Kopfzeilen senden, deshalb stehen die Sicherheitsregeln in der Seite. Nur beim Bauen, nicht beim Entwickeln
     name: 'sicherheitsregeln', apply: 'build',
     transformIndexHtml: () => [{ tag: 'meta', injectTo: 'head-prepend', attrs: { 'http-equiv': 'Content-Security-Policy', content: [
-      "default-src 'none'", "script-src 'self'", "style-src 'self'", `img-src 'self' data: blob: ${server}`.trim(), `connect-src 'self' ${NACHSCHLAGEN} ${server}`.trim(), "manifest-src 'self'", "worker-src 'self' blob:", "base-uri 'none'", "form-action 'none'",
-    ].join('; ') } }, { tag: 'link', attrs: { rel: 'manifest', href: './app.webmanifest' } }],
+      "default-src 'none'", `script-src 'self' 'sha256-${createHash('sha256').update(waechter).digest('base64')}'`, "style-src 'self'", `img-src 'self' data: blob: ${server}`.trim(), `connect-src 'self' ${NACHSCHLAGEN} ${server}`.trim(), "manifest-src 'self'", "worker-src 'self' blob:", "base-uri 'none'", "form-action 'none'",
+    ].join('; ') } }, { tag: 'script', injectTo: 'head-prepend', children: waechter }, { tag: 'link', attrs: { rel: 'manifest', href: './app.webmanifest' } }],
     // Damit Chrome die App auf den Startbildschirm legen und ohne Adresszeile öffnen kann
     generateBundle() {
       const t = THEMEN[thema] ?? THEMEN.neutral!;

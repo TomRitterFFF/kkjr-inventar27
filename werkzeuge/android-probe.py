@@ -51,6 +51,8 @@ def bild(n):
     png = adb('exec-out', 'screencap', '-p', roh=True)
     with open(f'{ORDNER}/{n}.png', 'wb') as f: f.write(png)
 def protokoll(): # Was hat Android mit dem Starter gemacht?
+    try: print('  | Seite:', im_browser("JSON.stringify({titel: document.title, stand: document.readyState, gestartet: 'gestartet' in document.documentElement.dataset, versuch: sessionStorage.getItem('startversuch'), dienst: !!navigator.serviceWorker?.controller, text: document.body?.innerText.slice(0, 120), dateien: performance.getEntries().filter((e) => e.name.includes('/')).map((e) => [e.name.split('/').pop(), Math.round(e.startTime), Math.round(e.duration), e.transferSize])})"))
+    except Exception as e: print('  | Seite nicht lesbar:', e)
     suche = r'verleih|ActivityTaskManager|wm_(create|finish|destroy|on_(resume|stop|destroy)|restart)|[Ll]ock_?[Tt]ask|am_(kill|proc_died|crash|proc_start)|cr_(Custom|Launch|First|Trusted|Intent)|BlockedApp|PowerManagerService|power_|screen_toggled'
     for z in sh('dumpsys power').splitlines(): # schlief der Bildschirm ein, und warum?
         if re.search(r'mWakefulness=|SleepReason|SleepTimeReason|ScreenOffTimeout|mStayOn|mIsPowered|UserActivityTime', z): print('  | Strom:', z.strip()[:200])
