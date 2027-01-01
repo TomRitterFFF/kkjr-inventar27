@@ -25,8 +25,8 @@ final class Sperre {
 
     void schliessen() {
         if (fest()) {
-            // Nachfragen und Druckfenster von Android öffnen sich in der Sperre nur, wenn sie hier stehen
-            d.setLockTaskPackages(recht, new String[] { a.getPackageName(), "com.android.printspooler", "com.android.permissioncontroller", "com.google.android.permissioncontroller" });
+            // In der Sperre öffnet sich nur, was hier steht: Chrome für die App, dazu Nachfragen und Druckfenster von Android
+            d.setLockTaskPackages(recht, new String[] { a.getPackageName(), Chrome.PAKET, "com.android.printspooler", "com.android.permissioncontroller", "com.google.android.permissioncontroller" });
             if (Build.VERSION.SDK_INT >= 28) d.setLockTaskFeatures(recht, DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS); // ausschalten darf man es noch
             d.setKeyguardDisabled(recht, true);
             IntentFilter heim = new IntentFilter(Intent.ACTION_MAIN); heim.addCategory(Intent.CATEGORY_HOME); heim.addCategory(Intent.CATEGORY_DEFAULT);

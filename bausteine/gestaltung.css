@@ -360,6 +360,7 @@ button.zeile { flex: none; }
   .hinweis .dehnen { flex-basis: 70%; }
   .zeile .dehnen { flex-basis: 55%; }
   .zeile:has(> .kaestchen) > :not(.bild, .bildknopf, .dehnen, .kaestchen) { order: 1; } /* das Kästchen bleibt rechts, auch wenn noch etwas danebensteht */
+  .menue::after { display: none; }
   .filter, .reihe > .filter { display: flex; flex-wrap: nowrap; flex: 1 0 100%; align-items: center; gap: var(--a2); min-width: 0; margin: 0 calc(-1 * var(--a4)); padding: 0 var(--a4); overflow-x: auto; scrollbar-width: none; }
   .filter > .feld { flex: 0 0 180px; }
   .fuss { padding: var(--a3) var(--a4); gap: var(--a2); }

@@ -50,12 +50,16 @@ def tippen(muster, warten=20):
 def bild(n):
     png = adb('exec-out', 'screencap', '-p', roh=True)
     with open(f'{ORDNER}/{n}.png', 'wb') as f: f.write(png)
+def protokoll(): # Was hat Android mit dem Starter gemacht?
+    suche = r'verleih|ActivityTaskManager|wm_(create|finish|destroy|on_(resume|stop|destroy)|restart)|[Ll]ock_?[Tt]ask|am_(kill|proc_died|crash|proc_start)|cr_(Custom|Launch|First|Trusted|Intent)|BlockedApp'
+    for z in [z for z in adb('logcat', '-d', '-b', 'main,system,events').splitlines() if re.search(suche, z)][-150:]: print('  |', z[:260])
 def schritt(titel, tun):
     try: r = tun() or 'ok'; ok = True
     except Exception as e: r = f'{type(e).__name__}: {e}'; ok = False
     try: bild(f'{len(ergebnis) + 1:02d}-{re.sub(r"[^a-z0-9]+", "-", titel.lower())}')
     except Exception as e: print('Bild fehlt', e)
     ergebnis.append((ok, titel, r)); print(f'{"OK    " if ok else "FEHLER"} {titel}: {r}', flush=True)
+    if not ok and titel in ('Verleih-Starter', 'Feste Sperre'): protokoll() # gleich hier: Ein Neustart löscht es
 
 def hochfahren(warten=420, menuetaste=True):
     subprocess.run(['adb', 'wait-for-device'], timeout=warten)
@@ -103,6 +107,7 @@ def startbildschirm():
         n = finden(eintrag, 6, False)
         if not n: sh('input swipe 1100 600 1100 200'); n = finden(eintrag, 20, versuch == 2)
         if n: break
+        sh('input keyevent 4'); time.sleep(5) # Chrome hat noch nicht gemerkt, dass sich die App installieren lässt: Menü zu und gleich noch einmal
     menue = name(n); tippen(re.escape(menue)); time.sleep(2); bild('startbildschirm-fenster')
     wege = [menue]
     for _ in range(4):
@@ -225,6 +230,7 @@ def sperre():
     return 'nach dem Einschalten ohne Antippen gesperrt da, keine Taste führt hinaus, Ausgang aus der App und vom Computer geht, Starter ließ sich wieder entfernen'
 
 for titel, f in (('Tablet starten', start), ('App laden', laden), ('Auf den Startbildschirm', startbildschirm), ('Als App öffnen', als_app), ('Scanner', scanner), ('Bildschirmtastatur', tastatur), ('Etikettendrucker', etiketten), ('Papierdrucker', papier), ('Kamera', kamera), ('Neustart', neustart), ('Dauerlauf', dauerlauf), ('Verleih-Starter', starter), ('Feste Sperre', sperre)):
+    if titel not in ('Tablet starten', 'App laden') and not re.search(os.environ.get('NUR') or '', titel): continue
     schritt(titel, f)
     if titel in ('Tablet starten', 'App laden') and not ergebnis[-1][0]: break
 with open(f'{ORDNER}/chrome.txt', 'w') as f: f.write(adb('logcat', '-d', '-s', 'chromium:*', 'AndroidRuntime:E'))
