@@ -37,7 +37,7 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `GET verbrauch` | team | Was in den letzten 180 Tagen aufgebraucht wurde, je Gegenstand `menge, mal, seit` |
 | `POST notieren` | team | Eintrag im Verlauf: `typ` (repariert, schaden, pruefung, notiz), `ziele: [{art, id}]`, `geheim: {text}`. Löschen mit `POST loeschen`, `art: verlauf` |
 | `POST auffuellen` | team | `gegenstaende: [{id, dazu}]`. Kommt zur Anzahl dazu, deshalb ohne `fassung` |
-| `POST`/`PUT boxen`, `gegenstaende`, `eintraege` | team | Anlegen und ändern, Ändern mit `/<id>` und `fassung`. Den Barcode vergibt der Server, wenn keiner angegeben ist. `gezaehlt: true` heißt: Die neue Anzahl kommt aus einer Inventur |
+| `POST`/`PUT boxen`, `gegenstaende`, `eintraege` | team | Anlegen und ändern, Ändern mit `/<id>` und `fassung`. Den Barcode vergibt der Server, wenn keiner angegeben ist. `gezaehlt: true` heißt: Die neue Anzahl kommt aus einer Inventur. `fotos` bei einer Anleitung: alle Fotos der Papier-Anleitung in ihrer Reihenfolge, was fehlt, ist danach weg |
 | `POST zaehlen` | team | `inventur, gezaehlt: [{id, menge, vorher, platz}], boxen: [{id, platz}]`, nur die eigenen Zahlen. `platz` nur, wenn jemand festhält, wo es lag. `vorher` ist die Zahl, die das Gerät kannte (`null` = keine). Steht inzwischen eine andere da, bleibt sie und kommt unter `anders` zurück |
 | `GET inventurbericht?id=` | team | `bericht`: was beim Abschließen der Inventur galt, je Gegenstand `name, code, platz, fund, soll, ist, weg`. `null`, wenn es keinen gibt |
 | `POST zuordnen` | team | `mittelgeber` (oder `null`) und `boxen, gegenstaende`, höchstens je 500 |

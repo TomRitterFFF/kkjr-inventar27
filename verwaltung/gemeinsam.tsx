@@ -12,7 +12,7 @@ import { verschliessen } from '../kern/schluessel.ts';
 import { einsetzen, gleich, zusammenfuehren, type Strittig } from '../kern/zusammen.ts';
 import { tag } from '../kiosk/gemeinsam.tsx';
 
-export type Ziel = { art: 'box' | 'gegenstand' | 'packliste' | 'reiter' | 'etikett' | 'neu'; id: number | string };
+export type Ziel = { art: 'box' | 'gegenstand' | 'packliste' | 'reiter' | 'etikett' | 'anleitung' | 'neu'; id: number | string };
 /** amTablet: hinter der PIN. Was nur die Leitung darf, geht dort nicht */
 export interface Rahmen { punkte: MenuePunkt[]; aktiv: string; wahl: (id: string, ziel?: Ziel) => void; sitzung: Sitzung; amTablet: boolean; v: Verwaltungslage; ziel?: Ziel; /** öffnet die Kamera, fehlt am Tablet */ scannen?: () => void }
 
@@ -44,8 +44,8 @@ export function useTun(sitzung: Sitzung): Tun {
 
 interface Offen<F> { fassung: number; alt: F; f: F; wartet: boolean; hinweis: boolean; strittig: Strittig[] }
 /** Ein Formular, das auch jemand anderes offen haben kann. Kommt ihm jemand zuvor, stehen danach beide Änderungen im Formular, und nur bei derselben Angabe wird gefragt. jetzt: der gespeicherte Stand, fehlt bei Neuem */
-export function useGemeinsam<F extends object>(anfang: { fassung: number; form: F }, jetzt: { fassung: number; form: F } | undefined, name: (pfad: string[]) => string | undefined, wert?: (pfad: string[], meins: unknown) => string | undefined) {
-  const [s, set] = useState<Offen<F>>({ fassung: anfang.fassung, alt: anfang.form, f: anfang.form, wartet: false, hinweis: false, strittig: [] });
+export function useGemeinsam<F extends object>(anfang: { fassung: number; form: F; /** Entwurf, der schon weiter war */ f?: F }, jetzt: { fassung: number; form: F } | undefined, name: (pfad: string[]) => string | undefined, wert?: (pfad: string[], meins: unknown) => string | undefined) {
+  const [s, set] = useState<Offen<F>>({ fassung: anfang.fassung, alt: anfang.form, f: anfang.f ?? anfang.form, wartet: false, hinweis: false, strittig: [] });
   if (jetzt && (jetzt.fassung !== s.fassung || !gleich(jetzt.form, s.alt)) && (jetzt.fassung === s.fassung || s.wartet || (jetzt.fassung > s.fassung && gleich(s.f, s.alt)))) {
     const z = zusammenfuehren(s.alt, s.f, jetzt.form); const neu = (x: Strittig) => !z.strittig.some((y) => gleich(y.pfad, x.pfad));
     set({ ...s, fassung: jetzt.fassung, alt: jetzt.form, f: z.ergebnis, wartet: false, strittig: [...s.strittig.filter(neu), ...z.strittig] });

@@ -16,7 +16,8 @@ export function messen(wurzel, { kiosk = true, breit = true } = {}) {
     const rollt = e.closest('.liste, .menue, .inhalt') && !e.matches('.liste, .menue, .inhalt');
     if (breit && !rollt && r.bottom > rahmen.bottom + 1) fehler.push(`ragt unten heraus: ${name(e)}`);
     if (e.tagName === 'IMG' && e.closest('.bild') && r.height > e.closest('.bild').getBoundingClientRect().height + 1) fehler.push('Foto ragt über seinen Rahmen');
-    if (r.right > rahmen.right + 1 && !e.closest('.menue')) fehler.push(`ragt rechts heraus: ${name(e)}`);
+    if (r.right > rahmen.right + 1 && !e.closest('.menue') && !(e.closest('.kabelplan') && !e.matches('.kabelplan'))) // ein breiter Plan rollt in seinem eigenen Kasten
+       fehler.push(`ragt rechts heraus: ${name(e)}`);
     // Was links aus einem Fenster oder einer Karte ragt, zählt nicht als Überlauf und fiele sonst nicht auf
     const kasten = e.parentElement && e.parentElement.closest('.fenster, .karte, .fuss');
     if (kasten && r.left < kasten.getBoundingClientRect().left - 1) fehler.push(`ragt links heraus: ${name(e)}`);

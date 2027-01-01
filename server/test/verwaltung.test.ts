@@ -143,6 +143,19 @@ describe('Bestand verwalten', () => {
     expect((await tu(team, 'POST v1/eintraege', { art: 'anleitung', inhalt: { titel: ' ' } })).s).toBe(400);
     expect((await tu(team, 'POST v1/eintraege', { art: 'vormerkung', inhalt: {} })).s).toBe(400);
   });
+  test('Papier-Fotos einer Anleitung: ordnen und weglassen, auch die Tablets erfahren es', async () => {
+    const foto = async (n: number) => { const r = await team.ruf('POST v1/fotos', new Uint8Array([...PNG, n])); return r.o.foto as string; }; const [a, b] = [await foto(1), await foto(2)]; expect(a).not.toBe(b);
+    const n = (await tu(team, 'POST v1/eintraege', { art: 'anleitung', inhalt: { titel: 'Zelt' }, fotos: [a, b] })).o.id; const namen = (o: any) => Object.fromEntries(Object.entries(o.bilder).filter(([k]) => k.startsWith(`anleitung:${n}:`)));
+    const vorher = await bestand(); expect(namen(vorher)).toEqual({ [`anleitung:${n}:0`]: a, [`anleitung:${n}:1`]: b });
+    const aendern = (fassung: number, fotos?: unknown) => tu(team, `PUT v1/eintraege/${n}`, { art: 'anleitung', fassung, inhalt: { titel: 'Zelt' }, ...(fotos === undefined ? {} : { fotos }) });
+    expect((await aendern(1, ['0'.repeat(64)])).s).toBe(400); expect((await aendern(1, 'x')).s).toBe(400); expect((await aendern(1)).s).toBe(200); expect(namen(await bestand())).toEqual(namen(vorher));
+    expect((await aendern(2, [b])).s).toBe(200); expect(namen(await bestand())).toEqual({ [`anleitung:${n}:0`]: b }); expect(namen((await tablet.ruf(`GET v1/bestand?seit=${vorher.stand}`)).o)).toEqual({ [`anleitung:${n}:0`]: b, [`anleitung:${n}:1`]: null });
+    expect((await aendern(3, [])).s).toBe(200); expect(namen(await bestand())).toEqual({});
+  });
+  test('Was keine Anleitung braucht', async () => {
+    const setzen = (inhalt: unknown, fassung = 0, g = team) => tu(g, 'PUT v1/einstellungen', { name: 'anleitung_frei', fassung, inhalt }); for (const falsch of [['person:1'], [1], 'box:1', { a: 'box:1' }]) expect((await setzen(falsch)).s).toBe(400);
+    expect((await setzen(['box:1'], 0, tablet)).s).toBe(403); expect((await setzen(['box:1', 'artikel:2', 'box:1'])).s).toBe(200); const e = (await verwaltung()).einstellungen.find((x: any) => x.name === 'anleitung_frei'); expect(JSON.parse(e.inhalt)).toEqual(['box:1', 'artikel:2']); expect((await setzen([], 1)).s).toBe(200);
+  });
   test('Zu zweit zählen: jeder schickt nur seine Zahlen, Widersprüche überschreiben nichts', async () => {
     const lauf = async () => { const e = (await verwaltung()).eintraege.find((x: any) => x.art === 'inventur'); return { ...e, ...JSON.parse(e.inhalt) }; };
     const i = await lauf(); const z = (g: Geraet, gezaehlt: unknown) => tu(g, 'POST v1/zaehlen', { inventur: i.id, gezaehlt });
