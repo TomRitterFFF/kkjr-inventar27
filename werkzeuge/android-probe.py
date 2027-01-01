@@ -169,21 +169,57 @@ def dauerlauf():
     assert wach, 'Der Bildschirm ging im Dauerlauf aus'
     return 'Ausfall erkannt, Bildschirm blieb von selbst an · ' + ' | '.join(filter(None, map(name, baum())))[-330:]
 
+def im_browser(ausdruck): # führt etwas in der offenen Seite aus, wie nach einem Antippen
+    import json, urllib.request, websocket
+    adb('forward', 'tcp:9222', 'localabstract:chrome_devtools_remote')
+    seiten = [x for x in json.load(urllib.request.urlopen('http://localhost:9222/json', timeout=20)) if x.get('type') == 'page' and x['url'].startswith(ADRESSE)]
+    for x in seiten:
+        w = websocket.create_connection(x['webSocketDebuggerUrl'], timeout=20, suppress_origin=True)
+        def frage(a): w.send(json.dumps({'id': 1, 'method': 'Runtime.evaluate', 'params': {'expression': a, 'userGesture': True}})); return json.loads(w.recv())['result'].get('result', {}).get('value')
+        try:
+            if frage('document.visibilityState') == 'visible': return frage(ausdruck)
+        finally: w.close()
+    raise AssertionError(f'keine sichtbare Seite unter {len(seiten)}')
+def gesperrt(): return (re.search(r'mLockTaskModeState=(\w+)', sh('dumpsys activity activities')) or ['', '?'])[1]
+def warten(was, soll, zeit=40):
+    ende = time.time() + zeit
+    while (ist := was()) != soll:
+        if time.time() > ende: raise AssertionError(f'{ist} statt {soll}, vorn: {vorn()}')
+        time.sleep(1)
+OFFEN = 'Was ist passiert|Willkommen zurück|Geräteprobe|Geöffnet als|Dieses Gerät anmelden|Eine Woche Dauerlauf'
+def kein_entkommen(): # alles, was am Tablet hinausführen könnte
+    for taste in (3, 187, 4, 3): sh(f'input keyevent {taste}'); time.sleep(1.5)
+    sh('input swipe 640 2 640 700 300'); time.sleep(2); sh('input swipe 640 798 640 200 300'); time.sleep(2)
+    assert CHROME in vorn(), f'herausgekommen: {vorn()}'; finden(OFFEN, 15)
+    assert not finden('Weitere Optionen|More options|localhost:5173|Schnelleinstellungen|Quick settings', 1, False), 'Adresszeile oder Einstellungen zu sehen'
+def anpinnen():
+    n = finden('^(Ok|Verstanden|Got it)$', 40); bild('starter-nachfrage'); tippen('^' + re.escape(name(n)) + '$'); warten(gesperrt, 'PINNED')
 def starter():
-    # Verleih-Starter als Startbildschirm: Nach dem Einschalten muss die App ohne Antippen da sein, und die Home-Taste darf nichts neu laden
+    # Ohne Computer: Der Starter sperrt das Tablet selbst, Android fragt nach jedem Einschalten einmal nach
     r = adb('install', 'starter.apk'); assert 'Success' in r, r
-    sh('cmd package set-home-activity de.verleih.starter/.Starter'); verbindung()
-    sh('input keyevent 3'); finden('Geräteprobe|Geöffnet als', 60); bild('starter-home')
+    # Der Nachweis per assetlinks.json geht nur über https, hier wird er Chrome erlassen. Live prüft ihn die Veröffentlichung
+    sh(f"echo '_ --disable-digital-asset-link-verification-for-url=\"{ADRESSE}\"' > /data/local/tmp/chrome-command-line"); sh(f'am force-stop {CHROME}')
+    sh('cmd package set-home-activity de.verleih.starter/.Heim'); verbindung(); sh('input keyevent 3'); anpinnen(); finden(OFFEN, 60)
     if finden('Nur die App war zu', 8, False): tippen('Nur die App war zu') # der Dauerlauf fragt nach
-    tippen('^Papierdrucker'); finden('Testblatt drucken'); sh('input keyevent 3'); time.sleep(5)
-    bild('starter-home-2'); assert finden('Testblatt drucken', 15, False), 'Die Home-Taste hat die Seite neu geladen'
-    adb('reboot'); time.sleep(15); hochfahren(menuetaste=False); verbindung()
-    finden('Willkommen zurück|Geräteprobe|Geöffnet als|Dieses Gerät anmelden|Eine Woche Dauerlauf', 90); bild('starter-neustart'); v = vorn()
-    assert 'webapk' in v or 'chrome' in v, f'vorn ist {v}'
-    voll = not finden('Weitere Optionen|More options', 2, False)
-    return f'nach dem Einschalten von selbst da, ohne Adresszeile: {voll}, Home-Taste lädt nicht neu, vorn: {v}'
+    bild('starter-angepinnt'); herkunft = im_browser('document.referrer'); assert herkunft.startswith('android-app://de.verleih.starter'), herkunft
+    vorher = im_browser('performance.timeOrigin'); tippen('^Papierdrucker'); finden('Testblatt drucken'); kein_entkommen()
+    assert im_browser('performance.timeOrigin') == vorher, 'Die App wurde neu geladen'; finden('Testblatt drucken'); bild('starter-tasten')
+    adb('reboot'); time.sleep(15); hochfahren(menuetaste=False); verbindung(); anpinnen(); finden(OFFEN, 90); bild('starter-neustart')
+    return 'Vollbild ohne Adresszeile, angepinnt, keine Taste führt hinaus oder lädt neu, nach dem Einschalten mit einem „Ok“ wieder da'
+def sperre():
+    # Mit Computer: Recht erteilen, dann sperrt der Starter ohne Nachfrage
+    r = sh('dpm set-device-owner de.verleih.starter/.Recht'); assert 'Success' in r, r
+    adb('reboot'); time.sleep(15); hochfahren(menuetaste=False); verbindung(); finden(OFFEN, 120); warten(gesperrt, 'LOCKED'); bild('sperre-neustart')
+    if finden('Nur die App war zu', 8, False): tippen('Nur die App war zu')
+    kein_entkommen(); bild('sperre-tasten')
+    im_browser("(() => { const a = document.createElement('a'); a.href = 'intent://ausgang#Intent;scheme=verleih-starter;package=de.verleih.starter;end'; a.click(); })()")
+    finden('Der Kiosk ist aus', 20); warten(gesperrt, 'NONE'); bild('sperre-ausgang')
+    sh('input keyevent 3'); time.sleep(3); finden('Der Kiosk ist aus'); tippen('Android-Einstellungen'); time.sleep(3); assert 'settings' in vorn(), vorn()
+    sh('input keyevent 3'); tippen('Zurück in den Kiosk'); finden(OFFEN, 60); warten(gesperrt, 'LOCKED')
+    sh('am start -n de.verleih.starter/.Ausgang'); tippen('Starter entfernen vorbereiten'); finden('nicht mehr fest sperren'); r = adb('uninstall', 'de.verleih.starter'); assert 'Success' in r, r
+    return 'nach dem Einschalten ohne Antippen gesperrt da, keine Taste führt hinaus, Ausgang aus der App und vom Computer geht, Starter ließ sich wieder entfernen'
 
-for titel, f in (('Tablet starten', start), ('App laden', laden), ('Auf den Startbildschirm', startbildschirm), ('Als App öffnen', als_app), ('Scanner', scanner), ('Bildschirmtastatur', tastatur), ('Etikettendrucker', etiketten), ('Papierdrucker', papier), ('Kamera', kamera), ('Neustart', neustart), ('Dauerlauf', dauerlauf), ('Verleih-Starter', starter)):
+for titel, f in (('Tablet starten', start), ('App laden', laden), ('Auf den Startbildschirm', startbildschirm), ('Als App öffnen', als_app), ('Scanner', scanner), ('Bildschirmtastatur', tastatur), ('Etikettendrucker', etiketten), ('Papierdrucker', papier), ('Kamera', kamera), ('Neustart', neustart), ('Dauerlauf', dauerlauf), ('Verleih-Starter', starter), ('Feste Sperre', sperre)):
     schritt(titel, f)
     if titel in ('Tablet starten', 'App laden') and not ergebnis[-1][0]: break
 with open(f'{ORDNER}/chrome.txt', 'w') as f: f.write(adb('logcat', '-d', '-s', 'chromium:*', 'AndroidRuntime:E'))

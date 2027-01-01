@@ -47,7 +47,7 @@ jobs:
         run: |
           nohup node --experimental-strip-types werkzeuge/android-server.js > server.txt 2>&1 &
           timeout 90 sh -c 'until grep -q bereit server.txt; do sleep 1; done' || { cat server.txt; exit 1; }
-          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" -q install pillow==12.2.0
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" -q install pillow==12.2.0 websocket-client==1.9.0
           nohup "$ANDROID_HOME/emulator/emulator" -avd tablet -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -change-locale de-DE > emulator.txt 2>&1 &
           sleep 10; kill -0 $! || { cat emulator.txt; exit 1; }
           PATH="$ANDROID_HOME/platform-tools:$PATH" "$RUNNER_TEMP/py/bin/python" -u werkzeuge/android-probe.py
