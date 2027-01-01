@@ -180,13 +180,13 @@ def dauerlauf():
     assert wach, 'Der Bildschirm ging im Dauerlauf aus'
     return 'Ausfall erkannt, Bildschirm blieb von selbst an · ' + ' | '.join(filter(None, map(name, baum())))[-330:]
 
-def im_browser(ausdruck): # führt etwas in der offenen Seite aus, wie nach einem Antippen
+def im_browser(ausdruck, angetippt=True): # führt etwas in der offenen Seite aus, auf Wunsch wie nach einem Antippen
     import json, urllib.request, websocket
     adb('forward', 'tcp:9222', 'localabstract:chrome_devtools_remote')
     seiten = [x for x in json.load(urllib.request.urlopen('http://localhost:9222/json', timeout=20)) if x.get('type') == 'page' and x['url'].startswith(ADRESSE)]
     for x in seiten:
         w = websocket.create_connection(x['webSocketDebuggerUrl'], timeout=20, suppress_origin=True)
-        def frage(a): w.send(json.dumps({'id': 1, 'method': 'Runtime.evaluate', 'params': {'expression': a, 'userGesture': True}})); return json.loads(w.recv())['result'].get('result', {}).get('value')
+        def frage(a): w.send(json.dumps({'id': 1, 'method': 'Runtime.evaluate', 'params': {'expression': a, 'userGesture': angetippt}})); return json.loads(w.recv())['result'].get('result', {}).get('value')
         try:
             if frage('document.visibilityState') == 'visible': return frage(ausdruck)
         finally: w.close()
@@ -199,9 +199,14 @@ def warten(was, soll, zeit=40):
         time.sleep(1)
 OFFEN = 'Was ist passiert|Willkommen zurück|Geräteprobe|Geöffnet als|Dieses Gerät anmelden|Eine Woche Dauerlauf'
 def kein_entkommen(): # alles, was am Tablet hinausführen könnte
-    sh('input tap 640 38'); time.sleep(1); vorher = im_browser('performance.timeOrigin') # eine Berührung auf der leeren Leiste, wie bei jeder angefangenen Ausleihe
+    sh('input tap 640 38'); time.sleep(1)
+    # Nachsehen ohne „angetippt“: Sonst hülfe die Probe dem Schutz vor der Zurück-Taste selbst nach
+    im_browser("window.spur = []; for (const w of ['pointerup', 'click', 'keydown', 'popstate']) addEventListener(w, (e) => spur.push([w, e.key ?? '', history.state?.bleib ?? 0, navigator.userActivation.isActive]), true)", False)
+    sh('input tap 640 38'); time.sleep(1); vorher = im_browser('performance.timeOrigin', False); spur = '' # eine Berührung auf der leeren Leiste, wie bei jeder angefangenen Ausleihe
     for was, befehl in (('Home', 'keyevent 3'), ('Übersicht', 'keyevent 187'), ('Zurück', 'keyevent 4'), ('noch einmal Zurück', 'keyevent 4'), ('ein drittes Mal Zurück', 'keyevent 4'), ('noch einmal Home', 'keyevent 3'), ('Wischen vom oberen Rand', 'swipe 640 2 640 700 300'), ('Wischen vom unteren Rand', 'swipe 640 798 640 200 300'), ('Ziehen zum Aktualisieren', 'swipe 640 150 640 750 600')):
-        sh(f'input {befehl}'); time.sleep(3); assert im_browser('performance.timeOrigin') == vorher, f'{was}: Die App wurde neu geladen'
+        sh(f'input {befehl}'); time.sleep(3); jetzt = im_browser('performance.timeOrigin', False); assert jetzt == vorher, f'{was}: Die App wurde neu geladen. Davor: {spur}'
+        spur = im_browser('JSON.stringify([history.length, history.state?.bleib ?? 0, spur])', False)
+    print('  Tasten in der Seite:', spur, flush=True)
     assert CHROME in vorn(), f'herausgekommen: {vorn()}'; finden(OFFEN, 15)
     assert not finden('Weitere Optionen|More options|localhost:5173|Schnelleinstellungen|Quick settings', 1, False), 'Adresszeile oder Einstellungen zu sehen'
 def anpinnen():
