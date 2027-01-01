@@ -205,6 +205,7 @@ def beruehren(): # Erst eine Berührung schaltet den Schutz vor der Zurück-Tast
         print(f'  Berührung {n + 1} kam nicht in der App an', flush=True); bild(f'beruehrung-{n + 1}'); time.sleep(3)
     raise AssertionError('Nach drei Berührungen fängt die App die Zurück-Taste nicht ab')
 def kein_entkommen(): # alles, was am Tablet hinausführen könnte
+    assert im_browser("sessionStorage.getItem('starter')", False) == 'ja', 'Die App erkennt den Starter nicht, der Schutz vor der Zurück-Taste fehlt'
     # Nachsehen ohne „angetippt“: Sonst hülfe die Probe dem Schutz vor der Zurück-Taste selbst nach
     print('  Seite davor:', im_browser("JSON.stringify([document.referrer, sessionStorage.getItem('starter'), history.length, 'gestartet' in document.documentElement.dataset, matchMedia('(display-mode: fullscreen)').matches, location.hash])", False), flush=True)
     im_browser("window.spur = []; for (const w of ['pointerup', 'click', 'keydown', 'popstate']) addEventListener(w, (e) => spur.push([w, e.key ?? '', history.state?.bleib ?? 0, navigator.userActivation.isActive]), true)", False)
@@ -213,7 +214,9 @@ def kein_entkommen(): # alles, was am Tablet hinausführen könnte
         sh(f'input {befehl}'); time.sleep(3); jetzt = im_browser('performance.timeOrigin', False); assert jetzt == vorher, f'{was}: Die App wurde neu geladen. Davor: {spur}'
         spur = im_browser('JSON.stringify([history.length, history.state?.bleib ?? 0, spur])', False)
     print('  Tasten in der Seite:', spur, flush=True)
-    assert CHROME in vorn(), f'herausgekommen: {vorn()}'; finden(OFFEN, 15)
+    assert CHROME in vorn(), f'herausgekommen: {vorn()}'
+    # uiautomator bekommt nach dem Wischen manchmal nur den leeren Rahmen der Seite. Die Seite selbst sagt, ob sie sichtbar ist und was darin steht
+    text = im_browser('document.body.innerText', False); assert re.search(OFFEN, text), f'In der App steht etwas anderes: {text[:200]}'
     assert not finden('Weitere Optionen|More options|localhost:5173|Schnelleinstellungen|Quick settings', 1, False), 'Adresszeile oder Einstellungen zu sehen'
 def anpinnen():
     # Die Nachfrage von Android steht in einem eigenen Fenster, das die übliche Abfrage nicht zeigt
@@ -228,7 +231,7 @@ def starter():
     sh(f"echo '_ --disable-fre --no-first-run --disable-digital-asset-link-verification-for-url=\"{ADRESSE}\"' > /data/local/tmp/chrome-command-line"); sh(f'am force-stop {CHROME}')
     sh('cmd package set-home-activity de.verleih.starter/.Heim'); verbindung(); sh('input keyevent 3'); anpinnen(); finden(OFFEN, 60)
     if finden('Nur die App war zu', 8, False): tippen('Nur die App war zu') # der Dauerlauf fragt nach
-    bild('starter-angepinnt'); herkunft = im_browser('document.referrer'); assert herkunft.startswith('android-app://de.verleih.starter'), herkunft
+    bild('starter-angepinnt'); assert im_browser("sessionStorage.getItem('starter')", False) == 'ja', 'Die App erkennt den Starter nicht'
     if not finden('^Papierdrucker', 5, False): tippen('^Geräteprobe$') # lief der Dauerlauf vorher nicht, steht hier die Anmeldung
     tippen('^Papierdrucker'); finden('Testblatt drucken'); kein_entkommen()
     finden('Testblatt drucken'); bild('starter-tasten')

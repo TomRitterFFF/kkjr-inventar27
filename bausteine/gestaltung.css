@@ -499,11 +499,11 @@ button.zeile { flex: none; }
   .weiterunten { display: flex; }
   /* Mehrere auswählen: Anzahl und Knöpfe bleiben unten stehen */
   .spalten:has(> .mehrere) { display: flex; flex-direction: column; }
-  .mehrere { position: sticky; bottom: calc(-1 * var(--a4)); z-index: 1; gap: var(--a2); margin: 0 calc(-1 * var(--a4)); padding: var(--a3) var(--a4); border-top: 2px solid var(--linie); border-radius: var(--r-karte) var(--r-karte) 0 0; }
-  .mehrere > h2 { font-size: var(--s-normal); }
-  .mehrere > .liste { flex-direction: row; gap: var(--a2); }
-  .mehrere > .liste > p { display: none; }
-  .mehrere .knopf { flex: 1 1 0; min-width: 0; padding: 0 8px; line-height: 1.2; white-space: normal; }
+  .spalten > .mehrere { position: sticky; bottom: calc(-1 * var(--a4)); z-index: 1; gap: var(--a2); margin: 0 calc(-1 * var(--a4)); padding: var(--a3) var(--a4); border-top: 2px solid var(--linie); border-radius: var(--r-karte) var(--r-karte) 0 0; }
+  .spalten > .mehrere > h2 { font-size: var(--s-normal); }
+  .spalten > .mehrere > .liste { flex-direction: row; gap: var(--a2); }
+  .spalten > .mehrere > .liste > p { display: none; }
+  .spalten > .mehrere .knopf { flex: 1 1 0; min-width: 0; padding: 0 8px; line-height: 1.2; white-space: normal; }
 }
 /* Handy: Stehen rechts oben ein Knopf und das Fragezeichen, bleibt links nur das Logo. Sonst ragt die Leiste auf schmalen Handys hinaus */
 @media (max-width: 480px) {

@@ -1,8 +1,8 @@
 /* Läuft die App im Verleih-Starter (starter/)? Dann hält er das Tablet in ihr fest, und nur das Team kommt heraus */
 
-/** Chrome nennt beim Öffnen, welche Android-App es war. Gemerkt für diese Sitzung, falls die Seite neu lädt */
+/** Der Starter hängt „?starter“ an die Adresse. Ältere Starter tun das nicht, dort nennt Chrome beim Öffnen die Android-App, nach einem Neustart aber nicht immer. Gemerkt für diese Sitzung, falls die Seite neu lädt */
 export function imStarter(): boolean {
-  try { if (document.referrer.startsWith('android-app://de.verleih.starter')) sessionStorage.setItem('starter', 'ja'); return sessionStorage.getItem('starter') === 'ja'; } catch { return false; }
+  try { if (location.search === '?starter' || document.referrer.startsWith('android-app://de.verleih.starter')) sessionStorage.setItem('starter', 'ja'); return sessionStorage.getItem('starter') === 'ja'; } catch { return false; }
 }
 /** Chrome legt sonst manchmal seine Übersetzungsleiste über die Knöpfe unten. Nur als App auf dem ganzen Bildschirm: Am eigenen Handy darf jeder übersetzen lassen */
 export function keineUebersetzungsleiste(): void {

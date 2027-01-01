@@ -193,6 +193,13 @@ export function platzText(platz: string, lager: Lager): string | null {
   return lager.orte.find((o) => `O:${o.id}` === platz)?.name ?? null;
 }
 
+/** Adresse eines Lichtgeräts am Regal. Nur Adressen im eigenen WLAN, damit die App nie etwas ins Internet schickt */
+export function lichtadresse(a: unknown): string {
+  const t = typeof a === 'string' ? a.trim().replace(/^http:\/\//i, '').replace(/\/$/, '') : ''; const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?::(\d{1,5}))?$/.exec(t); const [e, z, d, v, tor] = (m ?? []).slice(1).map((x) => (x === undefined ? 80 : Number(x))) as [number, number, number, number, number];
+  if (!m || [e, z, d, v].some((x) => x > 255) || tor < 1 || tor > 65535) throw new Absage('adresse', 'Die Adresse stimmt nicht. Sie sieht so aus: 192.168.1.50');
+  if (!(e === 10 || (e === 172 && z >= 16 && z <= 31) || (e === 192 && z === 168))) throw new Absage('adresse', 'Diese Adresse gehört nicht zu eurem WLAN. Sie fängt meistens mit 192.168 an.');
+  return `${e}.${z}.${d}.${v}${tor === 80 ? '' : `:${tor}`}`;
+}
 /** PIN fürs Team am Tablet */
 export function pin(p: unknown): string {
   if (typeof p !== 'string' || !/^\d{4}$/.test(p)) throw new Absage('pin', 'Die PIN braucht genau 4 Ziffern.');

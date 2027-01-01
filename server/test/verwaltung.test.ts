@@ -33,6 +33,15 @@ describe('Bestand verwalten', () => {
     expect(await setzen({ nachfrage: 3, ruhe: 0 })).toMatchObject({ s: 200, o: { fassung: 1 } }); expect((await tablet.ruf(`GET v1/bestand?seit=${stand}`)).o.wartezeiten).toEqual({ nachfrage: 3, ruhe: 0 });
     expect((await setzen({ nachfrage: 4, ruhe: 0 })).s).toBe(409);
   });
+  test('Licht am Regal: nur Adressen im eigenen WLAN, und jedes Tablet erfährt es', async () => {
+    const { stand, regallicht } = await bestand(); expect(regallicht).toBe(null); const setzen = (inhalt: object, fassung = 0, wer = team) => tu(wer, 'PUT v1/einstellungen', { name: 'regallicht', fassung, inhalt });
+    const g = { id: 'l1', name: 'Licht 1', adresse: '192.168.1.50' }; const b = { id: 'b1', regal: 'A', geraet: 'l1', art: 'ebenen', erste: 1, leds: 30, luecke: 0, von: 1, bis: 5, rechts: false, wechsel: true };
+    for (const falsch of [{ geraete: [{ ...g, adresse: '8.8.8.8' }] }, { geraete: [{ ...g, adresse: 'wled.local' }] }, { geraete: [{ ...g, name: '' }] }, { geraete: [g, g] }, { geraete: [{ ...g, notiz: 'x' }] }, { baender: [b] }, { geraete: [g], baender: [{ ...b, leds: 0 }] }, { geraete: [g], baender: [{ ...b, erste: 5000 }] }, { geraete: [g], baender: [{ ...b, regal: '' }] }, { hell: 0 }, { hell: 256 }, { holen: 'rot' }]) expect((await setzen(falsch)).s, JSON.stringify(falsch)).toBe(400);
+    expect((await setzen({ geraete: [g] }, 0, tablet)).s).toBe(403);
+    expect(await setzen({ geraete: [{ ...g, adresse: ' http://192.168.1.50/ ' }], baender: [b], hell: 120, holen: '#00c8b4', weg: '#ff3c28' })).toMatchObject({ s: 200, o: { fassung: 1 } });
+    expect((await tablet.ruf(`GET v1/bestand?seit=${stand}`)).o.regallicht).toEqual({ geraete: [g], baender: [b], hell: 120, holen: '#00c8b4', weg: '#ff3c28' });
+    expect((await setzen({ geraete: [], baender: [] }, 1)).s).toBe(200); expect((await bestand()).regallicht).toEqual({ geraete: [], baender: [] });
+  });
   test('Box mit Prüftermin sperrt ihren Inhalt, volle Box lässt sich nicht löschen', async () => {
     const b = await tu(team, 'POST v1/boxen', { name: 'Kletterkiste', platz: 'R:A:2', mehr: { pruefungen: [{ id: 'p1', bezeichnung: 'Sichtprüfung', faellig: '2020-01-01', sperren: true }] } });
     expect(b).toMatchObject({ s: 201, o: { box: { code: 'BOX-0001' } } });

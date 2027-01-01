@@ -20,7 +20,7 @@ final class Verwaltung {
         'gegenstaende' => $alle("SELECT id, mehr, geheim, COALESCE(zu, 'gegenstand:' || id) AS zu, fassung FROM gegenstaende WHERE geloescht = 0"),
         'boxen' => $alle("SELECT id, mehr, geheim, COALESCE(zu, 'box:' || id) AS zu, fassung FROM boxen WHERE geloescht = 0"),
         'eintraege' => $alle("SELECT art, id, CASE art WHEN 'inventur' THEN json_remove(inhalt, '$.bericht') ELSE inhalt END AS inhalt, geheim, zu, fassung FROM eintraege WHERE geloescht = 0 AND art NOT IN ('klaerung', 'rest', 'vormerkung', 'verlauf', 'druckauftrag') ORDER BY art, id"),
-        'einstellungen' => $alle("SELECT name, inhalt, geheim, fassung FROM einstellungen WHERE name IN ('lager', 'raumplan', 'etiketten', 'vertrag', 'wartezeiten', 'niimbot', 'anleitung_frei')"),
+        'einstellungen' => $alle("SELECT name, inhalt, geheim, fassung FROM einstellungen WHERE name IN ('lager', 'raumplan', 'etiketten', 'vertrag', 'wartezeiten', 'niimbot', 'regallicht', 'anleitung_frei')"),
         'meldungen' => $this->vorgaenge("v.status = 'meldung_offen'", [], 500),
         'ausleihen' => $this->b->offene(),
       ];
@@ -511,7 +511,7 @@ final class Verwaltung {
   // ---------- Einstellungen, die zum Bestand gehören ----------
   public function einstellungSpeichern(array $d, array $ich): array {
     $name = text($d, 'name');
-    if (!in_array($name, ['lager', 'raumplan', 'etiketten', 'vertrag', 'wartezeiten', 'niimbot', 'anleitung_frei'], true)) nein(400, 'art', 'Diese Einstellung gibt es nicht.');
+    if (!in_array($name, ['lager', 'raumplan', 'etiketten', 'vertrag', 'wartezeiten', 'niimbot', 'regallicht', 'anleitung_frei'], true)) nein(400, 'art', 'Diese Einstellung gibt es nicht.');
     return $this->b->auftrag($d, $ich, function (string $nr, int $stand) use ($d, $name) {
       $alt = frage($this->db, 'SELECT * FROM einstellungen WHERE name = ?', [$name])->fetch();
       $this->fassung($d, $alt['fassung'] ?? 0);
@@ -529,12 +529,32 @@ final class Verwaltung {
       } else {
         $neu = Angaben::pruefen($name, $d['inhalt'] ?? null);
         if ($name === 'wartezeiten' && (($neu['nachfrage'] ?? 0) < 1 || $neu['nachfrage'] > 30 || ($neu['ruhe'] ?? -1) < 0 || $neu['ruhe'] > 120)) nein(400, 'angabe', 'Die Nachfrage geht von 1 bis 30 Minuten, der Ruhebildschirm von 0 bis 120.');
+        if ($name === 'regallicht') $neu = self::regallicht($neu);
         foreach ($name === 'niimbot' ? ['dichte' => [1, 5], 'art' => [1, 11], 'versatz' => [-48, 48], 'schwelle' => [80, 230]] : [] as $k => [$von, $bis]) if (($neu[$k] ?? $von) < $von || ($neu[$k] ?? $von) > $bis) nein(400, 'angabe', 'Eine Angabe zum Drucker stimmt nicht: ' . ucfirst($k));
         $inhalt = self::ergaenzt(null, $neu);
       }
       frage($this->db, 'INSERT INTO einstellungen (name, inhalt, geheim, stand) VALUES (?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET inhalt = excluded.inhalt, geheim = excluded.geheim, stand = excluded.stand, fassung = fassung + 1', [$name, $inhalt, $geheim, $stand]);
       return ['fassung' => ($alt['fassung'] ?? 0) + 1];
     });
+  }
+
+  /** Licht am Regal: Adressen nur im eigenen WLAN, und jedes Band hat ein Gerät und eine sinnvolle Zahl an Lämpchen */
+  private static function regallicht(array $n): array {
+    $n += ['geraete' => null, 'baender' => null]; $n['geraete'] ??= []; $n['baender'] ??= []; $ids = [];
+    if (count($n['geraete']) > 50 || count($n['baender']) > 200) nein(400, 'angabe', 'Das sind zu viele Lichtgeräte.');
+    foreach ($n['geraete'] as &$g) {
+      if (($g['id'] ?? '') === '' || isset($ids[$g['id']])) nein(400, 'angabe', 'Eine Angabe ist nicht lesbar.');
+      if (($g['name'] ?? '') === '') nein(400, 'name', 'Der Name fehlt.');
+      $g['adresse'] = Regeln::lichtadresse($g['adresse'] ?? null); $ids[$g['id']] = true;
+    }
+    unset($g);
+    foreach ($n['baender'] as $b) {
+      if (($b['id'] ?? '') === '' || ($b['regal'] ?? '') === '' || !isset($b['art'])) nein(400, 'angabe', 'Eine Angabe ist nicht lesbar.');
+      if (!isset($ids[$b['geraet'] ?? ''])) nein(400, 'geraet', 'Dieses Lichtgerät gibt es nicht mehr.');
+      if (($b['erste'] ?? 0) < 1 || ($b['leds'] ?? 0) < 1 || $b['erste'] > 2000 || $b['leds'] > 2000 || ($b['luecke'] ?? 0) > 2000 || ($b['von'] ?? 1) < 1 || ($b['bis'] ?? 1) < 1 || max($b['von'] ?? 1, $b['bis'] ?? 1) > 100) nein(400, 'angabe', 'Eine Zahl zum Lichtband stimmt nicht.');
+    }
+    if (($n['hell'] ?? 160) < 1 || ($n['hell'] ?? 160) > 255) nein(400, 'angabe', 'Die Helligkeit geht von 1 bis 255.');
+    return $n;
   }
 
   // ---------- Eingriffe in den Verleih ----------

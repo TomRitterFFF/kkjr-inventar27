@@ -7,7 +7,7 @@ import { aehnliche, dosenKurz, enthaelt, familie, familienVon, farblich, farbwor
 import { freiImZeitraum } from '../kern/regeln.ts';
 import { anleitungenZu, useAnleitungen } from './Anleitungen.tsx';
 import type { Anfang } from './Ausleihen.tsx';
-import { foto, KameraKnopf, kaputt, kurz, Notbetrieb, schoen, stueck, symbolVon, tag, unbekannt, useScan, type KioskAngaben } from './gemeinsam.tsx';
+import { foto, KameraKnopf, kaputt, kurz, Notbetrieb, schoen, stueck, symbolVon, tag, unbekannt, useRegallicht, useScan, type KioskAngaben } from './gemeinsam.tsx';
 import { MailFenster } from './Mail.tsx';
 import { Wunsch } from './Wunsch.tsx';
 
@@ -38,6 +38,7 @@ export function Katalog({ sitzung, lage, zurStartseite, kamera, ausleihen }: Kio
   const aehnlich = g && istDose(g) ? aehnliche(g, dosen.filter((x) => x.frei)) : [];
   const dorthin = g ? wegZu(lage.plan, lage.lager, alle.filter((x) => x.frei || alle.length === 1).flatMap((x) => plaetzeVon(x, lage).map((platz) => ({ platz, name: x.name, hex: x.hex })))) : null;
   const anleitungen = g ? anleitungenZu(lage, new Set([g.id]), new Set(g.box ? [g.box] : [])) : box ? anleitungenZu(lage, new Set(), new Set([box.id])) : []; const zurBox = box ? wegZu(lage.plan, lage.lager, box.platz ? [{ platz: box.platz, name: box.name }] : []) : null;
+  useRegallicht(lage, !weg ? [] : g ? alle.filter((x) => x.frei || alle.length === 1).flatMap((x) => plaetzeVon(x, lage)) : box?.platz ? [box.platz] : []);
   return <Seite hilfe="katalog" bereich="stoebern" links={<Knopf symbol="zurueck" onClick={zurStartseite}>Zurück</Knopf>} mitte={<b class="gross">Katalog</b>} rechts={<>{lage.mails.includes('katalog') && <Knopf aus={lage.verbindung !== 'da'} onClick={() => setMail(true)}>Katalog per Mail</Knopf>}<Knopf aus={lage.verbindung !== 'da' || !sitzung.schluessel} onClick={() => setWunsch(true)}>Etwas wünschen</Knopf></>}>{mail && <MailFenster zu={() => setMail(false)} />}
     {fehler ? <Hinweis art="gefahr">{fehler}</Hinweis> : <Notbetrieb lage={lage} />}
     <div class="reihe"><Feld name="Im Katalog suchen" ohneTitel art="search" platzhalter="Suchen" wert={suche} setzen={setSuche} /><Chip an={nurFrei} onClick={() => setNurFrei(!nurFrei)}>Gerade frei</Chip><KameraKnopf kamera={kamera} /></div>
