@@ -198,6 +198,7 @@ test('Im Verleih-Starter: Kiosk verlassen nur mit PIN, die Zurück-Taste wirft n
   expect(await k.evaluate(() => (window as any).ziele)).toEqual([]); for (const z of '4711') await knopf(k, z).click(); await k.getByText('Kiosk verlassen?').waitFor(); await seite(k, 'kiosk-verlassen', true);
   await knopf(k, 'Kiosk verlassen').click(); expect(await k.evaluate(() => (window as any).ziele)).toEqual(['intent://ausgang#Intent;scheme=verleih-starter;package=de.verleih.starter;end']);
   await knopf(k, /Etwas ausleihen/).click(); await scannen(k, 'ART-0011'); await k.getByText('ist dabei.').waitFor(); const n = await k.evaluate(() => performance.timeOrigin); await k.goBack(); await k.waitForTimeout(300); await k.getByText('ist dabei.').waitFor(); expect(await k.evaluate(() => performance.timeOrigin)).toBe(n); await k.close();
+  const o = await t.context().newPage(); await o.goto(`${u.adresse}/?starter`.replace('//?', '/?')); await o.getByText('Was möchtest du tun?').waitFor(); expect(await o.evaluate(() => document.referrer)).toBe(''); await o.reload(); await knopf(o, 'Team').click(); await knopf(o, 'Kiosk verlassen').waitFor(); await o.close(); // nach einem Neustart nennt Chrome den Starter manchmal nicht, dann zählt die Adresse
   await knopf(t, 'Team').click(); expect(await knopf(t, 'Kiosk verlassen').count()).toBe(0); await knopf(t, 'Schließen').click(); // in Chrome selbst gibt es nichts zu verlassen
 });
 

@@ -44,7 +44,7 @@ public class Starter extends Activity {
         // Kommt die App fünfmal kurz nacheinander nicht hoch, wartet der Starter eine halbe Minute, statt zu flackern
         schnell = jetzt - zuletzt < 5000 ? schnell + 1 : 0; zuletzt = jetzt;
         if (schnell >= 5) { schnell = 0; bild.text.setText("Der Verleih lässt sich gerade nicht öffnen. Er versucht es gleich noch einmal.\n\nIst das Tablet neu? Dann verlasst den Kiosk, öffnet Chrome einmal\nund tippt dort die Begrüßung weg. Erst danach geht es hier weiter."); nochmal(30000); return; }
-        try { chrome.oeffnen(this, getString(R.string.adresse)); } catch (RuntimeException e) { nochmal(5000); }
+        try { chrome.oeffnen(this, getString(R.string.adresse) + "?starter"); /* daran erkennt die App ihn sicher, Chrome nennt ihn nach einem Neustart nicht immer */ } catch (RuntimeException e) { nochmal(5000); }
     }
     private void nochmal(int ms) { uhr.postDelayed(this::weiter, ms); }
 }

@@ -205,6 +205,7 @@ def beruehren(): # Erst eine Berührung schaltet den Schutz vor der Zurück-Tast
         print(f'  Berührung {n + 1} kam nicht in der App an', flush=True); bild(f'beruehrung-{n + 1}'); time.sleep(3)
     raise AssertionError('Nach drei Berührungen fängt die App die Zurück-Taste nicht ab')
 def kein_entkommen(): # alles, was am Tablet hinausführen könnte
+    assert im_browser("sessionStorage.getItem('starter')", False) == 'ja', 'Die App erkennt den Starter nicht, der Schutz vor der Zurück-Taste fehlt'
     # Nachsehen ohne „angetippt“: Sonst hülfe die Probe dem Schutz vor der Zurück-Taste selbst nach
     print('  Seite davor:', im_browser("JSON.stringify([document.referrer, sessionStorage.getItem('starter'), history.length, 'gestartet' in document.documentElement.dataset, matchMedia('(display-mode: fullscreen)').matches, location.hash])", False), flush=True)
     im_browser("window.spur = []; for (const w of ['pointerup', 'click', 'keydown', 'popstate']) addEventListener(w, (e) => spur.push([w, e.key ?? '', history.state?.bleib ?? 0, navigator.userActivation.isActive]), true)", False)
@@ -228,7 +229,7 @@ def starter():
     sh(f"echo '_ --disable-fre --no-first-run --disable-digital-asset-link-verification-for-url=\"{ADRESSE}\"' > /data/local/tmp/chrome-command-line"); sh(f'am force-stop {CHROME}')
     sh('cmd package set-home-activity de.verleih.starter/.Heim'); verbindung(); sh('input keyevent 3'); anpinnen(); finden(OFFEN, 60)
     if finden('Nur die App war zu', 8, False): tippen('Nur die App war zu') # der Dauerlauf fragt nach
-    bild('starter-angepinnt'); herkunft = im_browser('document.referrer'); assert herkunft.startswith('android-app://de.verleih.starter'), herkunft
+    bild('starter-angepinnt'); assert im_browser("sessionStorage.getItem('starter')", False) == 'ja', 'Die App erkennt den Starter nicht'
     if not finden('^Papierdrucker', 5, False): tippen('^Geräteprobe$') # lief der Dauerlauf vorher nicht, steht hier die Anmeldung
     tippen('^Papierdrucker'); finden('Testblatt drucken'); kein_entkommen()
     finden('Testblatt drucken'); bild('starter-tasten')
