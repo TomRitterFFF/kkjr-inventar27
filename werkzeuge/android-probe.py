@@ -214,7 +214,9 @@ def kein_entkommen(): # alles, was am Tablet hinausführen könnte
         sh(f'input {befehl}'); time.sleep(3); jetzt = im_browser('performance.timeOrigin', False); assert jetzt == vorher, f'{was}: Die App wurde neu geladen. Davor: {spur}'
         spur = im_browser('JSON.stringify([history.length, history.state?.bleib ?? 0, spur])', False)
     print('  Tasten in der Seite:', spur, flush=True)
-    assert CHROME in vorn(), f'herausgekommen: {vorn()}'; finden(OFFEN, 15)
+    assert CHROME in vorn(), f'herausgekommen: {vorn()}'
+    # uiautomator bekommt nach dem Wischen manchmal nur den leeren Rahmen der Seite. Die Seite selbst sagt, ob sie sichtbar ist und was darin steht
+    text = im_browser('document.body.innerText', False); assert re.search(OFFEN, text), f'In der App steht etwas anderes: {text[:200]}'
     assert not finden('Weitere Optionen|More options|localhost:5173|Schnelleinstellungen|Quick settings', 1, False), 'Adresszeile oder Einstellungen zu sehen'
 def anpinnen():
     # Die Nachfrage von Android steht in einem eigenen Fenster, das die übliche Abfrage nicht zeigt

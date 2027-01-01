@@ -59,6 +59,7 @@ test('Lichtband zuordnen und ausprobieren: Ebene, Fach, ganzes Regal, wieder aus
 }, 60000);
 
 test('Kiosk: ohne Kopplung still, danach leuchtet beim Holen und Wegbringen der Platz, und WLED steht hinterher wie vorher', async () => {
+  await t.reload(); await start(t); // sonst holt das Tablet die neue Farbe erst beim nächsten Abgleich
   const ohne = eins.rufe.length; await knopf(t, /Etwas ausleihen/).click(); await bisPruefen('BOX-0003'); await t.locator('.platzkarte').getByText('Regal A · Ebene 4').waitFor(); await t.waitForTimeout(600); expect(eins.rufe.length).toBe(ohne); expect(await t.getByText('Folge dem Licht').count()).toBe(0);
   await knopf(t, 'Abbrechen').click(); await knopf(t, 'Verwerfen').click(); await start(t); await erlauben(t); eins.on = true; eins.bri = 90; // jemand nutzt das Band als Deko
   await knopf(t, /Etwas ausleihen/).click(); await scannen(t, 'BOX-0001'); await t.getByText(/ist dabei/).first().waitFor(); await bisPruefen('BOX-0003'); await t.getByText('Folge dem Licht').waitFor(); const ersteEbene = eins.hell; expect(['0–29 0046FF', '90–119 0046FF']).toContain(ersteEbene); expect(eins.bri).toBe(255); await seite(t, '7-holen');
