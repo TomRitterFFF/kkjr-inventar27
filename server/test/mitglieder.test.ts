@@ -23,7 +23,7 @@ const melden = () => tablet.ruf('POST v1/melden', { version: 'x' });
 const an = (mitglieder: string[]) => leitung.ruf('POST v1/benachrichtigung', { an: [], was: [], zeit: 7, mitglieder });
 
 beforeAll(async () => {
-  php = await phpStarten({ port: 8824, app: APP, version: 'test', mails }); ({ leitung, schloss } = await einrichten(php)); [team, tablet] = await Promise.all([anmelden(php.adresse, TEAM, 'Laptop'), anmelden(php.adresse, TABLET, 'Tablet')]);
+  php = await phpStarten({ port: 8824, app: APP, version: 'test', mails, frisch: true }); ({ leitung, schloss } = await einrichten(php)); [team, tablet] = await Promise.all([anmelden(php.adresse, TEAM, 'Laptop'), anmelden(php.adresse, TABLET, 'Tablet')]);
   ball = (await tu(team, 'POST v1/gegenstaende', { name: 'Fußball', gesamtzahl: 40 })).o.gegenstand.id; await tu(team, 'POST v1/gegenstaende', { name: 'Nur fürs Team', gesamtzahl: 1, unterwegs: false });
 });
 afterAll(() => { const p = php?.probleme(); php?.ende(); expect(p).toEqual([]); });
