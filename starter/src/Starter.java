@@ -11,14 +11,13 @@ import android.os.SystemClock;
  * Dann sperrt er das Tablet und öffnet sie wieder. Läuft sie, rührt er sie nicht an: Eine angefangene Ausleihe bleibt stehen.
  */
 public class Starter extends Activity {
-    private static final int TAKT = 300, AUF_ANTWORT = 30000;
+    private static final int TAKT = 300, AUF_ANTWORT = 30000, NOCHMAL_FRAGEN = 8000;
     private final Handler uhr = new Handler(Looper.getMainLooper());
     private Sperre sperre;
     private Chrome chrome;
     private Bild bild;
-    private long zuletzt, seit;
+    private long zuletzt, seit, gefragt;
     private int schnell;
-    private boolean gefragt;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -30,14 +29,15 @@ public class Starter extends Activity {
     @Override protected void onDestroy() { super.onDestroy(); chrome.trennen(); }
 
     private void beginnen() {
-        bild.text.setText("Der Verleih startet …"); gefragt = false; seit = SystemClock.elapsedRealtime();
+        bild.text.setText("Der Verleih startet …"); gefragt = 0; seit = SystemClock.elapsedRealtime();
         uhr.removeCallbacksAndMessages(null); uhr.postDelayed(this::weiter, TAKT);
     }
 
     /** Erst sperren, dann öffnen. Läuft alle 300 ms, bis beides soweit ist */
     private void weiter() {
         long jetzt = SystemClock.elapsedRealtime();
-        if (!gefragt) { gefragt = true; try { sperre.schliessen(); } catch (RuntimeException e) { /* dann eben ohne Sperre, Hauptsache der Verleih geht */ } }
+        // Kurz nach dem Einschalten verschluckt Android die Nachfrage manchmal. Deshalb fragt der Starter wieder, bis gesperrt ist
+        if (gefragt == 0 || !sperre.zu() && jetzt - gefragt > NOCHMAL_FRAGEN) { gefragt = jetzt; try { sperre.schliessen(); } catch (RuntimeException e) { /* dann eben ohne Sperre, Hauptsache der Verleih geht */ } }
         if (!sperre.zu() && jetzt - seit < AUF_ANTWORT) { bild.text.setText("Der Verleih startet.\nFragt das Tablet, ob es die App anpinnen soll? Tippt bitte auf „Ok“."); nochmal(TAKT); return; }
         if (!chrome.verbinden()) { bild.text.setText("Auf diesem Tablet fehlt Chrome.\nInstalliert es bitte und tippt dann auf „Verleih öffnen“."); nochmal(30000); return; }
         if (!chrome.bereit) { bild.text.setText(jetzt - seit < AUF_ANTWORT ? "Der Verleih startet …" : "Chrome antwortet nicht.\nSchaltet das Tablet bitte aus und wieder ein."); nochmal(TAKT); return; }

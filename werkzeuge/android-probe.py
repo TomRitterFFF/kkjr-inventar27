@@ -198,6 +198,14 @@ def warten(was, soll, zeit=40):
         if time.time() > ende: raise AssertionError(f'{ist} statt {soll}, vorn: {vorn()}')
         time.sleep(1)
 OFFEN = 'Was ist passiert|Willkommen zurück|Geräteprobe|Geöffnet als|Dieses Gerät anmelden|Eine Woche Dauerlauf'
+def app_da(zeit): # Chrome liegt vorn, und die Seite sagt selbst, dass sie sichtbar ist und was darin steht. uiautomator bekommt manchmal nur den leeren Rahmen
+    ende = time.time() + zeit; text = ''
+    while True:
+        try:
+            if CHROME in vorn() and re.search(OFFEN, text := im_browser('document.body.innerText', False) or ''): return
+        except Exception as e: text = f'{type(e).__name__}: {e}'
+        if time.time() > ende: raise AssertionError(f'Die App ist nicht da, vorn: {vorn()}. Zu lesen: {text[:200]}')
+        time.sleep(1)
 def beruehren(): # Erst eine Berührung schaltet den Schutz vor der Zurück-Taste ein. Kam sie nicht an, ist noch nichts geprüft: melden und noch einmal
     for n in range(3):
         sh('input tap 640 38'); time.sleep(1)
@@ -229,29 +237,29 @@ def starter():
     r = adb('install', 'starter.apk'); assert 'Success' in r, r
     # Der Nachweis per assetlinks.json geht nur über https, hier wird er Chrome erlassen. Live prüft ihn die Veröffentlichung
     sh(f"echo '_ --disable-fre --no-first-run --disable-digital-asset-link-verification-for-url=\"{ADRESSE}\"' > /data/local/tmp/chrome-command-line"); sh(f'am force-stop {CHROME}')
-    sh('cmd package set-home-activity de.verleih.starter/.Heim'); verbindung(); sh('input keyevent 3'); anpinnen(); finden(OFFEN, 60)
+    sh('cmd package set-home-activity de.verleih.starter/.Heim'); verbindung(); sh('input keyevent 3'); anpinnen(); app_da(60)
     if finden('Nur die App war zu', 8, False): tippen('Nur die App war zu') # der Dauerlauf fragt nach
     bild('starter-angepinnt'); assert im_browser("sessionStorage.getItem('starter')", False) == 'ja', 'Die App erkennt den Starter nicht'
     if not finden('^Papierdrucker', 5, False): tippen('^Geräteprobe$') # lief der Dauerlauf vorher nicht, steht hier die Anmeldung
     tippen('^Papierdrucker'); finden('Testblatt drucken'); kein_entkommen()
     finden('Testblatt drucken'); bild('starter-tasten')
-    adb('reboot'); time.sleep(15); hochfahren(menuetaste=False); verbindung(); anpinnen(); finden(OFFEN, 90); bild('starter-neustart')
+    adb('reboot'); time.sleep(15); hochfahren(menuetaste=False); verbindung(); anpinnen(); app_da(90); bild('starter-neustart')
     return 'Vollbild ohne Adresszeile, angepinnt, keine Taste führt hinaus oder lädt neu, nach dem Einschalten mit einem „Ok“ wieder da'
 def sperre():
     # Mit Computer: Recht erteilen, dann sperrt der Starter ohne Nachfrage
     r = sh('dpm set-device-owner de.verleih.starter/.Recht'); assert 'Success' in r, r
-    adb('reboot'); time.sleep(15); hochfahren(menuetaste=False, entsperren=False); verbindung(); finden(OFFEN, 120) # an der Wand wischt auch niemand die Sperranzeige weg; warten(gesperrt, 'LOCKED'); bild('sperre-neustart')
+    adb('reboot'); time.sleep(15); hochfahren(menuetaste=False, entsperren=False); verbindung(); app_da(120); warten(gesperrt, 'LOCKED'); bild('sperre-neustart') # ohne zu entsperren: An der Wand wischt auch niemand die Sperranzeige weg
     if finden('Nur die App war zu', 8, False): tippen('Nur die App war zu')
     kein_entkommen(); bild('sperre-tasten'); pannen = [] # Manches geht nur ab und zu schief. Wer nur diesen Schritt startet (NUR), bekommt deshalb mehrere Neustarts
     for n in range(5 if os.environ.get('NUR') else 0):
         try:
-            print(f'  Neustart {n + 2}', flush=True); adb('reboot'); time.sleep(15); hochfahren(menuetaste=False, entsperren=False); verbindung(); finden(OFFEN, 120); warten(gesperrt, 'LOCKED')
+            print(f'  Neustart {n + 2}', flush=True); adb('reboot'); time.sleep(15); hochfahren(menuetaste=False, entsperren=False); verbindung(); app_da(120); warten(gesperrt, 'LOCKED')
             if finden('Nur die App war zu', 8, False): tippen('Nur die App war zu')
             kein_entkommen()
         except Exception as e: pannen.append(f'Neustart {n + 2}: {e}'[:400]); print('  PANNE', pannen[-1], flush=True); bild(f'panne-{n + 2}'); protokoll()
     for n in range(12 if os.environ.get('NUR') else 0): # ohne Neustart geht es schneller: Chrome beenden, der Starter öffnet die App wieder. Dann einmal tippen und dreimal „Zurück“
         try:
-            sh(f'am force-stop {CHROME}'); time.sleep(6); finden(OFFEN, 60); time.sleep(2); im_browser("window.spur = []; for (const w of ['pointerup', 'popstate']) addEventListener(w, () => spur.push([w, history.state?.bleib ?? 0]), true)", False)
+            sh(f'am force-stop {CHROME}'); time.sleep(6); app_da(60); time.sleep(2); im_browser("window.spur = []; for (const w of ['pointerup', 'popstate']) addEventListener(w, () => spur.push([w, history.state?.bleib ?? 0]), true)", False)
             lage = im_browser("JSON.stringify([document.referrer, history.length])", False); beruehren(); vorher = im_browser('performance.timeOrigin', False)
             for z in range(3):
                 spur = im_browser('JSON.stringify([history.length, history.state?.bleib ?? 0, spur])', False); sh('input keyevent 4'); time.sleep(1.5)
@@ -267,7 +275,7 @@ def sperre():
     sh('locksettings set-disabled false; input keyevent 3; sleep 1; input keyevent 223; sleep 1; input keyevent 224'); finden('Der Kiosk ist aus', 20); weg = zahl()
     assert weg > vorher, 'Die Sperranzeige kam gar nicht, die Probe prüft hier nichts'
     sh('input keyevent 3'); time.sleep(3); finden('Der Kiosk ist aus'); tippen('Android-Einstellungen'); time.sleep(3); assert 'settings' in vorn(), vorn()
-    sh('input keyevent 3'); tippen('Zurück in den Kiosk'); finden(OFFEN, 60); warten(gesperrt, 'LOCKED')
+    sh('input keyevent 3'); tippen('Zurück in den Kiosk'); app_da(60); warten(gesperrt, 'LOCKED')
     sh('am start -n de.verleih.starter/.Ausgang'); tippen('Starter entfernen vorbereiten'); finden('nicht mehr fest sperren'); r = adb('uninstall', 'de.verleih.starter'); assert 'Success' in r, r
     return f'Sperranzeige {weg}-mal weggeräumt, ' + 'nach dem Einschalten ohne Antippen gesperrt da, keine Taste führt hinaus, Ausgang aus der App und vom Computer geht, Starter ließ sich wieder entfernen'
 

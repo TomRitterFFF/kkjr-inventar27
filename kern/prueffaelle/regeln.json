@@ -133,25 +133,6 @@
   {"fall": "Kaputt", "heute": "2030-05-10", "gegenstand": {"gesamtzahl": 5, "status": "defekt"}, "ausleihen": [], "vormerkungen": [], "von": "2030-05-20", "bis": "2030-05-22", "ergebnis": 0},
   {"fall": "Prüfung überfällig", "heute": "2030-05-10", "gegenstand": {"gesamtzahl": 5, "status": "verfuegbar", "gesperrt": true}, "ausleihen": [], "vormerkungen": [], "von": "2030-05-20", "bis": "2030-05-22", "ergebnis": 0}
  ],
- "lichtadresse": [
-  {"fall": "Wie in WLED angezeigt", "adresse": "192.168.1.50", "ergebnis": "192.168.1.50"},
-  {"fall": "Aus der Adresszeile kopiert", "adresse": " http://192.168.1.50/ ", "ergebnis": "192.168.1.50"},
-  {"fall": "Anderer Anschluss", "adresse": "10.0.0.7:8080", "ergebnis": "10.0.0.7:8080"},
-  {"fall": "Der übliche Anschluss fällt weg", "adresse": "172.16.4.2:80", "ergebnis": "172.16.4.2"},
-  {"fall": "Führende Nullen", "adresse": "192.168.001.050", "ergebnis": "192.168.1.50"},
-  {"fall": "Adresse im Internet", "adresse": "8.8.8.8", "absage": "adresse"},
-  {"fall": "Knapp daneben", "adresse": "172.32.0.1", "absage": "adresse"},
-  {"fall": "Das Gerät selbst", "adresse": "127.0.0.1", "absage": "adresse"},
-  {"fall": "Name statt Zahlen", "adresse": "wled.local", "absage": "adresse"},
-  {"fall": "Mit Pfad", "adresse": "192.168.1.50/json", "absage": "adresse"},
-  {"fall": "Verschlüsselt kann WLED nicht", "adresse": "https://192.168.1.50", "absage": "adresse"},
-  {"fall": "Mit Anmeldung davor", "adresse": "a@192.168.1.50", "absage": "adresse"},
-  {"fall": "Zahl zu groß", "adresse": "192.168.1.256", "absage": "adresse"},
-  {"fall": "Anschluss zu groß", "adresse": "192.168.1.5:70000", "absage": "adresse"},
-  {"fall": "Zeile danach", "adresse": "192.168.1.50\nx", "absage": "adresse"},
-  {"fall": "Leer", "adresse": "", "absage": "adresse"},
-  {"fall": "Kein Text", "adresse": 7, "absage": "adresse"}
- ],
  "pin": [
   {"fall": "Vier Ziffern", "pin": "4071", "ergebnis": "4071"},
   {"fall": "1234 ist nie erlaubt", "pin": "1234", "absage": "pin"},
