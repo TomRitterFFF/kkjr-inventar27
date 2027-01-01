@@ -4,6 +4,11 @@
 export function imStarter(): boolean {
   try { if (document.referrer.startsWith('android-app://de.verleih.starter')) sessionStorage.setItem('starter', 'ja'); return sessionStorage.getItem('starter') === 'ja'; } catch { return false; }
 }
+/** Chrome legt sonst manchmal seine Übersetzungsleiste über die Knöpfe unten. Nur als App auf dem ganzen Bildschirm: Am eigenen Handy darf jeder übersetzen lassen */
+export function keineUebersetzungsleiste(): void {
+  if (!imStarter() && !matchMedia('(display-mode: fullscreen)').matches) return;
+  document.documentElement.translate = false; const m = document.createElement('meta'); m.name = 'google'; m.content = 'notranslate'; document.head.append(m);
+}
 /** Öffnet die Seite „Der Kiosk ist aus“ im Starter. Geht nur direkt nach einem Tippen, sonst verweigert Chrome es */
 export const AUSGANG = 'intent://ausgang#Intent;scheme=verleih-starter;package=de.verleih.starter;end';
 export function kioskVerlassen(): void { const a = document.createElement('a'); a.href = AUSGANG; a.click(); }
