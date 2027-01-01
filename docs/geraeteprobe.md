@@ -45,6 +45,8 @@ Der Starter ist eine winzige Android-App. Er kennt keine Daten aus dem Verleih u
 
 ### Einrichten
 
+Ist das Tablet neu oder zurückgesetzt, öffnet Chrome zuerst einmal selbst und tippt die Begrüßung weg. Im Kiosk kann Chrome sie nicht zeigen.
+
 1. Am Tablet in Chrome `starter.apk` an der Adresse der App öffnen, zum Beispiel `https://verleih.kkjr-tf.de/starter.apk`. Den Knopf dafür gibt es auch in der Geräteprobe unter „Neustart“.
 2. Die Datei installieren. Android warnt vor einer unbekannten App und fragt, ob Chrome Apps installieren darf. Danach könnt ihr das wieder verbieten.
 3. Android-Einstellungen, „Apps“, „Standard-Apps“, „Startbildschirm“: „Verleih-Starter“ wählen.

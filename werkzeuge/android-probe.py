@@ -208,7 +208,7 @@ def starter():
     # Ohne Computer: Der Starter sperrt das Tablet selbst, Android fragt nach jedem Einschalten einmal nach
     r = adb('install', 'starter.apk'); assert 'Success' in r, r
     # Der Nachweis per assetlinks.json geht nur über https, hier wird er Chrome erlassen. Live prüft ihn die Veröffentlichung
-    sh(f"echo '_ --disable-digital-asset-link-verification-for-url=\"{ADRESSE}\"' > /data/local/tmp/chrome-command-line"); sh(f'am force-stop {CHROME}')
+    sh(f"echo '_ --disable-fre --no-first-run --disable-digital-asset-link-verification-for-url=\"{ADRESSE}\"' > /data/local/tmp/chrome-command-line"); sh(f'am force-stop {CHROME}')
     sh('cmd package set-home-activity de.verleih.starter/.Heim'); verbindung(); sh('input keyevent 3'); anpinnen(); finden(OFFEN, 60)
     if finden('Nur die App war zu', 8, False): tippen('Nur die App war zu') # der Dauerlauf fragt nach
     bild('starter-angepinnt'); herkunft = im_browser('document.referrer'); assert herkunft.startswith('android-app://de.verleih.starter'), herkunft

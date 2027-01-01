@@ -108,6 +108,7 @@ final class Schnittstelle {
       case 'POST v1/bilder': $ich = $z->ich('team'); json(201, $v()->bildSpeichern(angaben(['auftrag', 'name', 'foto']), $ich));
       case 'GET v1/inventurbericht': $z->ich('team'); json(200, $v()->inventurbericht());
       case 'POST v1/zuordnen': $ich = $z->ich('team'); json(200, $v()->zuordnen(angaben(['auftrag', 'mittelgeber', 'boxen', 'gegenstaende']), $ich));
+      case 'POST v1/oeffentlich': $ich = $z->ich('team'); json(200, $v()->oeffentlich(angaben(['auftrag', 'gegenstaende', 'oeffentlich']), $ich));
       case 'POST v1/umraeumen': $ich = $z->ich('team'); json(200, $v()->umraeumen(angaben(['auftrag', 'platz', 'wie', 'box', 'boxen', 'gegenstaende']), $ich));
       case 'POST v1/zurueckraeumen': $ich = $z->ich('team'); json(200, $v()->zurueckraeumen(angaben(['auftrag', 'teile']), $ich));
       case 'POST v1/loeschen': $ich = $z->ich('team'); json(200, $v()->loeschen(angaben(['auftrag', 'art', 'id', 'fassung']), $ich));
