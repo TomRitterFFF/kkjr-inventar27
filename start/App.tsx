@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { sitzungLesen, type Sitzung } from '../abgleich/ablage.ts';
-import { bestandVergessen, standLaden } from '../abgleich/bestand.ts';
+import { ausleiheOffen, bestandVergessen, standLaden } from '../abgleich/bestand.ts';
 import { kopieDatum, taeglicheKopie } from '../abgleich/kopie.ts';
 import { verwaltungVergessen } from '../abgleich/verwaltung.ts';
 import { schlangeLaden, wartende } from '../abgleich/warteschlange.ts';
@@ -25,6 +25,11 @@ export function App() {
   const [weg, setWeg] = useState(location.hash);
   useEffect(() => { const h = () => setWeg(location.hash); addEventListener('hashchange', h); return () => removeEventListener('hashchange', h); }, []);
   return vonAussen(weg) ? <Unterwegs weg={weg} /> : <><Uebung><Inhalt /></Uebung>{TASTATUR && <Tastatur />}</>;
+}
+/** Laptop oder Handy mit eigenem Zugang: die Verwaltung, auf Wunsch auch die Ausleihe wie am Tablet */
+function MitKonto({ sitzung, abmelden: raus }: { sitzung: Sitzung; abmelden: () => void }) {
+  const [leihen, setLeihen] = useState(false); const wechseln = (an: boolean) => { ausleiheOffen(an); setLeihen(an); };
+  return leihen ? <Kiosk sitzung={sitzung} abmelden={raus} zurVerwaltung={() => wechseln(false)} /> : <Verwaltung sitzung={sitzung} abmelden={raus} ausleihe={() => wechseln(true)} />;
 }
 function Inhalt() {
   const [weg, setWeg] = useState(location.hash);
@@ -69,6 +74,6 @@ function Inhalt() {
     case 'ohneServer': return <Seite hilfe={null}><Leer symbol="info" titel="Noch kein Server eingetragen"><p>Die App ist da, aber sie weiß noch nicht, wo euer Server liegt. Wie das geht, steht in docs/einrichten.md.</p><Knopf symbol="farbe" onClick={() => { location.hash = '#/baukasten'; }}>Baukasten ansehen</Knopf></Leer></Seite>;
     case 'einrichten': return <Einrichten fertig={() => setZ({ art: 'anmelden' })} />;
     case 'anmelden': return <Anmelden grund={z.grund} fertig={(s) => void drin(s)} />;
-    case 'da': return z.sitzung.rolle === 'tablet' ? <Kiosk sitzung={z.sitzung} abmelden={raus} /> : <Verwaltung sitzung={z.sitzung} abmelden={raus} />;
+    case 'da': return z.sitzung.rolle === 'tablet' ? <Kiosk sitzung={z.sitzung} abmelden={raus} /> : <MitKonto sitzung={z.sitzung} abmelden={raus} />;
   }
 }

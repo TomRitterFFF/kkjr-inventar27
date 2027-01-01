@@ -2,8 +2,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Sitzung } from '../abgleich/ablage.ts';
 import { vonSelbst } from '../abgleich/druckauftraege.ts';
-import { auffrischen, dingeVon, nameVonFund, useBestand, type Fund } from '../abgleich/bestand.ts';
-import { Fenster, Hinweis, Kachel, Knopf, Rueckfrage, Seite } from '../bausteine/index.tsx';
+import { auffrischen, dingeVon, finden, nameVonFund, useBestand, type Fund } from '../abgleich/bestand.ts';
+import { Fenster, Hinweis, Kachel, Kennzeichen, Knopf, Rueckfrage, Seite } from '../bausteine/index.tsx';
+import { Kamera, kameraDa } from '../bausteine/Kamera.tsx';
 import { EINGEFUEHRT, pinSperren } from '../abgleich/server.ts';
 import { scannerHoeren } from '../geraet/scanner.ts';
 import { wachHalten } from '../geraet/wach.ts';
@@ -18,20 +19,25 @@ import { enthaelt, Zurueckgeben } from './Zurueckgeben.tsx';
 
 type Ort = { art: 'start' | 'katalog' | 'kalender' | 'verwaltung' } | { art: 'ausleihen' | 'vormerken'; anfang?: Anfang } | { art: 'zurueckgeben'; anfang?: Fund };
 
-export function Kiosk({ sitzung, abmelden }: { sitzung: Sitzung; abmelden: () => void }) {
+/** zurVerwaltung: nur am Laptop oder Handy mit eigenem Zugang. Dort druckt nichts von selbst, und niemand wird nach einer Pause zur Startseite geschickt */
+export function Kiosk({ sitzung, abmelden, zurVerwaltung }: { sitzung: Sitzung; abmelden: () => void; zurVerwaltung?: () => void }) {
+  const wand = !zurVerwaltung; const [kamera, setKamera] = useState(false);
   const lage = useBestand();
   const [ort, setOrt] = useState<Ort>({ art: 'start' });
   const [frage, setFrage] = useState(0); // Sekunden, bis es von selbst zur Startseite geht
   const [ruhe, setRuhe] = useState(false);
   const jetzt = useRef(lage); jetzt.current = lage;
   const getan = useRef(Date.now());
-  useLayoutEffect(() => scannerHoeren((s) => { getan.current = Date.now(); setRuhe(false); gescannt(s.code, jetzt.current); }), []);
+  const zuFrueh = useRef<string[]>([]); const nochLeer = lage.verbindung === 'laedt' && !lage.zuletzt; // gleich nach der ersten Anmeldung kennt die App noch keinen Code: Solche Scans warten kurz
+  const gelesen = (code: string) => { getan.current = Date.now(); setRuhe(false); if (jetzt.current.verbindung === 'laedt' && !jetzt.current.zuletzt) zuFrueh.current.push(code); else gescannt(code, jetzt.current); };
+  useLayoutEffect(() => scannerHoeren((s) => gelesen(s.code)), []);
+  useEffect(() => { if (!nochLeer) for (const c of zuFrueh.current.splice(0)) gescannt(c, jetzt.current); }, [nochLeer]);
   useEffect(() => { const h = () => { getan.current = Date.now(); }; addEventListener('pointerdown', h, true); addEventListener('keydown', h, true); return () => { removeEventListener('pointerdown', h, true); removeEventListener('keydown', h, true); }; }, []);
-  useEffect(wachHalten, []);
+  useEffect(() => (wand ? wachHalten() : undefined), []);
   const zuStart = () => { pinSperren(); setOrt({ art: 'start' }); }; // Wer weggeht, lässt nie eine offene Verwaltung zurück
   const start = ort.art === 'start';
   useEffect(() => {
-    setFrage(0);
+    setFrage(0); if (!wand) return;
     const u = setInterval(() => {
       const still = (Date.now() - getan.current) / 1000;
       if (start) { if (still > 30 && neueFassung() && jetzt.current.verbindung === 'da') location.reload(); const r = jetzt.current.wartezeiten.ruhe; if (r && still > r * 60) setRuhe(true); return; } // neue Fassung nur, wenn gerade niemand da ist
@@ -40,11 +46,11 @@ export function Kiosk({ sitzung, abmelden }: { sitzung: Sitzung; abmelden: () =>
     }, 1000);
     return () => clearInterval(u);
   }, [start]);
-  useEffect(() => { if (start && lage.verbindung === 'da') void vonSelbst(lage.druckauftraege, lage.drucker, () => void auffrischen()); }, [start, lage]); // Etiketten vom Laptop
+  useEffect(() => { if (wand && start && lage.verbindung === 'da') void vonSelbst(lage.druckauftraege, lage.drucker, () => void auffrischen()); }, [start, lage]); // Etiketten vom Laptop
   const angaben: KioskAngaben = { sitzung, lage, zurStartseite: zuStart };
   const seite = () => {
     switch (ort.art) {
-      case 'start': return <Start {...angaben} gehe={setOrt} abmelden={abmelden} />;
+      case 'start': return <Start {...angaben} gehe={setOrt} abmelden={abmelden} zurVerwaltung={zurVerwaltung} kamera={wand || !kameraDa() ? undefined : () => setKamera(true)} />;
       case 'ausleihen': return <Ausleihen key="a" {...angaben} anfang={ort.anfang} />;
       case 'vormerken': return <Ausleihen key="v" {...angaben} vormerken anfang={ort.anfang} />;
       case 'zurueckgeben': return <Zurueckgeben {...angaben} anfang={ort.anfang} />;
@@ -53,10 +59,11 @@ export function Kiosk({ sitzung, abmelden }: { sitzung: Sitzung; abmelden: () =>
       case 'kalender': return <Kalender {...angaben} vormerken={(a) => setOrt({ art: 'vormerken', anfang: a })} abholen={(id) => setOrt({ art: 'ausleihen', anfang: { vormerkung: id } })} />;
     }
   };
-  return <>{seite()}{start && ruhe && <Ruhe zu={() => setRuhe(false)} />}{!start && frage > 0 && <Rueckfrage titel="Bist du noch da?" text={beimWeggehen() ? `Sonst speichert die App deine Rückgabe in ${frage} Sekunden von selbst.` : `Sonst geht es in ${frage} Sekunden zur Startseite. Noch nicht Gespeichertes ist dann weg.`} ok="Ja, weitermachen" nein={beimWeggehen() ? 'Rückgabe abschließen' : 'Zur Startseite'} zu={() => { const retten = beimWeggehen(); if (!retten) return zuStart(); getan.current = Date.now(); setFrage(0); retten(); }} ja={() => setFrage(0)} />}</>;
+  return <>{seite()}{start && ruhe && <Ruhe zu={() => setRuhe(false)} />}{!start && frage > 0 && <Rueckfrage titel="Bist du noch da?" text={beimWeggehen() ? `Sonst speichert die App deine Rückgabe in ${frage} Sekunden von selbst.` : `Sonst geht es in ${frage} Sekunden zur Startseite. Noch nicht Gespeichertes ist dann weg.`} ok="Ja, weitermachen" nein={beimWeggehen() ? 'Rückgabe abschließen' : 'Zur Startseite'} zu={() => { const retten = beimWeggehen(); if (!retten) return zuStart(); getan.current = Date.now(); setFrage(0); retten(); }} ja={() => setFrage(0)} />}
+    {kamera && <Kamera zu={() => setKamera(false)} gelesen={(code) => { const f = finden(code, jetzt.current); gelesen(code); return f ? `Gelesen: ${f.art === 'platz' ? 'ein Platz' : nameVonFund(f)}. Fürs nächste Mal kurz wegschwenken.` : `Gelesen: ${code.slice(0, 30)}. Diesen Code kennt die App nicht.`; }} />}</>;
 }
 
-function Start({ gehe, abmelden, ...angaben }: KioskAngaben & { gehe: (o: Ort) => void; abmelden: () => void }) {
+function Start({ gehe, abmelden, zurVerwaltung, kamera, ...angaben }: KioskAngaben & { gehe: (o: Ort) => void; abmelden: () => void; zurVerwaltung?: () => void; kamera?: () => void }) {
   const { lage } = angaben; const [team, setTeam] = useState(false);
   const [fehler, zeigeFehler] = useState(''); const setFehler = (t: string) => { zeigeFehler(t); return false as const; };
   const [beides, setBeides] = useState<Fund>(null);
@@ -69,11 +76,11 @@ function Start({ gehe, abmelden, ...angaben }: KioskAngaben & { gehe: (o: Ort) =
     if (weg && frei) setBeides(f); else gehe(weg ? { art: 'zurueckgeben', anfang: f } : { art: 'ausleihen', anfang: { fund: f } });
   }, true);
   return (
-    <Seite hilfe="start" start rechts={<Knopf symbol="team" onClick={() => setTeam(true)}>Team</Knopf>}>
+    <Seite hilfe="start" start rechts={zurVerwaltung ? <Knopf symbol="team" onClick={zurVerwaltung}>Verwaltung</Knopf> : <Knopf symbol="team" onClick={() => setTeam(true)}>Team</Knopf>}>
       {fehler ? <Hinweis art="gefahr">{fehler}</Hinweis> : <Notbetrieb lage={lage} />}
-      <div class="reihe"><h1 class="dehnen">Was möchtest du tun?</h1><span class="leise">{EINGEFUEHRT ? 'Oder einfach einen Code scannen' : 'Zum Üben. Oder einfach einen Code scannen'}</span></div>
+      <div class="reihe"><h1 class="dehnen">Was möchtest du tun?</h1>{!EINGEFUEHRT && <Kennzeichen art="achtung">Übung – hier zählt nichts</Kennzeichen>}<span class="leise">Oder einfach einen Code scannen</span></div>
       <div class="kacheln"><Kachel symbol="hoch" titel="Etwas ausleihen" text="Box oder Gegenstand mitnehmen" onClick={() => gehe({ art: 'ausleihen' })} /><Kachel symbol="runter" bereich="zurueck" titel="Etwas zurückgeben" text="Ausgeliehenes zurückgeben" onClick={() => gehe({ art: 'zurueckgeben' })} /></div>
-      <div class="reihe" data-bereich="stoebern"><Knopf dehnen symbol="kalender" onClick={() => gehe({ art: 'kalender' })}>Was ist gerade frei?</Knopf><Knopf dehnen symbol="buch" onClick={() => gehe({ art: 'katalog' })}>Katalog</Knopf></div>
+      <div class="reihe" data-bereich="stoebern">{kamera && <Knopf dehnen symbol="kamera" onClick={kamera}>Mit Kamera scannen</Knopf>}<Knopf dehnen symbol="kalender" onClick={() => gehe({ art: 'kalender' })}>Was ist gerade frei?</Knopf><Knopf dehnen symbol="buch" onClick={() => gehe({ art: 'katalog' })}>Katalog</Knopf></div>
       {beides && <Fenster titel={`Was möchtest du mit „${nameVonFund(beides)}“ tun?`} fuss={<><Knopf onClick={() => setBeides(null)}>Abbrechen</Knopf><Knopf onClick={() => gehe({ art: 'zurueckgeben', anfang: beides })}>Zurückgeben</Knopf><Knopf onClick={() => gehe({ art: 'ausleihen', anfang: { fund: beides } })}>Ausleihen</Knopf></>}><p>Einiges davon ist da, einiges ist ausgeliehen.</p></Fenster>}
       {team && <TeamFenster {...angaben} zu={() => setTeam(false)} abmelden={abmelden} verwalten={() => gehe({ art: 'verwaltung' })} />}
     </Seite>

@@ -1,6 +1,6 @@
 /* Bausteine für alle Seiten. Aussehen: gestaltung.css. Fehlt etwas, kommt es hierher und in die Muster, nicht nur auf die eine Seite. */
 import type { ComponentChildren } from 'preact';
-import { useId, useState } from 'preact/hooks';
+import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { HILFE, HILFE_VERWALTUNG, type HilfeId, type Hilfetext } from './hilfe.ts';
 import { Symbol, type SymbolName } from './Symbol.tsx';
 import { THEMA } from './themen.ts';
@@ -9,8 +9,8 @@ export { Symbol, type SymbolName };
 type Kinder = { children?: ComponentChildren };
 export type Bereich = 'zurueck' | 'verwaltung' | 'stoebern';
 
-interface KnopfAngaben extends Kinder { art?: 'haupt' | 'tat' | 'gefahr'; symbol?: SymbolName; symbolRechts?: SymbolName; dehnen?: boolean; aus?: boolean; onClick?: () => void; senden?: boolean; name?: string }
-/** name: wenn der Text allein nicht sagt, worum es geht, z. B. in einer Liste. art „haupt“ genau einmal je Seite; „gefahr“ nur für Löschen, Verwerfen, Ausmustern und Ersetzen */
+interface KnopfAngaben extends Kinder { art?: 'haupt' | 'tat' | 'gefahr' | 'still'; symbol?: SymbolName; symbolRechts?: SymbolName; dehnen?: boolean; aus?: boolean; onClick?: () => void; senden?: boolean; name?: string }
+/** name: wenn der Text allein nicht sagt, worum es geht, z. B. in einer Liste. art „haupt“ genau einmal je Seite; „gefahr“ nur für Löschen, Verwerfen, Ausmustern und Ersetzen; „still“ für Nebenwege */
 export const Knopf = ({ art, symbol, symbolRechts, dehnen, aus, onClick, senden, name, children }: KnopfAngaben) => (
   <button type={senden ? 'submit' : 'button'} class={['knopf', art, dehnen && 'dehnen'].filter(Boolean).join(' ')} aria-label={name} disabled={aus} onClick={onClick}>
     {symbol && <Symbol name={symbol} />}{children}{symbolRechts && <Symbol name={symbolRechts} />}
@@ -60,6 +60,8 @@ export const Chip = ({ an, onClick, children }: Kinder & { an: boolean; onClick?
 export const Farbwahl = ({ farben, aktiv, wahl }: { farben: { id: string; name: string; hex: string }[]; aktiv: string | null; wahl?: (id: string | null) => void }) => (
   <div class="farbwahl" role="group" aria-label="Farbe">{farben.map((f) => { const an = f.id === aktiv; return <button key={f.id} type="button" aria-label={f.name} aria-pressed={an} title={f.name} onClick={() => wahl?.(an ? null : f.id)}><i style={{ background: f.hex }} />{an && f.name}</button>; })}</div>
 );
+/** Chips zum Filtern. Am Handy stehen sie in einer Zeile, die sich zur Seite wischen lässt */
+export const Filter = ({ children }: Kinder) => <div class="filter">{children}</div>;
 export const Reiter = ({ namen, aktiv, wahl }: { namen: string[]; aktiv: string; wahl?: (n: string) => void }) => (
   <div class="reiter" role="tablist">{namen.map((n) => <button key={n} type="button" role="tab" aria-selected={n === aktiv} onClick={() => wahl?.(n)}>{n}</button>)}</div>
 );
@@ -157,8 +159,9 @@ export interface MenuePunkt { id: string; name: string; symbol: SymbolName; grup
 /** Am Handy steckt das Menü hinter einem Knopf. scannen: öffnet dort die Kamera */
 export const VerwaltungsSeite = ({ punkte, aktiv, wahl, titel, text, oben, children, fenster, scannen }: Kinder & { punkte: MenuePunkt[]; aktiv: string; wahl?: (id: string) => void; titel: string; text: string; oben?: ComponentChildren; fenster?: ComponentChildren; scannen?: () => void }) => {
   const [offen, setOffen] = useState(false); const [auf, setAuf] = useState(false); const hilfe = HILFE_VERWALTUNG[aktiv]; const zahl = punkte.reduce((n, p) => n + (p.zahl ?? 0), 0);
+  const menue = useRef<HTMLElement>(null); useLayoutEffect(() => { menue.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }, [aktiv, offen]); // passt das Menü nicht ganz, ist der gewählte Punkt trotzdem zu sehen
   return <div class="verwaltung" data-bereich="verwaltung">
-    <nav class={offen ? 'menue offen' : 'menue'} aria-label="Verwaltung"><div class="kopfleiste"><button type="button" aria-expanded={offen} onClick={() => setOffen(!offen)}><Symbol name={offen ? 'x' : 'menue'} /> Menü{!offen && !!zahl && <i aria-hidden="true">{zahl}</i>}</button>{scannen && <button type="button" onClick={() => { setOffen(false); scannen(); }}><Symbol name="kamera" /> Scannen</button>}</div>
+    <nav ref={menue} class={offen ? 'menue offen' : 'menue'} aria-label="Verwaltung"><div class="kopfleiste"><button type="button" aria-expanded={offen} onClick={() => setOffen(!offen)}><Symbol name={offen ? 'x' : 'menue'} /> Menü{!offen && !!zahl && <i aria-hidden="true">{zahl}</i>}</button>{scannen && <button type="button" onClick={() => { setOffen(false); scannen(); }}><Symbol name="kamera" /> Scannen</button>}</div>
       <div class="punkte">{punkte.map((p) => <>{p.gruppe && <small>{p.gruppe}</small>}<button key={p.id} type="button" aria-current={p.id === aktiv ? 'page' : undefined} onClick={() => { setOffen(false); wahl?.(p.id); }}><Symbol name={p.symbol} /> {p.name}{!!p.zahl && <i aria-hidden="true">{p.zahl}</i>}</button></>)}</div></nav>
     <main class="inhalt"><div class="reihe"><div class="dehnen"><h1>{titel}</h1><p class="leise">{text}</p></div>{oben}{hilfe && <Fragezeichen onClick={() => setAuf(true)} />}</div>{children}</main>
     {fenster}{hilfe && auf && <HilfeFenster hilfe={hilfe} zu={() => setAuf(false)} />}

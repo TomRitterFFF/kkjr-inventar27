@@ -39,6 +39,13 @@ test('Ein langer Bericht passt durch', async () => {
   const bericht = [...Array(2000)].map((_, n) => ({ id: n + 1, name: `Gegenstand mit einem ziemlich langen Namen, Nummer ${n}`, code: `ART-${n}`, platz: 'Box „Spielekiste für draußen“, Regal K · Ebene 1', fund: 'Regal K · Ebene 2', soll: 10, ist: 9, weg: 1 }));
   expect((await tu(team, `PUT v1/eintraege/${i}`, { art: 'inventur', fassung: 1, inhalt: { status: 'abgeschlossen', bericht } })).s).toBe(200); expect((await team.ruf(`GET v1/inventurbericht?id=${i}`)).o.bericht).toHaveLength(2000);
 });
+test('Öffentlicher Katalog: viele auf einmal an oder aus', async () => {
+  const [a, b] = [await ding('Lampe'), await ding('Leiter')]; const mal = (d: object, wer = team) => tu(wer, 'POST v1/oeffentlich', d); const sicht = async (id: number) => (await team.ruf('GET v1/bestand')).o.gegenstaende.find((g: any) => g.id === id);
+  expect((await mal({ gegenstaende: [a, b], oeffentlich: false })).o.anzahl).toBe(2); expect(await sicht(a)).toMatchObject({ unterwegs: false, fassung: 2 });
+  expect((await mal({ gegenstaende: [a, b], oeffentlich: false })).o.anzahl).toBe(0); expect((await mal({ gegenstaende: [b], oeffentlich: true })).o.anzahl).toBe(1); expect((await sicht(b)).unterwegs).toBe(true);
+  expect((await mal({ gegenstaende: [a, 99999], oeffentlich: true })).s).toBe(404); expect((await sicht(a)).unterwegs).toBe(false); // ganz oder gar nicht
+  expect((await mal({ gegenstaende: [a], oeffentlich: 1 })).s).toBe(400); expect((await mal({ gegenstaende: [], oeffentlich: true })).s).toBe(400); expect((await mal({ gegenstaende: [a], oeffentlich: true }, tablet)).s).toBe(403);
+});
 test('Mittelgeber für viele auf einmal', async () => {
   const m = (await tu(team, 'POST v1/eintraege', { art: 'mittelgeber', inhalt: { name: 'Landkreis' } })).o.id; const [a, b] = [await ding('Zelt', { mehr: { preis: 5 } }), await ding('Plane')]; const k = (await tu(team, 'POST v1/boxen', { name: 'Zeltkiste' })).o.box.id;
   expect((await tu(team, 'POST v1/zuordnen', { mittelgeber: m, gegenstaende: [a, b], boxen: [k] })).o.anzahl).toBe(3);

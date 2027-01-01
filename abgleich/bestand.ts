@@ -28,7 +28,8 @@ const ABSTAND = 4000;
 const FACH = UEBEN ? 'ueben' : 'bestand';
 const leererStand = (): Roh => ({ bereich: BEREICH, stand: '', gegenstaende: new Map(), boxen: new Map(), eintraege: new Map(), bilder: {}, vertrag: null, lager: { regale: [], orte: [] }, ausleihen: null, zuletzt: 0 });
 let roh = leererStand();
-let alsTablet = false; // nur Tablets holen Ausleihen und merken sich den Stand
+let alsTablet = false; // nur Tablets merken sich den Stand
+let mitAusleihen = false; // am Tablet immer, am Laptop oder Handy nur, solange dort die Ausleihe offen ist
 let speicherVoll = false;
 let lage: Lage = rechnen('laedt');
 const hoerer = new Set<(l: Lage) => void>();
@@ -57,20 +58,21 @@ function einordnen<S, T extends { geloescht: boolean }>(alt: Map<S, T>, neu: T[]
   for (const x of neu) if (x.geloescht) m.delete(schluessel(x)); else m.set(schluessel(x), x);
   return m;
 }
-const merken = (fertig: Eingereiht[]) => { if (alsTablet) void standMerken(FACH, roh).then(() => { speicherVoll = false; return vergessen(fertig); }).catch(() => { speicherVoll = true; }); };
+const merken = (fertig: Eingereiht[]) => { if (!alsTablet) void vergessen(fertig).catch(() => undefined); else void standMerken(FACH, roh).then(() => { speicherVoll = false; return vergessen(fertig); }).catch(() => { speicherVoll = true; }); };
 let gemerkt = 0;
 async function holen(): Promise<void> {
   try {
     await nachtragen(); const fertig = angekommene(); // sind schon beim Server, also im Stand, der jetzt kommt
     const a = await lesen<Bestandsantwort>(`bestand?seit=${encodeURIComponent(roh.stand)}`);
     const neu = !a.unveraendert;
-    const ausleihen = alsTablet && (neu || !roh.ausleihen) ? (await lesen<{ ausleihen: Ausleihe[] }>('ausleihen')).ausleihen : roh.ausleihen; // erst wenn beides da ist, gilt der neue Stand
+    const ausleihen = mitAusleihen && (neu || !roh.ausleihen) ? (await lesen<{ ausleihen: Ausleihe[] }>('ausleihen')).ausleihen : roh.ausleihen; // erst wenn beides da ist, gilt der neue Stand
     if (neu) roh = {
       ...roh, stand: a.stand, gegenstaende: einordnen(roh.gegenstaende, a.gegenstaende, a.alles, (x) => x.id), boxen: einordnen(roh.boxen, a.boxen, a.alles, (x) => x.id), eintraege: einordnen(roh.eintraege, a.eintraege, a.alles, (x) => `${x.art}:${x.id}`),
       bilder: Object.fromEntries(Object.entries(a.alles ? a.bilder : { ...roh.bilder, ...a.bilder }).filter((x): x is [string, string] => !!x[1])), vertrag: a.vertrag === undefined ? roh.vertrag : a.vertrag, ...(a.lager ? { lager: a.lager } : {}), ...(a.raumplan !== undefined ? { raumplan: a.raumplan } : {}), ...(a.wartezeiten !== undefined ? { wartezeiten: a.wartezeiten } : {}), ...(a.niimbot !== undefined ? { niimbot: a.niimbot } : {}),
     };
     const mails = a.mails ?? []; const andere = mails.join() !== (roh.mails ?? []).join(); // gehört nicht zum Bestand und kommt deshalb immer mit
     roh = { ...roh, mails, ausleihen, zuletzt: Date.now() }; uebernommen(fertig);
+    if (mitAusleihen && !ausleihen) return; // eben erst geöffnet: Die nächste Abfrage bringt die Ausleihen mit, vorher gilt der Stand nicht als da
     if (neu || fertig.length || Date.now() - gemerkt > 60000) { gemerkt = Date.now(); merken(fertig); }
     lage = neu || andere || fertig.length || lage.verbindung !== 'da' || lage.wartend.length ? rechnen('da') : { ...lage, zuletzt: new Date(roh.zuletzt) };
   } catch { lage = { ...lage, verbindung: 'weg' }; }
@@ -86,10 +88,16 @@ export function auffrischen(): Promise<void> {
 export const nachladen = async (): Promise<void> => { if (laeuft) await laeuft; await auffrischen(); };
 /** Vor dem ersten Bild am Tablet: mit dem letzten Stand anfangen, falls gerade kein Internet da ist */
 export async function standLaden(tablet: boolean): Promise<void> {
-  alsTablet = tablet;
+  alsTablet = mitAusleihen = tablet;
   if (!tablet) return;
   const da = await standLesen<Roh>(FACH).catch(() => undefined);
   if (da && da.bereich === BEREICH && da.eintraege && !roh.stand) { roh = da; lage = rechnen('laedt'); }
+}
+/** Die Ausleihe am Laptop oder Handy öffnen und schließen. Bis die Ausleihen da sind, wartet die Seite wie nach der ersten Anmeldung */
+export function ausleiheOffen(an: boolean): void {
+  if (alsTablet || mitAusleihen === an) return;
+  mitAusleihen = an; roh = { ...roh, ausleihen: null }; lage = { ...rechnen(an ? 'laedt' : lage.verbindung), ...(an ? { zuletzt: null } : {}) }; melden();
+  if (an) void nachladen();
 }
 export function bestandVergessen(): void { roh = leererStand(); offeneNamen.clear(); lage = rechnen('laedt'); void standVergessen().catch(() => undefined); }
 export function useBestand(): Lage {

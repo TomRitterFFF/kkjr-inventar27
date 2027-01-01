@@ -37,7 +37,7 @@ test('Katalog: eine Kachel je Farbe, Farbfamilien, deutsche Farbwörter und ähn
   await t.getByLabel('Im Katalog suchen').fill('hellblau'); await expect.poll(() => t.locator('.stueck').allInnerTexts()).toHaveLength(1); await t.getByLabel('Im Katalog suchen').fill('');
   await knopf(t, 'Spraydosen').click(); await seite(t, '1-katalog'); expect(await t.locator('.stueck').count()).toBe(10); expect(await t.locator('.stueck b').first().innerText()).toMatch(/Rot|Blood/); // nach Farben sortiert, Rot zuerst
   await knopf(t, 'Blau').click(); expect(await t.locator('.stueck').count()).toBe(3); await seite(t, '2-blau');
-  await t.locator('.stueck', { hasText: 'Baby Blue' }).click(); await t.getByText('6 von 6').waitFor(); await t.getByText('Ähnliche Farben, die da sind').waitFor(); await seite(t, '3-aehnlich');
+  await t.locator('.stueck', { hasText: 'Baby Blue' }).click(); await t.getByText('6 von 6').waitFor(); await t.getByText('Ähnliche Farben, die frei sind').waitFor(); await seite(t, '3-aehnlich');
   await t.getByRole('dialog').locator('.stueck', { hasText: 'Denim' }).click(); await t.getByRole('heading', { name: /Denim Stonewashed/ }).waitFor(); await knopf(t, 'Schließen').click(); await knopf(t, 'Zurück').click();
 });
 

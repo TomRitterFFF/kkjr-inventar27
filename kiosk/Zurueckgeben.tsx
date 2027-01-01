@@ -174,7 +174,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
   useWeggehen(schritt === 3 && !fertig && !laeuft && dabei.length ? () => { setPinFuer(null); setWeg(false); setVerwerfen(false); void abschliessen(); } : null); // Wer schon wegräumt und geht, hat alles angegeben
 
   if (fertig) return <Seite hilfe={null} bereich="zurueck" mitte={<Schritte aktiv={4} />}><Geschafft titel="Danke!" text={`${fertig.stueck ? `${stueck(fertig.stueck)} zurückgegeben.` : 'Alles ist aufgebraucht, das ist vermerkt.'}${fertig.rest ? ` ${stueck(fertig.rest)} ${fertig.rest === 1 ? 'ist' : 'sind'} noch ausgeliehen.` : fertig.stueck ? ' Damit ist alles wieder da.' : ''}`}>
-    {fertig.gemeldet && <Hinweis>Das Team weiß Bescheid und kümmert sich darum.</Hinweis>}{!fertig.gebucht && <Hinweis art="achtung">{NOCH_NICHT}</Hinweis>}<FertigKnopf zurStartseite={zurStartseite} /></Geschafft></Seite>;
+    {fertig.gemeldet && <Hinweis art="gut">Das Team weiß Bescheid und kümmert sich darum.</Hinweis>}{!fertig.gebucht && <Hinweis art="achtung">{NOCH_NICHT}</Hinweis>}<FertigKnopf zurStartseite={zurStartseite} /></Geschafft></Seite>;
 
   const t = suche.trim().toLowerCase();
   const codesVon = (id: number | null) => { const g = lage.gegenstaende.find((x) => x.id === id); const b = g?.box ? lage.boxen.get(g.box) : undefined; return [g?.code, b?.code, b?.name].filter((x): x is string => !!x).map((x) => x.toLowerCase()); }; // zerkratztes Etikett: Nummer abtippen

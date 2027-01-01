@@ -449,6 +449,20 @@ final class Verwaltung {
       return ['anzahl' => $n];
     });
   }
+  /** Was im öffentlichen Katalog steht. In der Datenbank heißt das Feld „unterwegs“ */
+  public function oeffentlich(array $d, array $ich): array {
+    $dinge = Bestand::nummern($d['gegenstaende'] ?? null); $an = $d['oeffentlich'] ?? null;
+    if (!is_bool($an)) nein(400, 'angabe', 'Sagt bitte, ob es öffentlich sein soll.');
+    if (!$dinge) nein(400, 'leer', 'Es ist noch nichts ausgewählt.');
+    return $this->b->auftrag($d, $ich, function (string $nr, int $stand) use ($dinge, $an) {
+      $n = 0;
+      foreach ($dinge as $id) {
+        if ($this->b->gegenstand($id)['unterwegs'] === $an) continue;
+        frage($this->db, 'UPDATE gegenstaende SET unterwegs = ?, stand = ?, fassung = fassung + 1 WHERE id = ?', [(int) $an, $stand, $id]); $n++;
+      }
+      return ['anzahl' => $n];
+    });
+  }
   /** Gemeinsam zählen: nur die eigenen Zahlen schicken. vorher ist die Zahl, die das Gerät kannte. Hat inzwischen jemand etwas anderes gezählt, bleibt dessen Zahl und kommt unter „anders“ zurück. platz: wo es lag, falls jemand den Platz gescannt hat. boxen: an welchem Platz eine Box stand */
   public function zaehlen(array $d, array $ich): array {
     $id = zahl($d['inventur'] ?? null) ?? 0; $neu = $d['gezaehlt'] ?? []; $boxen = $d['boxen'] ?? [];

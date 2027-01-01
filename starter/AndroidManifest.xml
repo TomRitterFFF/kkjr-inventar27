@@ -1,15 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Keine Berechtigungen und keine Daten: Der Starter öffnet nur die App -->
+<!-- Keine Daten und kein Zugriff auf das Internet: Der Starter öffnet nur die App und hält das Tablet darin fest -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="de.verleih.starter">
-  <queries>
-    <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
-    <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
-  </queries>
-  <application android:label="Verleih-Starter" android:icon="@drawable/symbol" android:allowBackup="false" android:hasCode="true">
-    <activity android:name=".Starter" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true" android:excludeFromRecents="true"
-      android:configChanges="orientation|screenSize|keyboard|keyboardHidden|uiMode" android:theme="@android:style/Theme.Material.NoActionBar">
+  <queries><package android:name="com.android.chrome" /></queries>
+  <application android:label="Verleih-Starter" android:icon="@drawable/symbol" android:allowBackup="false" android:hasCode="true" android:theme="@android:style/Theme.Material.NoActionBar">
+    <!-- Nachweis für Chrome: Starter und App gehören zusammen. Die Gegenseite ist .well-known/assetlinks.json bei der App. Erst damit entfällt die Adresszeile -->
+    <meta-data android:name="asset_statements" android:resource="@string/gehoert_zu" />
+    <activity android:name=".Starter" android:exported="true" android:launchMode="singleTop" android:stateNotNeeded="true" android:alwaysRetainTaskState="true"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density">
       <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+    </activity>
+    <!-- Der Startbildschirm ist eine eigene Seite. So holt die Home-Taste den Starter samt offener App nur nach vorn, statt ihn neu zu beginnen -->
+    <activity android:name=".Heim" android:exported="true" android:launchMode="singleTask" android:taskAffinity="de.verleih.starter.heim" android:stateNotNeeded="true" android:excludeFromRecents="true">
       <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /><category android:name="android.intent.category.DEFAULT" /></intent-filter>
     </activity>
+    <!-- Hierher führt „Kiosk verlassen“ in der App, hinter der PIN fürs Team. Vom Computer: adb shell am start -n de.verleih.starter/.Ausgang -->
+    <activity android:name=".Ausgang" android:exported="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density">
+      <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="verleih-starter" android:host="ausgang" /></intent-filter>
+    </activity>
+    <!-- Nur für die feste Sperre, die jemand einmalig am Computer erteilt. Ohne das tut dieser Teil nichts -->
+    <receiver android:name=".Recht" android:exported="true" android:permission="android.permission.BIND_DEVICE_ADMIN">
+      <meta-data android:name="android.app.device_admin" android:resource="@xml/recht" />
+      <intent-filter><action android:name="android.app.action.DEVICE_ADMIN_ENABLED" /></intent-filter>
+    </receiver>
   </application>
 </manifest>
