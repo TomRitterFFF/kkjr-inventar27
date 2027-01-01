@@ -22,7 +22,7 @@ export function messen(wurzel, { kiosk = true, breit = true } = {}) {
     const kasten = e.parentElement && e.parentElement.closest('.fenster, .karte, .fuss');
     if (kasten && r.left < kasten.getBoundingClientRect().left - 1) fehler.push(`ragt links heraus: ${name(e)}`);
     if (breit && e.matches('.inhalt, .karte, .fenster, .seite') && (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)) fehler.push(`Inhalt passt nicht: ${e.className}`);
-    if (!breit && e.matches('.karte') && e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY === 'visible') fehler.push(`Inhalt läuft unten aus der Karte: ${name(e)}`); // am Handy rollt die Seite, keine Karte darf schrumpfen
+    if (!breit && e.matches('.karte, .inhalt > *') && e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY === 'visible') fehler.push(`Inhalt läuft unten heraus: ${name(e)}`); // am Handy rollt die Seite, kein Kasten darf schrumpfen und seinen Inhalt auf den nächsten schieben
     if (e.matches('button') && e.scrollWidth > e.clientWidth + 1) fehler.push(`Text passt nicht in den Knopf: ${name(e)}`);
     if (e.matches('button, input, textarea, select, a')) {
       const min = kiosk ? 48 : 44;

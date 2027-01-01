@@ -100,14 +100,14 @@ def laden():
     return ' | '.join(filter(None, map(name, baum())))[-420:]
 def startbildschirm():
     eintrag = '^(App installieren|Zum Startbildschirm.*|Install app|Add to Home screen)$' # nicht nur „Startbildschirm“: So heißt auch der von Android selbst
-    for versuch in range(3):
+    for versuch in range(4):
         if CHROME not in vorn(): # kam in der Nachbildung vor: Chrome ist weg, ohne Absturz
             print('  Chrome war nicht vorn, sondern', vorn(), '| wird wieder geöffnet', flush=True); oeffnen('#/geraeteprobe'); finden('Geöffnet als', 60)
         tippen(r'^(Weitere Optionen|More options|Google Chrome anpassen.*|Customize and control.*|Update verfügbar.*)$')
         n = finden(eintrag, 6, False)
-        if not n: sh('input swipe 1100 600 1100 200'); n = finden(eintrag, 20, versuch == 2)
+        if not n: sh('input swipe 1100 600 1100 200'); n = finden(eintrag, 20, versuch == 3)
         if n: break
-        sh('input keyevent 4'); time.sleep(5) # Chrome hat noch nicht gemerkt, dass sich die App installieren lässt: Menü zu und gleich noch einmal
+        sh('input keyevent 4'); time.sleep(3); oeffnen('#/geraeteprobe'); finden('Geöffnet als', 60); time.sleep(5) # Chrome hat noch nicht gemerkt, dass sich die App installieren lässt: Menü zu, Seite neu öffnen und noch einmal
     menue = name(n); tippen(re.escape(menue)); time.sleep(2); bild('startbildschirm-fenster')
     wege = [menue]
     for _ in range(4):
@@ -194,8 +194,8 @@ def warten(was, soll, zeit=40):
         time.sleep(1)
 OFFEN = 'Was ist passiert|Willkommen zurück|Geräteprobe|Geöffnet als|Dieses Gerät anmelden|Eine Woche Dauerlauf'
 def kein_entkommen(): # alles, was am Tablet hinausführen könnte
-    vorher = im_browser('performance.timeOrigin')
-    for was, befehl in (('Home', 'keyevent 3'), ('Übersicht', 'keyevent 187'), ('Zurück', 'keyevent 4'), ('noch einmal Home', 'keyevent 3'), ('Wischen vom oberen Rand', 'swipe 640 2 640 700 300'), ('Wischen vom unteren Rand', 'swipe 640 798 640 200 300'), ('Ziehen zum Aktualisieren', 'swipe 640 150 640 750 600')):
+    sh('input tap 640 38'); time.sleep(1); vorher = im_browser('performance.timeOrigin') # eine Berührung auf der leeren Leiste, wie bei jeder angefangenen Ausleihe
+    for was, befehl in (('Home', 'keyevent 3'), ('Übersicht', 'keyevent 187'), ('Zurück', 'keyevent 4'), ('noch einmal Zurück', 'keyevent 4'), ('ein drittes Mal Zurück', 'keyevent 4'), ('noch einmal Home', 'keyevent 3'), ('Wischen vom oberen Rand', 'swipe 640 2 640 700 300'), ('Wischen vom unteren Rand', 'swipe 640 798 640 200 300'), ('Ziehen zum Aktualisieren', 'swipe 640 150 640 750 600')):
         sh(f'input {befehl}'); time.sleep(3); assert im_browser('performance.timeOrigin') == vorher, f'{was}: Die App wurde neu geladen'
     assert CHROME in vorn(), f'herausgekommen: {vorn()}'; finden(OFFEN, 15)
     assert not finden('Weitere Optionen|More options|localhost:5173|Schnelleinstellungen|Quick settings', 1, False), 'Adresszeile oder Einstellungen zu sehen'
@@ -213,6 +213,7 @@ def starter():
     sh('cmd package set-home-activity de.verleih.starter/.Heim'); verbindung(); sh('input keyevent 3'); anpinnen(); finden(OFFEN, 60)
     if finden('Nur die App war zu', 8, False): tippen('Nur die App war zu') # der Dauerlauf fragt nach
     bild('starter-angepinnt'); herkunft = im_browser('document.referrer'); assert herkunft.startswith('android-app://de.verleih.starter'), herkunft
+    if not finden('^Papierdrucker', 5, False): tippen('^Geräteprobe$') # lief der Dauerlauf vorher nicht, steht hier die Anmeldung
     tippen('^Papierdrucker'); finden('Testblatt drucken'); kein_entkommen()
     finden('Testblatt drucken'); bild('starter-tasten')
     adb('reboot'); time.sleep(15); hochfahren(menuetaste=False); verbindung(); anpinnen(); finden(OFFEN, 90); bild('starter-neustart')
