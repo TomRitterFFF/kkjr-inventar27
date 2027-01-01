@@ -51,7 +51,9 @@ def bild(n):
     png = adb('exec-out', 'screencap', '-p', roh=True)
     with open(f'{ORDNER}/{n}.png', 'wb') as f: f.write(png)
 def protokoll(): # Was hat Android mit dem Starter gemacht?
-    suche = r'verleih|ActivityTaskManager|wm_(create|finish|destroy|on_(resume|stop|destroy)|restart)|[Ll]ock_?[Tt]ask|am_(kill|proc_died|crash|proc_start)|cr_(Custom|Launch|First|Trusted|Intent)|BlockedApp'
+    suche = r'verleih|ActivityTaskManager|wm_(create|finish|destroy|on_(resume|stop|destroy)|restart)|[Ll]ock_?[Tt]ask|am_(kill|proc_died|crash|proc_start)|cr_(Custom|Launch|First|Trusted|Intent)|BlockedApp|PowerManagerService|power_|screen_toggled'
+    for z in sh('dumpsys power').splitlines(): # schlief der Bildschirm ein, und warum?
+        if re.search(r'mWakefulness=|SleepReason|SleepTimeReason|ScreenOffTimeout|mStayOn|mIsPowered|UserActivityTime', z): print('  | Strom:', z.strip()[:200])
     for z in [z for z in adb('logcat', '-d', '-b', 'main,system,events').splitlines() if re.search(suche, z)][-150:]: print('  |', z[:260])
 def schritt(titel, tun):
     try: r = tun() or 'ok'; ok = True
@@ -224,6 +226,7 @@ def sperre():
     adb('reboot'); time.sleep(15); hochfahren(menuetaste=False); verbindung(); finden(OFFEN, 120); warten(gesperrt, 'LOCKED'); bild('sperre-neustart')
     if finden('Nur die App war zu', 8, False): tippen('Nur die App war zu')
     kein_entkommen(); bild('sperre-tasten')
+    sh('input tap 640 38') # wer den Kiosk verlässt, tippt: Ohne Berührung darf Android den Bildschirm ausschalten, sobald die App nicht mehr vorn ist
     im_browser("(() => { const a = document.createElement('a'); a.href = 'intent://ausgang#Intent;scheme=verleih-starter;package=de.verleih.starter;end'; a.click(); })()")
     finden('Der Kiosk ist aus', 20); warten(gesperrt, 'NONE'); bild('sperre-ausgang')
     sh('input keyevent 3'); time.sleep(3); finden('Der Kiosk ist aus'); tippen('Android-Einstellungen'); time.sleep(3); assert 'settings' in vorn(), vorn()
