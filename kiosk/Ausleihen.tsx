@@ -10,14 +10,13 @@ import { Bewegt, Handgriff, Bild, Chip, Farbwahl, Feld, Fenster, Geschafft, Hinw
 import { THEMA } from '../bausteine/themen.ts';
 import { dosenKurz, enthaelt, familie, familienVon, farblich, farbworte, gleiche, inhaltText, istDose, verteilen, zusammen } from '../kern/farben.ts';
 import { fachVon, freiImZeitraum, nichtDabei, platzText, type Fehlteil } from '../kern/regeln.ts';
-import { Platzkarte } from '../bausteine/Platzkarte.tsx';
 import { wegZu, Wegweiser } from '../bausteine/Raumbild.tsx';
 import { drucken } from '../bausteine/drucken.ts';
 import { Vertragsblatt, type Blattangaben } from '../bausteine/Vertragsblatt.tsx';
 import { VERTRAG, vertragLesen, type Vertrag } from '../abgleich/vertrag.ts';
 import { verschliessen } from '../kern/schluessel.ts';
 import { AnleitungenFenster, anleitungenZu } from './Anleitungen.tsx';
-import { FertigKnopf, foto, KameraKnopf, kaputt, NOCH_NICHT, kurz, Notbetrieb, schoen, stueck, symbolVon, tag, unbekannt, useNamen, useScan, ZEITEN, type KioskAngaben } from './gemeinsam.tsx';
+import { FertigKnopf, foto, KameraKnopf, kaputt, NOCH_NICHT, kurz, Notbetrieb, PlatzkarteMitLicht, schoen, stueck, symbolVon, tag, unbekannt, useNamen, useScan, ZEITEN, type KioskAngaben } from './gemeinsam.tsx';
 import { vorgemerktes } from './Stoebern.tsx';
 import { MailFenster } from './Mail.tsx';
 import { PinFenster } from './Team.tsx';
@@ -235,7 +234,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, kamera, vormerken, anf
       {schritt === 3 && !vormerken && !!fehlt.length && <Hinweis art="achtung">Nicht mit dabei: {fehlt.slice(0, 3).map(warum).join(', ')}{fehlt.length > 3 && ` und ${fehlt.length - 3} mehr`}. Das musst du auch nicht zurückbringen.</Hinweis>}
       {schritt === 3 && <><div class="reihe"><h1 class="dehnen">Stimmt das so?</h1>{!vormerken && !!ungepackt.length && <KameraKnopf kamera={kamera} />}{!vormerken && !!anleitungen.length && <Knopf symbol="buch" onClick={() => setLesenAnl(true)}>{anleitungen.length === 1 ? 'Anleitung' : 'Anleitungen'}</Knopf>}{!vormerken && dorthin && <Knopf symbol="plan" onClick={() => setWeg(true)}>Wo ist das?</Knopf>}</div><div class={vormerken || !ungepackt.length ? 'spalten' : 'spalten drei'}><Karte><h2>{vormerken ? 'Das merkst du vor' : 'Einpacken und abhaken'}</h2><div class="liste">{vormerken ? zusammen(liste).map((l) => ({ l, g: l[0]! })).map(({ l, g }) => <Zeile key={g.id} symbol={symbolVon(g)} foto={foto(g.foto)} farbe={g.hex} titel={g.name} rechts={<b>{stueck(summe(l))}</b>} />)
         : eintraege.map((e) => { const n = hat(e); return <Zeile key={e.k} symbol={e.ding ? symbolVon(e.ding) : e.dosen ? 'farbe' : 'box'} foto={foto((e.ding ?? e.box)?.foto)} farbe={e.ding?.hex} titel={e.titel} text={e.text} rechts={<b>{n && n < e.soll ? `${n} von ${e.soll}${e.dosen ? ' Farben' : ''}` : stueck(e.stueck)}</b>} haken={n >= e.soll} onClick={() => { setFehler(''); setMeldung(''); abhaken(e, n >= e.soll ? 0 : e.soll); }} aktiv={e === ungepackt[0]} />; })}</div></Karte>
-        {!vormerken && !!ungepackt.length && <Platzkarte holen lager={lage.lager} noch={ungepackt.length} erledigt={() => { setFehler(''); setMeldung(''); abhaken(ungepackt[0]!, ungepackt[0]!.soll); }}
+        {!vormerken && !!ungepackt.length && <PlatzkarteMitLicht holen lage={lage} noch={ungepackt.length} erledigt={() => { setFehler(''); setMeldung(''); abhaken(ungepackt[0]!, ungepackt[0]!.soll); }}
           jetzt={ungepackt[0] && { titel: `${ungepackt[0].stueck > 1 && !ungepackt[0].box ? `${ungepackt[0].stueck} × ` : ''}${ungepackt[0].titel}`, text: ungepackt[0].wo, plaetze: ungepackt[0].plaetze, symbol: ungepackt[0].ding && !ungepackt[0].ding.box ? symbolVon(ungepackt[0].ding) : 'box', farbe: ungepackt[0].ding?.hex }} />}
         <Karte><h2>Angaben</h2><Steckbrief zeilen={vormerken ? [['Wer', name], ['Von', schoen(von)], ['Bis', schoen(bis)]] : [['Wer', name], ['Zurück am', bis ? schoen(bis) : 'weißt du noch nicht']]} />
           {unterschreiben ? <><div class="reihe eng"><h2 class="dehnen">Deine Unterschrift</h2><Knopf art="still" onClick={() => setLesen(true)}>Was steht drin?</Knopf></div><Unterschrift striche={striche} setzen={(s) => { setFehler(''); setStriche(s); }} /><div class="reihe eng"><Knopf art="still" aus={!striche.length} onClick={() => setStriche([])}>Neu schreiben</Knopf><span class="dehnen" /><Knopf art="still" onClick={() => { setFehler(''); setStriche([]); setAufPapier(true); }}>Lieber auf Papier</Knopf></div></> : amTablet ? <><Hinweis>Nach dem Abschließen wird der Leihvertrag gedruckt. Unterschreib ihn und gib ihn dem Team.</Hinweis><Knopf onClick={() => setAufPapier(false)}>Doch hier unterschreiben</Knopf></> : <Hinweis>{vormerken ? 'Beim Abholen leihst du es ganz normal aus.' : 'Schau kurz nach, ob alles heil ist.'}</Hinweis>}</Karte></div></>}

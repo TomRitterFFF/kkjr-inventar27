@@ -27,6 +27,7 @@ export const antworten = (): Record<string, Antwort[]> => ({
   fachVon: faelle.fachVon.map((f) => antwort(() => R.fachVon(f.platz))),
   platzText: faelle.platzText.map((f) => antwort(() => R.platzText(f.platz, f.lager))),
   familie: faelle.familie.map((f) => antwort(() => familie(f.hex))),
+  lichtadresse: faelle.lichtadresse.map((f) => antwort(() => R.lichtadresse(f.adresse))),
   pin: faelle.pin.map((f) => antwort(() => R.pin(f.pin))),
   lager: faelle.lager.map((f) => antwort(() => R.lagerAendern(f.alt, f.neu, f.belegt))),
 });

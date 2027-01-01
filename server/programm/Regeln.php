@@ -225,6 +225,15 @@ final class Regeln {
     return null;
   }
 
+  /** Adresse eines Lichtgeräts am Regal. Nur Adressen im eigenen WLAN, damit die App nie etwas ins Internet schickt */
+  public static function lichtadresse(mixed $a): string {
+    $t = is_string($a) ? preg_replace(['#^http://#iD', '#/$#D'], '', trim($a)) : '';
+    if (!preg_match('/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?::(\d{1,5}))?$/D', $t, $m)) $m = null;
+    [$e, $z, $d, $v] = $m ? array_map('intval', array_slice($m, 1, 4)) : [256, 0, 0, 0]; $tor = (int) ($m[5] ?? 80);
+    if (max($e, $z, $d, $v) > 255 || $tor < 1 || $tor > 65535) nein(400, 'adresse', 'Die Adresse stimmt nicht. Sie sieht so aus: 192.168.1.50');
+    if (!($e === 10 || ($e === 172 && $z >= 16 && $z <= 31) || ($e === 192 && $z === 168))) nein(400, 'adresse', 'Diese Adresse gehört nicht zu eurem WLAN. Sie fängt meistens mit 192.168 an.');
+    return "$e.$z.$d.$v" . ($tor === 80 ? '' : ":$tor");
+  }
   /** PIN fürs Team am Tablet */
   public static function pin(mixed $p): string {
     if (!is_string($p) || !preg_match('/^\d{4}$/D', $p)) nein(400, 'pin', 'Die PIN braucht genau 4 Ziffern.');

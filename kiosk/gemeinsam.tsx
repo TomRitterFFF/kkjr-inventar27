@@ -6,9 +6,12 @@ import { finden, nameVonFund, type Ausleihe, type Fund, type Gegenstand, type La
 import { BEREICH } from '../abgleich/server.ts';
 import { useOffen } from '../abgleich/verwaltung.ts';
 import { Hinweis, Knopf, type SymbolName } from '../bausteine/index.tsx';
+import { Platzkarte } from '../bausteine/Platzkarte.tsx';
+import { erlaubnis, leuchten, verloeschen } from '../geraet/regallicht.ts';
 import { gleichMelden } from '../geraet/signal.ts';
 import { istDose } from '../kern/farben.ts';
 import { doseImBestand, dosenLaden, eanGut } from '../kern/medien.ts';
+import { abschnitte } from '../kern/regallicht.ts';
 import { oeffnen } from '../kern/schluessel.ts';
 
 /** In Sekunden. Wie lange die App auf jemanden wartet, stellt das Team ein: lage.wartezeiten */
@@ -96,4 +99,17 @@ export function FertigKnopf({ zurStartseite, sekunden = ZEITEN.fertig, children 
   useEffect(() => { if (rest <= 0) return zurStartseite(); const u = setTimeout(() => setRest(rest - 1), 1000); return () => clearTimeout(u); }, [rest]);
   return <>{children}<Knopf art="haupt" symbol="ok" onClick={zurStartseite}>Fertig – zur Startseite</Knopf><p class="leise">Geht in {rest} Sekunden von selbst zur Startseite.</p></>;
 }
+/** Lässt die Plätze am echten Regal leuchten, solange sie auf dem Bildschirm dran sind. Nur wo das Team die Lichter mit diesem Gerät gekoppelt hat. Liefert, ob etwas leuchtet */
+export function useRegallicht(lage: Lage, plaetze: string[], weg = false): boolean {
+  const [an, setAn] = useState(false); const { licht, lager } = lage; const ziele = licht.baender.length ? plaetze.filter((p) => abschnitte(licht, lager, p).length) : []; const k = JSON.stringify([ziele, licht, weg]);
+  useEffect(() => {
+    setAn(false); if (!ziele.length) return;
+    let gilt = true; let brennt = false;
+    void erlaubnis().then(async (e) => { if (!gilt || e !== 'ja') return; brennt = true; const r = await leuchten(licht, lager, ziele, weg ? licht.weg : licht.holen); if (gilt) setAn(r.an > 0); });
+    return () => { gilt = false; if (brennt) verloeschen(); };
+  }, [k]);
+  return an;
+}
+/** Der Wegweiser, und dazu das Licht am echten Regal: türkis zum Abholen, rot zum Wegbringen, wenn das Team nichts anderes einstellt */
+export const PlatzkarteMitLicht = ({ lage, ...x }: { lage: Lage } & Omit<Parameters<typeof Platzkarte>[0], 'lager' | 'leuchtet'>) => <Platzkarte {...x} lager={lage.lager} leuchtet={useRegallicht(lage, x.jetzt?.plaetze ?? [], !x.holen)} />;
 export const NOCH_NICHT = 'Gerade ist kein Internet da. Deine Buchung ist auf diesem Tablet gespeichert und wird von selbst nachgetragen.';

@@ -19,7 +19,7 @@ export interface Stil { farbe?: string; gross?: boolean; foto?: boolean; strichc
 /** schein und gruppe: von unterwegs reserviert */
 export interface Vormerkung { id: number; fassung: number; schein?: string; gruppe?: number; von: string; bis: string; status: string; box_id?: number; geheim: string | null; zu: string; positionen: { artikel_id: number; artikel_name: string; menge: number }[] }
 export interface Klaerung { id: number; was: 'ausleihe' | 'rueckgabe'; vorgang: number | null; zeit: string; erledigt_am?: string; punkte: { art: string; gegenstand?: number; name: string | null; menge: number }[] }
-export interface Bestandsantwort { stand: string; unveraendert?: true; alles: boolean; gegenstaende: Gegenstand[]; boxen: Box[]; eintraege: Eintrag[]; bilder: Record<string, string | null>; vertrag?: string | null; lager?: Lager; raumplan?: string | null; wartezeiten?: Wartezeiten | null; niimbot?: string | null; mails?: Mitgliedermail[] }
+export interface Bestandsantwort { stand: string; unveraendert?: true; alles: boolean; gegenstaende: Gegenstand[]; boxen: Box[]; eintraege: Eintrag[]; bilder: Record<string, string | null>; vertrag?: string | null; lager?: Lager; raumplan?: string | null; wartezeiten?: Wartezeiten | null; niimbot?: string | null; regallicht?: unknown; mails?: Mitgliedermail[] }
 /** Was sich Ausleihende am Tablet zuschicken lassen können */
 export type Mitgliedermail = 'erinnerung' | 'katalog';
 /** Etiketten, die ein Laptop ans Tablet geschickt hat. key: „b3“, „g7“, „p2“ oder ein Platz */

@@ -5,14 +5,13 @@ import { auffrischen, dingeVon, faecherVon, mitZusatz, nachladen, nameVonFund, o
 import { dochNicht, gleichMelden } from '../geraet/signal.ts';
 import { auftragBauen, auftragSenden, pinSperren } from '../abgleich/server.ts';
 import { VERTRAG, vertragLesen } from '../abgleich/vertrag.ts';
-import { Platzkarte } from '../bausteine/Platzkarte.tsx';
 import { wegZu, Wegweiser } from '../bausteine/Raumbild.tsx';
 import { buchen, uhrzeit } from '../abgleich/warteschlange.ts';
 import { Handgriff, Chip, Feld, Fenster, Geschafft, Hinweis, Karte, Kennzeichen, Knopf, Leer, Rueckfrage, Schritte, Seite, Zaehler, Zeile } from '../bausteine/index.tsx';
 import { fachVon, platzText, rueckgabe, type OffenePosition } from '../kern/regeln.ts';
 import { verschliessen } from '../kern/schluessel.ts';
 import { anleitungenZu, pruefpunkte } from './Anleitungen.tsx';
-import { FertigKnopf, foto, KameraKnopf, kurz, NOCH_NICHT, Notbetrieb, stueck, symbolVon, tag, unbekannt, useFehlteSchon, useNamen, useScan, useWeggehen, type KioskAngaben } from './gemeinsam.tsx';
+import { FertigKnopf, foto, KameraKnopf, kurz, NOCH_NICHT, Notbetrieb, PlatzkarteMitLicht, stueck, symbolVon, tag, unbekannt, useFehlteSchon, useNamen, useScan, useWeggehen, type KioskAngaben } from './gemeinsam.tsx';
 import { PinFenster } from './Team.tsx';
 
 const offenVon = (p: Position) => p.menge - p.menge_zurueck;
@@ -187,7 +186,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, kamera, anfang }: K
   const pruefen = schritt === 3 ? pruefpunkte(anleitungenZu(lage, new Set(dabei.flatMap((o) => o.p.gegenstand ?? [])), new Set(dabei.flatMap((o) => (o.g?.box && o.a.boxen?.includes(o.g.box) ? o.g.box : []))))) : [];
   const raeum = schritt === 3 ? stationen() : []; const ab = schritt === 3 && dabei.length ? abrechnung() : { rest: 0, verbraucht: [] as string[] }; const dorthin = wegZu(lage.plan, lage.lager, raeum.flatMap((s) => s.plaetze.map((platz) => ({ platz, name: s.titel, hex: s.ding?.hex })))); const falschBei = falsch && raeum.find((s) => s.k === falsch.k);
   const offen = raeum.filter((s) => !weggelegt.has(s.k)); const dran = raeum.find((s) => s.k === aktuell) ?? offen[0]; // gescannt geht vor
-  const wohin = <Platzkarte lager={lage.lager} noch={offen.length} fertig="Schließ die Rückgabe jetzt noch ab, erst dann gilt sie." erledigt={() => { ruhig(); setAktuell(null); setWeggelegt((w) => new Set([...w, dran!.k])); }}
+  const wohin = <PlatzkarteMitLicht lage={lage} noch={offen.length} fertig="Schließ die Rückgabe jetzt noch ab, erst dann gilt sie." erledigt={() => { ruhig(); setAktuell(null); setWeggelegt((w) => new Set([...w, dran!.k])); }}
     jetzt={dran && { titel: dran.titel, text: dran.wo, plaetze: dran.plaetze, symbol: dran.box ? 'box' : symbolVon(dran.ding ?? { art: null }), farbe: dran.ding?.hex }} />;
   const platzkarte = <Karte><div class="liste">{raeum.map((s) => <Zeile key={s.k} symbol={s.k.startsWith('b') ? 'box' : symbolVon(s.ding ?? { art: null })} foto={foto(s.ding ? s.ding.foto : s.box && s.k.startsWith('b') ? lage.boxen.get(s.box)?.foto : null)} farbe={s.ding?.hex} titel={s.titel} text={s.text} rechts={<b>{s.menge}</b>} aktiv={s === dran} haken={weggelegt.has(s.k)} onClick={() => { ruhig(); setWeggelegt((w) => umschalten(w, s.k)); }} />)}</div></Karte>;
   const fehlen = ausleihen.flatMap((a) => (a.nicht_dabei?.length ? a.nicht_dabei : fehlteSchon.get(a.auftrag) ?? [])).map((x) => `${x.menge} × ${x.name}`); const zaehlen = dosenZaehlen ? offene.filter((o) => o.dose && o.a.auftrag === dosenZaehlen) : [];
