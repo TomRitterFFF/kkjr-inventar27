@@ -35,10 +35,8 @@ final class Sperre {
         }
         if (!zu()) a.startLockTask();
     }
-    void oeffnen() {
-        if (zu()) try { a.stopLockTask(); } catch (RuntimeException e) { /* schon offen */ }
-        if (fest()) d.setLockTaskPackages(recht, new String[0]);
-    }
+    /** Die Liste der erlaubten Apps bleibt stehen. Nähme man sie weg, solange Android noch sperrt, schlösse es alles in der Sperre, auch die Seite „Der Kiosk ist aus“ */
+    void oeffnen() { if (zu()) try { a.stopLockTask(); } catch (RuntimeException e) { /* der Ausgang versucht es gleich noch einmal */ } }
     /** Danach lässt sich der Starter wieder entfernen */
     @SuppressWarnings("deprecation") void rechtAbgeben() {
         d.clearPackagePersistentPreferredActivities(recht, a.getPackageName()); d.setKeyguardDisabled(recht, false); d.clearDeviceOwnerApp(a.getPackageName());
