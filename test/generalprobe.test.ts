@@ -17,7 +17,7 @@ const knopf = (p: Page, name: string | RegExp) => p.getByRole('button', { name, 
 const menue = (p: Page, name: string) => p.locator('.menue').getByRole('button', { name, exact: true }).click();
 const anmelden = async (p: Page, wer: { name: string; passwort: string }, geraet: string) => { await p.getByLabel('Benutzername').fill(wer.name); await p.getByLabel('Passwort').fill(wer.passwort); await p.getByLabel(/Wie heißt dieses Gerät/).fill(geraet); await knopf(p, 'Gerät anmelden').click(); };
 const leihen = async (p: Page, ding: string, name: string) => {
-  await knopf(p, /Etwas ausleihen/).click(); await knopf(p, `${ding}: mehr`).click(); await knopf(p, 'Weiter').click(); await p.getByLabel(/Dein Name/).fill(name); await knopf(p, 'In einer Woche').click(); await knopf(p, 'Weiter').click();
+  await knopf(p, /Etwas ausleihen/).click(); await knopf(p, `${ding}: mehr`).click(); await knopf(p, 'Weiter').click(); await p.getByLabel(/Dein Name/).fill(name); await knopf(p, 'In 1 Woche').click(); await knopf(p, 'Weiter').click();
   const b = await p.locator('.unterschrift').boundingBox({ timeout: 1500 }).catch(() => null);
   if (b) { await p.mouse.move(b.x + 60, b.y + b.height / 2); await p.mouse.down(); for (let i = 1; i < 12; i++) await p.mouse.move(b.x + 60 + i * 20, b.y + b.height / 2 + (i % 2 ? -25 : 25)); await p.mouse.up(); }
   await knopf(p, 'Ausleihe abschließen').click(); await knopf(p, 'Ja, alles dabei').click(); await knopf(p, /Fertig – zur Startseite/).click();

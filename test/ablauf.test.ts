@@ -78,7 +78,7 @@ const bisPruefen = async (p: Page, ding: string, name: string) => {
   await knopf(p, 'Weiter').click();
   await p.getByText('Schreib bitte deinen Namen').waitFor();
   await p.getByLabel(/Dein Name/).fill(name);
-  await knopf(p, 'In einer Woche').click();
+  await knopf(p, 'In 1 Woche').click();
   await knopf(p, 'Weiter').click();
   await knopf(p, 'Ausleihe abschließen').click();
   await p.getByText('Unterschreibe bitte noch').waitFor();
