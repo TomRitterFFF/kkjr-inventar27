@@ -56,13 +56,14 @@ def schritt(titel, tun):
     except Exception as e: print('Bild fehlt', e)
     ergebnis.append((ok, titel, r)); print(f'{"OK    " if ok else "FEHLER"} {titel}: {r}', flush=True)
 
-def hochfahren(warten=420):
+def hochfahren(warten=420, menuetaste=True):
     subprocess.run(['adb', 'wait-for-device'], timeout=warten)
     ende = time.time() + warten
     while sh('getprop sys.boot_completed') != '1':
         if time.time() > ende: raise TimeoutError('Android startet nicht')
         time.sleep(2)
-    time.sleep(8); sh('input keyevent 82'); sh('wm dismiss-keyguard')
+    time.sleep(8); sh('wm dismiss-keyguard')
+    if menuetaste: sh('input keyevent 82') # nicht, wenn die App schon von selbst vorn ist: Dort öffnet die Taste das Menü von Chrome
 def verbindung(): # „adb root“ und jeder Neustart trennen sie
     for t in ('tcp:5173', 'tcp:8787'): adb('reverse', t, t)
 def oeffnen(weg=''):
@@ -176,7 +177,7 @@ def starter():
     if finden('Nur die App war zu', 8, False): tippen('Nur die App war zu') # der Dauerlauf fragt nach
     tippen('^Papierdrucker'); finden('Testblatt drucken'); sh('input keyevent 3'); time.sleep(5)
     bild('starter-home-2'); assert finden('Testblatt drucken', 15, False), 'Die Home-Taste hat die Seite neu geladen'
-    adb('reboot'); time.sleep(15); hochfahren(); verbindung()
+    adb('reboot'); time.sleep(15); hochfahren(menuetaste=False); verbindung()
     finden('Willkommen zurück|Geräteprobe|Geöffnet als|Dieses Gerät anmelden|Eine Woche Dauerlauf', 90); bild('starter-neustart'); v = vorn()
     assert 'webapk' in v or 'chrome' in v, f'vorn ist {v}'
     voll = not finden('Weitere Optionen|More options', 2, False)
