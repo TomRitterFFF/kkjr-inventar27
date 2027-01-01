@@ -231,7 +231,11 @@ def sperre():
     kein_entkommen(); bild('sperre-tasten')
     sh('input tap 640 38') # wer den Kiosk verlässt, tippt
     im_browser("(() => { const a = document.createElement('a'); a.href = 'intent://ausgang#Intent;scheme=verleih-starter;package=de.verleih.starter;end'; a.click(); })()")
-    finden('Der Kiosk ist aus', 20); warten(gesperrt, 'NONE'); bild('sperre-ausgang'); weg = sh('logcat -d -s verleih.starter').count('Sperranzeige von Android weggeräumt')
+    finden('Der Kiosk ist aus', 20); warten(gesperrt, 'NONE'); bild('sperre-ausgang')
+    # Kommt die Sperranzeige von Android zurück, räumt der Starter sie weg. Hier wird sie mit Absicht geholt
+    zahl = lambda: sh('logcat -d -s verleih.starter').count('Sperranzeige von Android weg'); vorher = zahl()
+    sh('locksettings set-disabled false; input keyevent 3; sleep 1; input keyevent 223; sleep 1; input keyevent 224'); finden('Der Kiosk ist aus', 20); weg = zahl()
+    assert weg > vorher, 'Die Sperranzeige kam gar nicht, die Probe prüft hier nichts'
     sh('input keyevent 3'); time.sleep(3); finden('Der Kiosk ist aus'); tippen('Android-Einstellungen'); time.sleep(3); assert 'settings' in vorn(), vorn()
     sh('input keyevent 3'); tippen('Zurück in den Kiosk'); finden(OFFEN, 60); warten(gesperrt, 'LOCKED')
     sh('am start -n de.verleih.starter/.Ausgang'); tippen('Starter entfernen vorbereiten'); finden('nicht mehr fest sperren'); r = adb('uninstall', 'de.verleih.starter'); assert 'Success' in r, r
