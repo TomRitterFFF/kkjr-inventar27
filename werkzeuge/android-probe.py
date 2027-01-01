@@ -201,6 +201,7 @@ OFFEN = 'Was ist passiert|Willkommen zurück|Geräteprobe|Geöffnet als|Dieses G
 def kein_entkommen(): # alles, was am Tablet hinausführen könnte
     sh('input tap 640 38'); time.sleep(1)
     # Nachsehen ohne „angetippt“: Sonst hülfe die Probe dem Schutz vor der Zurück-Taste selbst nach
+    print('  Seite davor:', im_browser("JSON.stringify([document.referrer, sessionStorage.getItem('starter'), history.length, 'gestartet' in document.documentElement.dataset, matchMedia('(display-mode: fullscreen)').matches, location.hash])", False), flush=True)
     im_browser("window.spur = []; for (const w of ['pointerup', 'click', 'keydown', 'popstate']) addEventListener(w, (e) => spur.push([w, e.key ?? '', history.state?.bleib ?? 0, navigator.userActivation.isActive]), true)", False)
     sh('input tap 640 38'); time.sleep(1); vorher = im_browser('performance.timeOrigin', False); spur = '' # eine Berührung auf der leeren Leiste, wie bei jeder angefangenen Ausleihe
     for was, befehl in (('Home', 'keyevent 3'), ('Übersicht', 'keyevent 187'), ('Zurück', 'keyevent 4'), ('noch einmal Zurück', 'keyevent 4'), ('ein drittes Mal Zurück', 'keyevent 4'), ('noch einmal Home', 'keyevent 3'), ('Wischen vom oberen Rand', 'swipe 640 2 640 700 300'), ('Wischen vom unteren Rand', 'swipe 640 798 640 200 300'), ('Ziehen zum Aktualisieren', 'swipe 640 150 640 750 600')):
@@ -233,7 +234,14 @@ def sperre():
     r = sh('dpm set-device-owner de.verleih.starter/.Recht'); assert 'Success' in r, r
     adb('reboot'); time.sleep(15); hochfahren(menuetaste=False, entsperren=False); verbindung(); finden(OFFEN, 120) # an der Wand wischt auch niemand die Sperranzeige weg; warten(gesperrt, 'LOCKED'); bild('sperre-neustart')
     if finden('Nur die App war zu', 8, False): tippen('Nur die App war zu')
-    kein_entkommen(); bild('sperre-tasten')
+    kein_entkommen(); bild('sperre-tasten'); pannen = [] # Manches geht nur ab und zu schief. Wer nur diesen Schritt startet (NUR), bekommt deshalb mehrere Neustarts
+    for n in range(5 if os.environ.get('NUR') else 0):
+        try:
+            print(f'  Neustart {n + 2}', flush=True); adb('reboot'); time.sleep(15); hochfahren(menuetaste=False, entsperren=False); verbindung(); finden(OFFEN, 120); warten(gesperrt, 'LOCKED')
+            if finden('Nur die App war zu', 8, False): tippen('Nur die App war zu')
+            kein_entkommen()
+        except Exception as e: pannen.append(f'Neustart {n + 2}: {e}'[:400]); print('  PANNE', pannen[-1], flush=True); bild(f'panne-{n + 2}'); protokoll()
+    assert not pannen, pannen
     sh('input tap 640 38') # wer den Kiosk verlässt, tippt
     im_browser("(() => { const a = document.createElement('a'); a.href = 'intent://ausgang#Intent;scheme=verleih-starter;package=de.verleih.starter;end'; a.click(); })()")
     finden('Der Kiosk ist aus', 20); warten(gesperrt, 'NONE'); bild('sperre-ausgang')
