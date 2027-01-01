@@ -5,10 +5,13 @@ import { orteText, plaetzeVon } from '../abgleich/bestand.ts';
 import { vertragLesen, type Vertrag } from '../abgleich/vertrag.ts';
 import type { Mittelgeber, Verwaltungslage, VGegenstand } from '../abgleich/verwaltung.ts';
 import { platzText } from '../kern/regeln.ts';
+import { drucken } from '../bausteine/drucken.ts';
 import { summen, type Posten } from '../kern/inventarliste.ts';
+import type { Zelle } from '../kern/tabelle.ts';
 import type { Berichtszeile } from '../kern/inventur.ts';
 import { THEMA } from '../bausteine/themen.ts';
 import { datum, euro, mehrzahl } from './gemeinsam.tsx';
+import type { Packzeile } from './Packliste.ts';
 
 export type Absender = Pick<Vertrag, 'organisation' | 'anschrift'>;
 /** Name und Anschrift stehen beim Leihvertrag. Lassen sie sich nicht öffnen, reicht der Name aus dem Thema */
@@ -57,3 +60,9 @@ export const Inventarblatt = ({ a, gruppen }: { a: Absender; gruppen: Gruppe[] }
     {!!alles.weg && <p>Ausgemustertes steht zum Nachweis in der Liste und zählt in den Summen mit: {alles.weg} Stück.</p>}
     <Unterschreiben>Die aufgeführten Gegenstände sind vorhanden oder wie angegeben vermerkt.</Unterschreiben></div>;
 };
+/** Eine einfache Liste auf Papier */
+export const listeDrucken = (titel: string, kopf: string[], zeilen: Zelle[][]) => void drucken(<div class="blatt"><h1>{titel}</h1><p>Stand {heute()}</p><table><thead><tr>{kopf.map((k) => <th key={k}>{k}</th>)}</tr></thead><tbody>{zeilen.map((z, i) => <tr key={i}>{z.map((x, j) => <td key={j}>{typeof x === 'number' ? x.toLocaleString('de-DE') : x}</td>)}</tr>)}</tbody></table></div>, `A4 ${kopf.length > 6 ? 'landscape' : 'portrait'}; margin: 12mm`);
+
+/** Packliste zum Abhaken, mit dem Inhalt der Boxen */
+export const Packblatt = ({ a, name, beschreibung, code, zeilen }: { a: Absender; name: string; beschreibung?: string; code?: string | null; zeilen: Packzeile[] }) => <div class="blatt"><Kopf a={a} /><h1>Packliste: {name}</h1>{beschreibung && <p>{beschreibung}</p>}<p>Stand {heute()}{code && `. Zum Ausleihen den Code ${code} scannen oder eintippen`}.</p>
+  <table><thead><tr><th>Dabei</th><th class="weit">Was</th><th class="ziffer">Anzahl</th><th>Platz</th></tr></thead><tbody>{zeilen.flatMap((z) => [<tr key={z.key}><td>☐</td><td><b>{z.name}</b></td><td class="ziffer">{z.menge}</td><td>{z.platz}</td></tr>, ...z.inhalt.map((x) => <tr key={`${z.key}-${x.id}`}><td>☐</td><td>· {x.name}</td><td class="ziffer">{x.gesamtzahl}</td><td>in der Box</td></tr>)])}</tbody></table></div>;

@@ -36,7 +36,7 @@ const PUNKTE: (MenuePunkt & { nurLeitung?: true })[] = [
 /** zurueck: am Tablet geht es damit zur Startseite des Kiosks */
 export function Verwaltung({ sitzung, abmelden, zurueck }: { sitzung: Sitzung; abmelden: () => void; zurueck?: () => void }) {
   const v = useVerwaltung(); const [ort, setOrt] = useState<{ id: string; ziel?: Ziel; n: number }>({ id: 'start', n: 0 });
-  const zahlen: Record<string, number> = { meldungen: v.meldungen.length + v.wuensche.filter((w) => w.status !== 'erledigt').length + v.lage.klaerungen.length };
+  const zahlen: Record<string, number> = { meldungen: v.meldungen.length + v.wuensche.filter((w) => !['erledigt', 'abgelehnt', 'geplant'].includes(w.status ?? '')).length + v.lage.klaerungen.length };
   const punkte: MenuePunkt[] = [...PUNKTE.filter((p) => sitzung.rolle === 'leitung' || !p.nurLeitung).map(({ nurLeitung: _, ...p }) => ({ ...p, zahl: zahlen[p.id] })),
     zurueck ? { id: 'zurueck', name: 'Verwaltung schließen', symbol: 'zurueck', gruppe: 'Dieses Tablet' } : { id: 'abmelden', name: 'Abmelden', symbol: 'tuer', gruppe: 'Dieses Gerät' }];
   const wahl = (id: string, ziel?: Ziel) => { if (id === 'baukasten') location.hash = '#/baukasten'; else if (id === 'abmelden') abmelden(); else if (id === 'zurueck') zurueck!(); else setOrt((o) => ({ id, ziel, n: o.n + 1 })); };

@@ -416,6 +416,8 @@ button.zeile { flex: none; }
 .regalbild .mehrere b { font-size: var(--s-klein); letter-spacing: -.04em; line-height: 1; }
 .regalbild .ohne { background: var(--leise); }
 .regalbild.waehlbar { grid-auto-rows: auto; flex: none; }
+.regalbild.ebenen button { justify-content: flex-start; font: inherit; gap: var(--a2); padding: 0 var(--a2); text-align: left; }
+.regalbild.ebenen button > .dehnen { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wegweiser h3 { margin: 0; }
 .regalbild button { min-height: var(--t-min); cursor: pointer; }
 .regalbild button[aria-pressed="true"] { border-color: var(--akzent); border-width: 3px; background: var(--akzent-zart); }

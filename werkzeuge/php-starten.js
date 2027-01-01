@@ -18,6 +18,7 @@ export async function phpStarten({ port, app, daten, arbeiter = 6, version, mail
   const adresse = `http://localhost:${port}`;
   let da = false;
   for (let i = 0; i < 80 && !da; i++) { await new Promise((r) => setTimeout(r, 50)); da = await fetch(`${adresse}/v1`).then((r) => r.ok, () => false); }
+  if (!da) { try { process.kill(-kind.pid, 'SIGTERM'); } catch { /* schon weg */ } } // sonst belegt er beim nächsten Lauf den Anschluss
   if (!da) throw new Error(`PHP startet nicht:\n${protokoll}`);
   return {
     adresse, ordner, daten: daten ?? path.join(ordner, 'daten'),

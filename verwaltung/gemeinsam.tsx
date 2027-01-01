@@ -4,7 +4,7 @@ import { useRef, useState } from 'preact/hooks';
 import type { Sitzung } from '../abgleich/ablage.ts';
 import { plaetzeVon, platzVon, type Fund, type Gegenstand } from '../abgleich/bestand.ts';
 import { auftragBauen, auftragSenden, hochladen, KeineVerbindung, ServerAbsage, type Auftrag } from '../abgleich/server.ts';
-import { allesNachladen, type Verwaltungslage } from '../abgleich/verwaltung.ts';
+import { allesNachladen, type Mittelgeber, type Prueftermin, type VBox, type Verwaltungslage, type VGegenstand } from '../abgleich/verwaltung.ts';
 import { Hinweis, Karte, Knopf, VerwaltungsSeite, type MenuePunkt, type Wahl } from '../bausteine/index.tsx';
 import { gleiche } from '../kern/farben.ts';
 import { codeForm, fachVon, plaetze, platzText, scanFormen } from '../kern/regeln.ts';
@@ -82,6 +82,12 @@ export const faelligBis = tag(30);
 /** Prüftermine aller Boxen und Gegenstände, der dringendste zuerst */
 export const pruefungen = (v: Verwaltungslage) => [...v.boxen.map((x) => ({ art: 'box' as const, x })), ...v.gegenstaende.filter((g) => g.status !== 'ausgemustert').map((x) => ({ art: 'gegenstand' as const, x }))]
   .flatMap(({ art, x }) => (x.mehr.pruefungen ?? []).filter((p) => p.faellig).map((p) => ({ art, id: x.id, name: x.name, p }))).sort((a, b) => a.p.faellig!.localeCompare(b.p.faellig!));
+/** „fällig am“ oder „läuft ab am“, und ob es schon vorbei ist */
+export const terminText = (p: Prueftermin) => { const vorbei = !!p.faellig && p.faellig < tag(0); return p.faellig ? `${p.art === 'ablauf' ? (vorbei ? 'abgelaufen am' : 'läuft ab am') : vorbei ? 'war fällig am' : 'fällig am'} ${datum(p.faellig)}` : 'ohne Termin'; };
+/** Etwas darin ist defekt oder aufgebraucht. Was nur ausgeliehen ist, kommt ja wieder */
+export const unvollstaendig = (_: VBox, drin: VGegenstand[]) => drin.some((g) => g.status === 'defekt' || (g.status === 'verfuegbar' && !g.gesamtzahl));
+/** Bis dahin darf nichts verkauft oder weggegeben werden. tage: wie lange vorher es schon auffallen soll */
+export const bindungEndet = (m: Mittelgeber, tage: number) => !!m.zweckbindung_bis && m.zweckbindung_bis >= tag(0) && m.zweckbindung_bis <= tag(tage);
 /** Alles, wovon weniger da ist, als das Team haben möchte */
 export const nachkaufen = (v: Verwaltungslage) => v.gegenstaende.filter((g) => g.mehr.mindestbestand && g.status !== 'ausgemustert' && g.gesamtzahl < g.mehr.mindestbestand);
 export const ding = (v: Verwaltungslage, id: number | null) => v.gegenstaende.find((g) => g.id === id);
@@ -95,6 +101,10 @@ export async function fotoHochladen(datei: Blob): Promise<string> {
   const x = c.getContext('2d')!; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height); b.close();
   const jpg = await new Promise<Blob | null>((ok) => { c.toBlob(ok, 'image/jpeg', 0.82); });
   return (await hochladen<{ foto: string }>('fotos', new Uint8Array(await jpg!.arrayBuffer()))).foto;
+}
+/** Titelbild zu einem Buch. undefined, wenn es keines gibt: Ohne Bild geht es auch */
+export async function fotoAusNetz(adresse: string): Promise<string | undefined> {
+  try { const t = await fetch(adresse, { signal: AbortSignal.timeout(10000), referrerPolicy: 'no-referrer', credentials: 'omit' }); return t.ok ? await fotoHochladen(await t.blob()) : undefined; } catch { return undefined; }
 }
 export const Weiterknopf = ({ r, zu, ziel, children }: { r: Rahmen; zu: string; ziel?: Ziel; children: ComponentChildren }) => <Knopf dehnen onClick={() => r.wahl(zu, ziel)}>{children}</Knopf>;
 /** In Fenstern, die einen Barcode brauchen: am Handy geht das mit der Kamera */

@@ -28,9 +28,11 @@ export const imPlan = (plan: Plan | null, plaetze: (string | null)[]): string[] 
 
 /** Was in einem Fach steht oder gesucht wird. hex: Farbton, wenn es Spraydosen sind */
 export interface Inhalt { platz: string | null; name: string; hex?: string | null }
-/** Ein Regal mit Fächern von vorn: Ebene 1 unten (oder oben, wenn so eingestellt), Fach 1 links. In einem Fach können mehrere Farben stehen. Ohne „wahl“ ist jedes gefüllte Fach ein Ziel */
+/** Ein Regal von vorn, ohne Fächer ein Kasten je Ebene: Ebene 1 unten (oder oben, wenn so eingestellt), Fach 1 links. In einem Fach können mehrere Farben stehen. Ohne „wahl“ ist jedes gefüllte Fach ein Ziel */
 export function Regalbild({ regal, inhalt, aktiv, wahl, oben }: { oben?: boolean; regal: Regal; inhalt: Inhalt[]; aktiv?: string; wahl?: (platz: string) => void }) {
   const je = new Map<string, Inhalt[]>(); for (const x of inhalt) if (x.platz) je.set(x.platz, [...(je.get(x.platz) ?? []), x]);
+  if (!regal.faecher) return <div class="regalbild waehlbar ebenen" role="group" aria-label={regal.name} style={{ gridTemplateColumns: 'auto minmax(0, 1fr)' }}>{Array.from({ length: regal.ebenen }, (_, i) => (oben ? i + 1 : regal.ebenen - i)).map((e) => {
+    const platz = `R:${regal.id}:${e}`; const l = je.get(platz) ?? []; return <><span class="leise">Ebene {e}</span><button key={platz} type="button" aria-label={`Ebene ${e}: ${l.map((y) => y.name).join(', ') || 'leer'}`} aria-pressed={platz === aktiv} onClick={() => wahl?.(platz)}><span class="dehnen">{l.map((y) => y.name).join(', ') || <span class="leise">leer</span>}</span>{!!l.length && <b>{l.length}</b>}</button></>; })}</div>;
   const spalten = Array.from({ length: regal.faecher ?? 1 }, (_, i) => i + 1);
   return <div class={wahl ? 'regalbild waehlbar' : 'regalbild'} role="group" aria-label={regal.name} style={{ gridTemplateColumns: `auto repeat(${spalten.length}, minmax(0, 1fr))` }}>
     {Array.from({ length: regal.ebenen }, (_, i) => (oben ? i + 1 : regal.ebenen - i)).map((e) => <>

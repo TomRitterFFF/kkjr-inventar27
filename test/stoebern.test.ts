@@ -59,7 +59,7 @@ test('Wünsche: mit Art und Farbe, Hinweis auf Vorhandenes, Gleiches zählt zusa
   await wunsch('Ausstattung', 'Noch ein Fußball bitte'); await t.getByText('Das haben wir vielleicht schon: Fußball').waitFor(); await seite(t, '9-wunsch'); await ab();
   await wunsch('Ausstattung', 'noch ein fußball, bitte!'); await ab(); await wunsch('Spraydose', ''); await dialog(t).getByRole('button', { name: 'Türkis' }).click(); await seite(t, '10-wunsch-farbe'); await ab(); await knopf(t, 'Zurück').click(); await start(t);
   await menue('Schäden und Wünsche'); await l.getByRole('tab', { name: 'Wünsche' }).click(); await l.getByText('2-mal gewünscht').waitFor(); await zeile(l, 'Türkis').getByText('Farbe').waitFor(); await zeile(l, '„Pavillon aufbauen“: Es fehlt etwas').getByText('Anleitung').waitFor(); await seite(l, '11-wuensche', false);
-  await zeile(l, '2-mal gewünscht').getByRole('button', { name: 'Erledigt' }).click(); await l.getByText('Abgehakt.').waitFor(); expect(await zeile(l, /fußball/i).count()).toBe(0); await knopf(l, 'Erledigt 2').click(); await l.getByText('2-mal gewünscht').waitFor();
+  await zeile(l, '2-mal gewünscht').getByRole('button', { name: 'Erledigt' }).click(); await l.getByText('Abgehakt.').waitFor(); expect(await zeile(l, /fußball/i).count()).toBe(0); await knopf(l, 'Erledigt oder abgelehnt 2').click(); await l.getByText('2-mal gewünscht').waitFor();
 }, 60000);
 
 test('Kalender: blättern, nach Box filtern, Tag antippen und ab dort vormerken', async () => {

@@ -33,7 +33,7 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `GET sicherung` | tablet | Alles für eine Kopie, Namen verschlüsselt. Fotos einzeln |
 | `POST freigabe`, `POST freigabe-ende` | tablet | `pin` → `freigabe`. Nach fünf falschen Versuchen 15 Minuten Pause |
 | `GET verwaltung` | team | Zusätze zum Bestand, Packlisten, Mittelgeber, Inventuren, Wünsche, Meldungen, offene Ausleihen, Einstellungen |
-| `GET verlauf`, `GET historie`, `GET statistik`, `GET unterschrift` | team | `vor, gegenstand` · `art, id`, liefert Änderungen, Einträge des Teams und Meldungen bei Rückgaben · `von, bis` · `vorgang` |
+| `GET verlauf`, `GET historie`, `GET statistik`, `GET unterschrift` | team | `vor, gegenstand, nur` (ausleihe, rueckgabe, meldung, verbrauch) · `art, id`, liefert Änderungen, Einträge des Teams und Meldungen bei Rückgaben · `von, bis` · `vorgang` |
 | `GET verbrauch` | team | Was in den letzten 180 Tagen aufgebraucht wurde, je Gegenstand `menge, mal, seit` |
 | `POST notieren` | team | Eintrag im Verlauf: `typ` (repariert, schaden, pruefung, notiz), `ziele: [{art, id}]`, `geheim: {text}`. Löschen mit `POST loeschen`, `art: verlauf` |
 | `POST auffuellen` | team | `gegenstaende: [{id, dazu}]`. Kommt zur Anzahl dazu, deshalb ohne `fassung` |
@@ -42,8 +42,9 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `GET inventurbericht?id=` | team | `bericht`: was beim Abschließen der Inventur galt, je Gegenstand `name, code, platz, fund, soll, ist, weg`. `null`, wenn es keinen gibt |
 | `POST zuordnen` | team | `mittelgeber` (oder `null`) und `boxen, gegenstaende`, höchstens je 500 |
 | `POST loeschen` | team | `art, id, fassung`. Geht nur, wenn nichts mehr daran hängt |
+| `POST zurueckraeumen` | team | `teile`: genau das, was `umraeumen` als `vorher` geantwortet hat. Geht nur, solange niemand etwas daran geändert hat, sonst 409 `veraltet` |
 | `POST umraeumen`, `POST etikettiert` | team | `boxen, gegenstaende` und `platz` oder `box` · `boxen, gegenstaende, packlisten` |
-| `POST verlaengern`, `POST absagen`, `POST erledigt` | team | `vorgang, bis` · `vormerkung`, dazu `grund` (gebraucht, kaputt, melden) · `art, id, offen`, bei Meldungen dazu `ziele, geheim: {text}` für „Was wurde gemacht?“ |
+| `POST verlaengern`, `POST absagen`, `POST erledigt` | team | `vorgang, bis` · `vormerkung`, dazu `grund` (gebraucht, kaputt, melden) · `art, id, offen`, bei Wünschen auch `status` (offen, geplant, erledigt, abgelehnt) und mit Notiz `fassung, geheim`, bei Meldungen dazu `ziele, geheim: {text}` für „Was wurde gemacht?“ |
 | `PUT vormerkungen/<id>` | team | `fassung, von, bis, positionen`. Menge 0 nimmt etwas heraus |
 | `POST`/`PUT gruppen` | team | Neu: `kennwert, geheim`. Ändern mit `/<id>` und `fassung`: `geheim` oder `gesperrt`. Der Server kennt vom Code nur den Prüfwert |
 | `POST katalog` | leitung | `fassung, offen, kontakt` |

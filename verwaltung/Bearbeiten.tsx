@@ -6,7 +6,7 @@ import { Auswahl, Bild, Chip, DateiFeld, Feld, Fenster, Hinweis, Knopf, Reiter, 
 import { buchSuchen, doseName, doseZuCode, dosenLaden, dosenSuchen, filmBeschreibung, filmSuchen, FSK, holen, isbn, MARKEN, MEDIEN, type Buch, type Dose, type Farbe, type Film, type FilmFund } from '../kern/medien.ts';
 import { platzText } from '../kern/regeln.ts';
 import { foto, tag, useScan } from '../kiosk/gemeinsam.tsx';
-import { boxWahl, fotoHochladen, Kameraknopf, platzWahl, useGemeinsam, useTun, type Rahmen } from './gemeinsam.tsx';
+import { boxWahl, ding, fotoAusNetz, fotoHochladen, Kameraknopf, platzWahl, useGemeinsam, useTun, type Rahmen } from './gemeinsam.tsx';
 
 /** Alles als Text, wie es im Feld steht. Umgewandelt wird erst beim Speichern */
 const alsZahl = (t: string, was: string): number | null => { if (!t.trim()) return null; const n = Number(t.trim().replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); if (!Number.isFinite(n) || n < 0) throw new Error(`${was}: Tragt bitte eine Zahl ein.`); return n; };
@@ -40,14 +40,18 @@ export function Bearbeiten({ r, art, x, vorgabe, zu }: { r: Rahmen; art: 'box' |
   const [filme, setFilme] = useState<FilmFund[] | null>(null); const [dosen, setDosen] = useState<Dose[]>([]);
   const buchHolen = (code: string) => tun.los(async () => {
     const d = await buchSuchen(code); if (!d) return setSuche(isbn(code)!), Promise.reject(new Error('Dieses Buch kennt keine der Büchereien. Tragt es bitte von Hand ein.'));
-    let bild = f.foto; if (!bild) try { const t = await fetch(d.bild, { signal: AbortSignal.timeout(10000), referrerPolicy: 'no-referrer', credentials: 'omit' }); if (t.ok) bild = await fotoHochladen(await t.blob()); } catch { /* ohne Bild geht es auch */ }
+    const bild = f.foto ?? (await fotoAusNetz(d.bild)) ?? null;
     setF((a) => ({ ...a, art: 'buch', name: a.name || d.name, buch: { ...a.buch, ...d.buch }, seiten: String(d.buch.seiten ?? a.seiten), foto: bild })); return 'Gefunden und eingetragen. Schaut bitte, ob alles stimmt.';
   });
   const filmHolen = () => tun.los(async () => { const l = await filmSuchen(f.name, holen); setFilme(l); if (!l.length) throw new Error('Diesen Film kennt Wikidata nicht. Prüft den Titel oder tragt ihn von Hand ein.'); });
   const filmNehmen = (d: FilmFund) => tun.los(async () => { const beschreibung = await filmBeschreibung(d); setFilme(null); setF((a) => ({ ...a, name: d.titel, film: { medium: a.film.medium, ...d.film, ...(beschreibung ? { beschreibung } : {}) }, dauer: String(d.film.dauer ?? '') })); return 'Eingetragen. Vergleicht bitte die Altersfreigabe mit der Hülle.'; });
   const doseNehmen = (d: Dose) => { setDosen([]); setSuche(''); setF((a) => ({ ...a, art: 'spray', name: a.name || doseName(d), verbrauch: true, farbe: { marke: d.marke, linie: d.linie, code: d.code, name: d.name, hex: d.hex, deckkraft: d.deckkraft, effekt: d.effekt } })); };
   const dosenFinden = (t: string) => { setSuche(t); void dosenLaden().then((alle) => { const d = doseZuCode(alle, t); if (d) doseNehmen(d); else setDosen(t.trim().length > 1 ? dosenSuchen(alle, t) : []); }, (e: Error) => tun.setFehler(e.message)); };
+  /** Neu anlegen, aber den Code gibt es schon: Dann ist oft nur ein weiteres Stück dazugekommen */
+  const [schonDa, setSchonDa] = useState<number | null>(null); const da = ding(v, schonDa);
+  const einsDazu = () => tun.los(async () => { const a = await tun.senden<{ gegenstaende: { gesamtzahl: number }[] }>('POST auffuellen', { gegenstaende: [{ id: da!.id, dazu: 1 }] }); return `Von „${da!.name}“ habt ihr jetzt ${a.gegenstaende[0]!.gesamtzahl}.`; });
   const gelesen = (fund: Fund, code: string) => { // Der Strichcode vom Hersteller darf gleichzeitig der Barcode sein
+    setSchonDa(null); if (!stand && !istBox && fund?.art === 'gegenstand' && fund.gegenstand.status !== 'ausgemustert') { tun.setFehler(''); return setSchonDa(fund.gegenstand.id); }
     if (fund && !(fund.art === art && (fund.art === 'gegenstand' ? fund.gegenstand.id : fund.art === 'box' ? fund.box.id : 0) === stand?.id)) return tun.setFehler(`Den Barcode „${code}“ gibt es schon.`);
     tun.setFehler(''); if (istBox) return setzen({ code });
     if (isbn(code)) { setzen({ art: 'buch', code: stand?.code || code, eigenerCode: true, buch: { ...f.buch, isbn: isbn(code)! } }); setSeite('Details'); if (!f.name) void buchHolen(code); return; }
@@ -56,9 +60,13 @@ export function Bearbeiten({ r, art, x, vorgabe, zu }: { r: Rahmen; art: 'box' |
   useScan((x, code) => gelesen(x, code) ?? true); /* ein neuer Code ist hier genau richtig */ useEffect(() => { if (vorgabe?.code) gelesen(null, vorgabe.code); }, []);
 
   // ---------- Speichern ----------
+  const [gemacht, setGemacht] = useState<Record<string, string>>({}); // Heute geprüft, mit Bemerkung. Kommt beim Speichern in den Verlauf
   const speichern = (noch = false) => tun.los(async () => {
     const p = f.pruefungen.filter((q) => q.bezeichnung.trim());
     if (p.length < f.pruefungen.length) throw new Error('Bei einem Prüftermin fehlt, was geprüft wird.');
+    if (stand && sitzung.schluessel) for (const q of p.filter((y) => y.id in gemacht)) {
+      const text = gemacht[q.id]!.trim(); await tun.senden('POST notieren', { typ: 'pruefung', ziele: [{ art, id: stand.id }] }, { inhalt: { text: `${q.bezeichnung.trim()}${q.art === 'ablauf' ? ' erneuert' : ' erledigt'}${text ? `: ${text}` : ''}` } }); setGemacht(({ [q.id]: _, ...rest }) => rest);
+    }
     const zusatz = f.liegt.startsWith('B:') ? '' : f.zusatz.trim(); const mehr = { ...(zusatz !== gem.alt.zusatz.trim() ? { platz_zusatz: zusatz } : {}), foerderer_id: f.mg ? Number(f.mg) : null, pruefungen: p.length ? p : null, ...(istBox ? {} : {
       anschaffung: f.anschaffung || null, preis: alsZahl(f.preis, 'Preis'), verbrauch: f.verbrauch || null, mindestbestand: ganz(f.mindest, 'Mindestbestand') || null, art: f.art || null,
       buch: f.art === 'buch' ? voll({ ...f.buch, seiten: ganz(f.seiten, 'Seiten') ?? undefined }) : null, film: f.art === 'film' ? voll({ ...f.film, dauer: ganz(f.dauer, 'Dauer') ?? undefined }) : null, farbe: f.art === 'spray' ? voll(f.farbe) : null,
@@ -72,10 +80,10 @@ export function Bearbeiten({ r, art, x, vorgabe, zu }: { r: Rahmen; art: 'box' |
   });
 
   const termin = (i: number, neu: Partial<Prueftermin> | null) => setzen({ pruefungen: neu ? f.pruefungen.map((p, j) => (j === i ? { ...p, ...neu } : p)) : f.pruefungen.filter((_, j) => j !== i) });
-  const geprueft = (i: number) => { const p = f.pruefungen[i]!; const d = new Date(`${tag(0)}T12:00:00`); const t = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + (p.intervall_monate || 12)); d.setDate(Math.min(t, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); termin(i, { faellig: tag(0, d) }); };
+  const geprueft = (i: number) => { const p = f.pruefungen[i]!; const d = new Date(`${tag(0)}T12:00:00`); const t = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + (p.intervall_monate || 12)); d.setDate(Math.min(t, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); termin(i, { faellig: tag(0, d) }); setGemacht((x) => ({ [p.id]: '', ...x })); };
   const reiter = istBox ? ['Allgemein', 'Prüftermine'] : ['Allgemein', 'Details', 'Prüftermine', 'Mehr'];
   return <Fenster breit titel={stand ? `${istBox ? 'Box' : 'Gegenstand'} bearbeiten` : istBox ? 'Neue Box' : 'Neuer Gegenstand'} fuss={<><Knopf aus={tun.laeuft} onClick={() => zu()}>{vorgabe?.davor && !gem.geaendert ? 'Schließen' : 'Abbrechen'}</Knopf>{!stand && !istBox && <Knopf aus={tun.laeuft} onClick={() => void speichern(true)}>Speichern und noch einen</Knopf>}<Knopf art="tat" aus={tun.laeuft} onClick={() => void speichern()}>Speichern</Knopf></>}>
-    <div class="felder">{tun.anzeige ?? (vorgabe?.davor && <Hinweis art="gut">„{vorgabe.davor}“ ist gespeichert. Tragt jetzt den nächsten Gegenstand ein. Platz, Art und Mittelgeber sind übernommen.</Hinweis>)}{gem.anzeige}<Reiter namen={reiter} aktiv={seite} wahl={setSeite} />
+    <div class="felder">{tun.anzeige ?? (vorgabe?.davor && <Hinweis art="gut">„{vorgabe.davor}“ ist gespeichert. Tragt jetzt den nächsten Gegenstand ein. Platz, Art und Mittelgeber sind übernommen.</Hinweis>)}{da && <Hinweis art="achtung" rechts={<Knopf aus={tun.laeuft} onClick={() => void einsDazu()}>1 Stück dazu</Knopf>}>„{da.name}“ gibt es schon, eingetragen {da.gesamtzahl === 1 ? 'ist 1 Stück' : `sind ${da.gesamtzahl} Stück`}. Ist noch eins dazugekommen?</Hinweis>}{gem.anzeige}<Reiter namen={reiter} aktiv={seite} wahl={setSeite} />
       {seite === 'Allgemein' && <div class="paar"><div class="felder"><Feld name="Name" wert={f.name} setzen={(name) => setzen({ name })} />
         <Auswahl name="Wo liegt es?" leer="Noch kein Platz" wert={f.liegt} setzen={(liegt) => setzen({ liegt, zusatz: '' })} wahl={istBox ? platzWahl(v) : [...boxWahl(v), ...platzWahl(v)]} />{!!g?.auch?.length && <Hinweis>Steht auch hier: {orteText(g.auch, v.lage, 'und', 6)}. Wählt ihr einen anderen Platz, gilt danach nur noch der.</Hinweis>}
         {!f.liegt.startsWith('B:') && (!g?.auch?.length || f.liegt !== gem.alt.liegt) && <Feld name="Wo genau?" wert={f.zusatz} setzen={(zusatz) => setzen({ zusatz })} platzhalter="z. B. links hinten, hinter der Tür" hilfe="Sehen alle am Tablet. Also nichts Persönliches." />}{!!frueher && !f.liegt.startsWith('B:') && !f.zusatz && f.liegt === gem.alt.liegt && <Hinweis rechts={<Knopf onClick={() => setzen({ zusatz: frueher })}>Übernehmen</Knopf>}>In der früheren App stand: „{frueher}“. Das sieht bisher nur das Team.</Hinweis>}
@@ -99,9 +107,11 @@ export function Bearbeiten({ r, art, x, vorgabe, zu }: { r: Rahmen; art: 'box' |
           <div class="reihe"><span class="dehnen">Marke</span>{Object.entries(MARKEN).map(([k, n]) => <Chip key={k} an={f.farbe.marke === k} onClick={() => setzen({ farbe: { ...f.farbe, marke: k } })}>{n}</Chip>)}</div>
           <div class="paar">{([['Linie', 'linie'], ['Farbnummer', 'code'], ['Farbname', 'name']] as const).map(([n, k]) => <Feld key={k} name={n} wert={f.farbe[k] ?? ''} setzen={(t) => setzen({ farbe: { ...f.farbe, [k]: t } })} />)}<label class="feld">Farbton<input type="color" value={f.farbe.hex ?? '#888888'} onInput={(e) => setzen({ farbe: { ...f.farbe, hex: e.currentTarget.value } })} /></label></div></>}
         <Feld mehrzeilig name="Beschreibung im Katalog" wert={f.beschreibung} setzen={(beschreibung) => setzen({ beschreibung })} hilfe="Diesen Text sehen alle am Tablet. Keine Namen eintragen." /></>}
-      {seite === 'Prüftermine' && <>{f.pruefungen.map((p, i) => <div class="felder karte" key={p.id}><div class="paar"><Feld name="Was wird geprüft?" platzhalter="z. B. Elektro-Prüfung" wert={p.bezeichnung} setzen={(t) => termin(i, { bezeichnung: t })} /><Feld name="Nächster Termin" art="date" wert={p.faellig ?? ''} setzen={(t) => termin(i, { faellig: t || undefined })} /></div>
-        <div class="reihe"><span class="dehnen">Wie oft?</span>{([[6, 'halbjährlich'], [12, 'jährlich'], [24, 'alle 2 Jahre'], [48, 'alle 4 Jahre']] as const).map(([n, t]) => <Chip key={n} an={p.intervall_monate === n} onClick={() => termin(i, { intervall_monate: n })}>{t}</Chip>)}</div>
-        {jaNein('Nach dem Termin nicht mehr ausleihen?', !!p.sperren, (b) => termin(i, { sperren: b }))}<div class="reihe"><Knopf dehnen onClick={() => geprueft(i)}>Heute geprüft</Knopf><Knopf dehnen onClick={() => termin(i, null)}>Termin entfernen</Knopf></div></div>)}
+      {seite === 'Prüftermine' && <>{f.pruefungen.map((p, i) => <div class="felder karte" key={p.id}><div class="paar"><Feld name={p.art === 'ablauf' ? 'Was läuft ab?' : 'Was wird geprüft?'} platzhalter={p.art === 'ablauf' ? 'z. B. Verbandmaterial' : 'z. B. Elektro-Prüfung'} wert={p.bezeichnung} setzen={(t) => termin(i, { bezeichnung: t })} /><Feld name={p.art === 'ablauf' ? 'Läuft ab am' : 'Nächster Termin'} art="date" wert={p.faellig ?? ''} setzen={(t) => termin(i, { faellig: t || undefined })} /></div>
+        <div class="paar"><div class="felder"><span>Was ist es?</span><div class="reihe"><Chip an={p.art !== 'ablauf'} onClick={() => termin(i, { art: 'pruefung' })}>Prüfung</Chip><Chip an={p.art === 'ablauf'} onClick={() => termin(i, { art: 'ablauf' })}>Ablaufdatum</Chip></div></div><Feld name="Alle wie viele Monate?" art="number" platzhalter="12 heißt jährlich" wert={String(p.intervall_monate ?? '')} setzen={(t) => /^\d{0,3}$/.test(t.trim()) && termin(i, { intervall_monate: Number(t) || undefined })} /></div>
+        {jaNein('Nach dem Termin nicht mehr ausleihen?', !!p.sperren, (b) => termin(i, { sperren: b }))}
+        {p.id in gemacht && stand ? (sitzung.schluessel ? <Feld name="Bemerkung dazu" platzhalter="z. B. bestanden, Kabel getauscht" wert={gemacht[p.id]!} setzen={(t) => setGemacht({ ...gemacht, [p.id]: t })} hilfe="Steht nach dem Speichern verschlüsselt im Verlauf." /> : <p class="leise">Der neue Termin ist eingetragen. Zum Übernehmen noch speichern.</p>)
+          : <div class="reihe"><Knopf dehnen onClick={() => geprueft(i)}>{p.art === 'ablauf' ? 'Heute erneuert' : 'Heute geprüft'}</Knopf><Knopf dehnen onClick={() => termin(i, null)}>Termin entfernen</Knopf></div>}</div>)}
         {!f.pruefungen.length && <p class="leise">Noch kein Prüftermin. Nützlich für Elektrogeräte, Leitern oder Verbandkästen.</p>}
         <Knopf onClick={() => setzen({ pruefungen: [...f.pruefungen, { id: crypto.randomUUID().slice(0, 8), bezeichnung: '', faellig: tag(365), intervall_monate: 12, sperren: false }] })}>Prüftermin dazu</Knopf>
         {istBox && <Mittelgeberwahl r={r} f={f} setzen={setzen} />}{istBox && <Notizfeld r={r} text={f.notiz} setzen={(notiz) => setzen({ notiz })} />}</>}
