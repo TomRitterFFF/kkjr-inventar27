@@ -3,7 +3,7 @@ name: Android-Tablet
 on:
   workflow_dispatch:
   push:
-    paths: ['.github/workflows/android.yml', 'werkzeuge/android-*', 'geraet/**', 'probe/**', 'start/**']
+    paths: ['.github/workflows/android.yml', 'werkzeuge/android-*', 'werkzeuge/starter-bauen.sh', 'starter/**', 'geraet/**', 'probe/**', 'start/**']
 permissions:
   contents: read
 concurrency:
@@ -42,6 +42,7 @@ jobs:
           C="$ANDROID_AVD_HOME/tablet.avd/config.ini"
           sed -i -E '/^(hw\.lcd\.(width|height|density)|hw\.keyboard|hw\.ramSize|hw\.initialOrientation|hw\.camera\.(back|front)|skin\..*|showDeviceFrame|hw\.device\..*) ?=/d' "$C"
           printf '%s\n' hw.lcd.width=1280 hw.lcd.height=800 hw.lcd.density=160 hw.keyboard=yes hw.ramSize=4096 hw.initialOrientation=landscape hw.camera.back=virtualscene hw.camera.front=emulated skin.name=1280x800 skin.path=1280x800 >> "$C"
+      - run: werkzeuge/starter-bauen.sh "$APP_ADRESSE" starter.apk
       - name: Prüfen
         run: |
           nohup node --experimental-strip-types werkzeuge/android-server.js > server.txt 2>&1 &

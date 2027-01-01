@@ -31,6 +31,22 @@ Am Tablet steht es unter „Eine Woche Dauerlauf“. Die Leitung findet es in de
 |---|---|
 | Alles klappt, eine Woche ohne Ausfall | Das Tablet bleibt, die App läuft in Chrome |
 | Bildschirmtastatur geht nicht auf | Kein Hindernis, die App bekommt eine eigene |
-| Nach dem Neustart muss jemand die App antippen | Zu entscheiden: antippen reicht, oder eine Android-Hülle startet sie von selbst |
+| Nach dem Neustart muss jemand die App antippen | Den Verleih-Starter installieren, siehe unten |
 | Drucken oder Etikettendrucker klappt nicht | Eine Android-Hülle wird nötig, oder gedruckt wird vom Laptop |
 | Das Tablet geht immer wieder von selbst aus | Ein anderes Tablet nehmen, das kann keine App beheben |
+
+## Verleih-Starter: Die App öffnet sich nach dem Einschalten von selbst
+
+Der Starter ist eine winzige Android-App. Er hat keine Berechtigungen und speichert nichts. Er öffnet nur den Verleih: nach dem Einschalten, bei jeder Home-Taste und wenn die App zugeht. Eine angefangene Ausleihe bleibt dabei stehen.
+
+1. Zuerst die App selbst auf den Startbildschirm legen (Schritt „App installieren“ oben).
+2. Am Tablet in Chrome `starter.apk` an der Adresse der App öffnen, zum Beispiel `https://verleih.kkjr-tf.de/starter.apk`. Den Knopf dafür gibt es auch in der Geräteprobe unter „Neustart“.
+3. Die Datei installieren. Android warnt vor einer unbekannten App und fragt, ob Chrome Apps installieren darf. Danach könnt ihr das wieder verbieten.
+4. Android-Einstellungen, „Apps“, „Standard-Apps“, „Startbildschirm“: „Verleih-Starter“ wählen.
+5. Das Tablet neu starten und nachsehen.
+
+An die Android-Einstellungen kommt ihr weiterhin, indem ihr von oben nach unten wischt und das Zahnrad antippt. Wollt ihr den Starter loswerden, wählt dort wieder den alten Startbildschirm.
+
+Jede Veröffentlichung baut den Starter mit einem neuen Wegwerf-Schlüssel. Nötig ist eine neue Fassung fast nie. Falls doch: erst den alten entfernen, dann den neuen installieren. Dabei geht nichts verloren.
+
+Google will im Lauf des Jahres 2027 auch hier verlangen, dass sich Entwickler von selbst installierten Apps ausweisen. Dann kann Android die Installation ablehnen. Ein schon installierter Starter und die App selbst sind davon voraussichtlich nicht betroffen, sicher ist das nicht. Ohne Starter tippt nach dem Einschalten jemand auf das Symbol.

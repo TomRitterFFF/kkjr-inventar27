@@ -163,7 +163,21 @@ def dauerlauf():
     assert wach, 'Der Bildschirm ging im Dauerlauf aus'
     return 'Ausfall erkannt, Bildschirm blieb von selbst an · ' + ' | '.join(filter(None, map(name, baum())))[-330:]
 
-for titel, f in (('Tablet starten', start), ('App laden', laden), ('Auf den Startbildschirm', startbildschirm), ('Als App öffnen', als_app), ('Scanner', scanner), ('Bildschirmtastatur', tastatur), ('Etikettendrucker', etiketten), ('Papierdrucker', papier), ('Kamera', kamera), ('Neustart', neustart), ('Dauerlauf', dauerlauf)):
+def starter():
+    # Verleih-Starter als Startbildschirm: Nach dem Einschalten muss die App ohne Antippen da sein, und die Home-Taste darf nichts neu laden
+    r = adb('install', 'starter.apk'); assert 'Success' in r, r
+    sh('cmd package set-home-activity de.verleih.starter/.Starter'); verbindung()
+    sh('input keyevent 3'); finden('Geräteprobe|Geöffnet als', 60); bild('starter-home')
+    if not finden('^Geöffnet als$', 3, False): tippen('^Geräteprobe$')
+    tippen('^Papierdrucker'); finden('Testblatt drucken'); sh('input keyevent 3'); time.sleep(5)
+    assert finden('Testblatt drucken', 15, False), 'Die Home-Taste hat die Seite neu geladen'
+    adb('reboot'); time.sleep(15); hochfahren(); verbindung()
+    finden('Willkommen zurück|Geräteprobe|Geöffnet als|Dieses Gerät anmelden|Eine Woche Dauerlauf', 90); bild('starter-neustart'); v = vorn()
+    assert 'webapk' in v or 'chrome' in v, f'vorn ist {v}'
+    voll = not finden('Weitere Optionen|More options', 2, False)
+    return f'nach dem Einschalten von selbst da, ohne Adresszeile: {voll}, Home-Taste lädt nicht neu, vorn: {v}'
+
+for titel, f in (('Tablet starten', start), ('App laden', laden), ('Auf den Startbildschirm', startbildschirm), ('Als App öffnen', als_app), ('Scanner', scanner), ('Bildschirmtastatur', tastatur), ('Etikettendrucker', etiketten), ('Papierdrucker', papier), ('Kamera', kamera), ('Neustart', neustart), ('Dauerlauf', dauerlauf), ('Verleih-Starter', starter)):
     schritt(titel, f)
     if titel in ('Tablet starten', 'App laden') and not ergebnis[-1][0]: break
 with open(f'{ORDNER}/chrome.txt', 'w') as f: f.write(adb('logcat', '-d', '-s', 'chromium:*', 'AndroidRuntime:E'))

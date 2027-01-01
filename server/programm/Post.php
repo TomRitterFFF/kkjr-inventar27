@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Mails ans Team. Nie mit Namen, nie mit Freitexten (die kann der Server gar nicht lesen), nie an jemand anderen als die eingetragenen
+ * Mails ans Team. Die an Ausleihende stehen in Mitglieder.php. Nie mit Namen, nie mit Freitexten (die kann der Server gar nicht lesen), nie an jemand anderen als die eingetragenen
  * Adressen. Einen Wecker hat der Webspace nicht: Angestoßen wird das alle paar Minuten, wenn sich ein Gerät meldet.
  */
 final class Post {
@@ -12,14 +12,15 @@ final class Post {
   const TAGE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
   public function __construct(private Zugang $z, private array $einst) {}
 
-  public function einstellung(): array { return (json_decode(merker($this->z->db, 'post') ?? '', true) ?: []) + ['an' => [], 'was' => [], 'zeit' => 7]; }
+  public function einstellung(): array { return (json_decode(merker($this->z->db, 'post') ?? '', true) ?: []) + ['an' => [], 'was' => [], 'zeit' => 7, 'mitglieder' => []]; }
   public function speichern(array $d): array {
     $an = is_array($d['an'] ?? null) ? array_values(array_unique(array_filter(array_map(fn ($x) => is_string($x) ? trim($x) : '', $d['an'])))) : [];
     if (count($an) > self::HOECHSTENS) nein(400, 'mail', 'Höchstens ' . self::HOECHSTENS . ' Adressen.');
     foreach ($an as $a) if (!filter_var($a, FILTER_VALIDATE_EMAIL)) nein(400, 'mail', 'Diese Adresse stimmt nicht: ' . mb_substr($a, 0, 60));
     $zeit = $d['zeit'] ?? $this->einstellung()['zeit'];
     if (!is_int($zeit) || $zeit < 0 || $zeit > 23) nein(400, 'angabe', 'Die Uhrzeit ist eine volle Stunde von 0 bis 23.');
-    $e = ['an' => $an, 'was' => array_values(array_intersect(self::ARTEN, is_array($d['was'] ?? null) ? $d['was'] : [])), 'zeit' => $zeit];
+    $e = ['an' => $an, 'was' => array_values(array_intersect(self::ARTEN, is_array($d['was'] ?? null) ? $d['was'] : [])), 'zeit' => $zeit,
+      'mitglieder' => is_array($d['mitglieder'] ?? null) ? array_values(array_intersect(Mitglieder::ARTEN, $d['mitglieder'])) : $this->einstellung()['mitglieder']];
     merken($this->z->db, 'post', json_encode($e));
     return $e;
   }
@@ -34,7 +35,7 @@ final class Post {
     merken($this->z->db, 'post_probe', (string) time());
     if (!$this->senden($e['an'], 'probe', 'Probe-Mail', "Diese Mail kommt vom Verleih-Server.\nWenn ihr sie lest, funktionieren die Benachrichtigungen.")) nein(502, 'mail', 'Der Webspace hat die Mail nicht angenommen.');
   }
-  private function senden(array $an, string $art, string $betreff, string $text): bool {
+  public function senden(array $an, string $art, string $betreff, string $text): bool {
     $von = $this->einst['absender'] ?? '' ?: 'verleih@' . preg_replace('/:\d+$/', '', $this->einst['adresse']);
     $kopf = ['From' => "Verleih <$von>", 'MIME-Version' => '1.0', 'Content-Type' => 'text/plain; charset=utf-8', 'Content-Transfer-Encoding' => '8bit', 'Auto-Submitted' => 'auto-generated'];
     $gut = true;
@@ -46,6 +47,8 @@ final class Post {
 
   /** Was kommt an? Nichts wird verschickt. Bei Ausleihe und Rückgabe die letzte, die es gab */
   public function vorschau(Bestand $b, string $art): array {
+    if ($art === 'katalog') { [$betreff, $text] = Mitglieder::katalogMail($b); return ['betreff' => $betreff, 'text' => $text]; }
+    if ($art === 'erinnerung') { [$betreff, $text] = Mitglieder::erinnerung($b, $b->db->query("SELECT id, rueckgabe_geplant AS bis FROM vorgaenge WHERE art = 'ausleihe' AND rueckgabe_geplant IS NOT NULL ORDER BY id DESC LIMIT 1")->fetch() ?: ['id' => 1, 'bis' => date('Y-m-d', strtotime('+1 day'))]); return ['betreff' => $betreff, 'text' => $text]; }
     if (!in_array($art, self::ARTEN, true)) nein(400, 'art', 'Diese Mail gibt es nicht.');
     $vorher = fn (string $was): int => (int) frage($b->db, 'SELECT COALESCE(MAX(id), 0) - 1 FROM vorgaenge WHERE art = ?' . ($was === 'rueckgabe' ? ' AND id IN (SELECT vorgang FROM positionen)' : ''), [$was])->fetchColumn();
     $m = match ($art) {
@@ -101,9 +104,9 @@ final class Post {
 
   // ---------- Texte. Jede Mail ist [Betreff, Text] ----------
   const OHNE = 'Diese Mail enthält mit Absicht keine Namen.';
-  private static function vorsatz(Bestand $b): string { return $b->bereich === 'probe' ? 'Zum Üben: ' : ''; }
+  public static function vorsatz(Bestand $b): string { return $b->bereich === 'probe' ? 'Zum Üben: ' : ''; }
   private static function liste(array $z, int $hoechstens = 40): string { return '- ' . implode("\n- ", array_slice($z, 0, $hoechstens)) . (count($z) > $hoechstens ? "\n- und " . (count($z) - $hoechstens) . ' weitere' : ''); }
-  private static function tagText(string $d): string { $t = strtotime($d); return self::TAGE[(int) date('w', $t)] . date(', d.m.Y', $t); }
+  public static function tagText(string $d): string { $t = strtotime($d); return self::TAGE[(int) date('w', $t)] . date(', d.m.Y', $t); }
   private static function wann(string $d): string { return self::tagText($d) . date(', H:i', strtotime($d)) . ' Uhr'; }
   private static function mehrzahl(int $n, string $eins, string $viele): string { return "$n " . ($n === 1 ? $eins : $viele); }
   private static function aufgaben(string $betreff, array $zeilen): array { return [$betreff, "Im Verleih gibt es etwas zu tun:\n\n" . self::liste($zeilen) . "\n\nMehr steht in der Verwaltung auf der Startseite.\n" . self::OHNE]; }

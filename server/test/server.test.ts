@@ -230,7 +230,7 @@ describe('Verwalten', () => {
   });
   test('Geräte holen nur, was neu ist', async () => {
     const { stand } = (await t1.ruf('GET v1/bestand')).o;
-    expect((await t1.ruf(`GET v1/bestand?seit=${stand}`)).o).toEqual({ stand, unveraendert: true });
+    expect((await t1.ruf(`GET v1/bestand?seit=${stand}`)).o).toEqual({ stand, unveraendert: true, mails: [] });
     const g = await neu({ name: 'Lampe' });
     await leihen(t2, [{ gegenstand: g.id, menge: 1 }]);
     const r = (await t1.ruf(`GET v1/bestand?seit=${stand}`)).o;

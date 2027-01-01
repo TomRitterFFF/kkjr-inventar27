@@ -30,7 +30,7 @@ beforeAll(async () => {
 afterAll(() => { const p = php?.probleme(); php?.ende(); expect(p).toEqual([]); });
 
 test('Uhrzeit: nur volle Stunden, ohne Angabe bleibt sie, am Anfang 7 Uhr', async () => {
-  expect((await leitung.ruf('GET v1/benachrichtigung')).o).toEqual({ an: [], was: [], zeit: 7, protokoll: [] });
+  expect((await leitung.ruf('GET v1/benachrichtigung')).o).toEqual({ an: [], was: [], zeit: 7, mitglieder: [], protokoll: [] });
   for (const zeit of [24, -1, 7.5, '8', null].slice(0, 4)) expect((await leitung.ruf('POST v1/benachrichtigung', { an: [AN], was: [], zeit })).s).toBe(400);
   expect((await einstellen([], 9)).o.zeit).toBe(9); expect((await leitung.ruf('POST v1/benachrichtigung', { an: [AN], was: [] })).o.zeit).toBe(9);
 });
