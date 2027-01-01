@@ -6,13 +6,12 @@ import { grenzen, Raumbild, Regalbild, type Inhalt } from '../bausteine/Raumbild
 import { istDose } from '../kern/farben.ts';
 import { fachVon, plaetze, platzText, type Regal } from '../kern/regeln.ts';
 import { foto, symbolVon, unbekannt, useScan } from '../kiosk/gemeinsam.tsx';
-import { LichtSeite } from './Regallicht.tsx';
 import { boxWahl, ding, gemeint, imRegal, mehrzahl, ohnePlatz, passt, platzWahl, Tippt, useGemeinsam, useTun, VSeite, zielAus, type Rahmen, type Tun } from './gemeinsam.tsx';
 
-const REITER = ['Regale und Orte', 'Umräumen', 'Raumplan', 'Licht am Regal'];
+const REITER = ['Regale und Orte', 'Umräumen', 'Raumplan'];
 export function LagerSeite({ r }: { r: Rahmen }) {
   const [reiter, setReiter] = useState(r.ziel?.art === 'reiter' ? String(r.ziel.id) : REITER[0]!); const [ziel, setZiel] = useState(''); const oben = <Reiter namen={REITER} aktiv={reiter} wahl={(x) => { setZiel(''); setReiter(x); }} />;
-  return reiter === 'Umräumen' ? <Umraeumen r={r} oben={oben} anfang={ziel} /> : reiter === 'Raumplan' ? <Raumplan r={r} oben={oben} /> : reiter === 'Licht am Regal' ? <LichtSeite r={r} oben={oben} /> : <Regale r={r} oben={oben} hinein={(p) => { setZiel(p); setReiter('Umräumen'); }} />;
+  return reiter === 'Umräumen' ? <Umraeumen r={r} oben={oben} anfang={ziel} /> : reiter === 'Raumplan' ? <Raumplan r={r} oben={oben} /> : <Regale r={r} oben={oben} hinein={(p) => { setZiel(p); setReiter('Umräumen'); }} />;
 }
 type Teil = { r: Rahmen; oben: preact.ComponentChildren };
 /** vorher: wo alles lag, so wie der Server es geantwortet hat */

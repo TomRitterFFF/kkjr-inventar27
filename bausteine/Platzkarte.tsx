@@ -18,11 +18,10 @@ const Regalleiste = ({ lager, ziel }: { lager: Lager; ziel: string }) => <div cl
 
 export interface Naechstes { titel: string; /** wo, in Worten */ text: string; plaetze: string[]; symbol: SymbolName; farbe?: string | null }
 /** jetzt: was als Nächstes dran ist. Fehlt es, ist alles erledigt */
-/** leuchtet: Am echten Regal brennt dort gerade Licht */
-export function Platzkarte({ holen, jetzt, noch, fertig, lager, leuchtet, erledigt }: { holen?: boolean; leuchtet?: boolean; jetzt?: Naechstes; noch: number; fertig?: string; lager: Lager; erledigt: () => void }) {
+export function Platzkarte({ holen, jetzt, noch, fertig, lager, erledigt }: { holen?: boolean; jetzt?: Naechstes; noch: number; fertig?: string; lager: Lager; erledigt: () => void }) {
   if (!jetzt) return <section class="karte platzkarte fertig"><div><Symbol name="ok" /><h2>{holen ? 'Eingepackt!' : 'Weggeräumt!'}</h2><p>{fertig}</p></div></section>;
   const da = jetzt.plaetze.filter((p) => platzText(p, lager)); const id = da.map(regalVon).find(Boolean)?.[1]; const regal = lager.regale.find((r) => r.id === id);
-  return <section class="karte platzkarte"><div class={regal && (regal.faecher || regal.ebenen > 5) ? 'hoch' : ''}><p class="leise">{leuchtet ? 'Folge dem Licht' : holen ? 'Als Nächstes holen' : 'Als Nächstes wegräumen'}{noch > 1 && ` · noch ${noch}`}</p><h2>{jetzt.titel}</h2><p class="wo"><Symbol name={leuchtet ? 'licht' : 'plan'} /><b>{jetzt.text}</b></p>
+  return <section class="karte platzkarte"><div class={regal && (regal.faecher || regal.ebenen > 5) ? 'hoch' : ''}><p class="leise">{holen ? 'Als Nächstes holen' : 'Als Nächstes wegräumen'}{noch > 1 && ` · noch ${noch}`}</p><h2>{jetzt.titel}</h2><p class="wo"><Symbol name="plan" /><b>{jetzt.text}</b></p>
     {regal && lager.regale.length > 1 && lager.regale.length < 9 && <Regalleiste lager={lager} ziel={regal.id} />}
     {regal ? <Regalfront regal={regal} lager={lager} ziele={da.filter((p) => regalVon(p)?.[1] === regal.id)} holen={holen} symbol={jetzt.symbol} farbe={jetzt.farbe} /> : !da.length && <p class="leise">Dafür ist kein Platz im Regal eingetragen. Frag im Zweifel das Team.</p>}
     <Knopf symbol="ok" onClick={erledigt}>{holen ? 'Eingepackt' : 'Weggeräumt'}</Knopf></div></section>;

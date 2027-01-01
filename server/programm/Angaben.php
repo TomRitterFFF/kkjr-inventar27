@@ -25,9 +25,6 @@ final class Angaben {
     'raumplan' => ['raeume' => ['*' => ['id' => 't20', 'name' => 't60', 'x' => 'mass', 'y' => 'mass', 'b' => 'mass', 't' => 'mass']],
       'dinge' => ['*' => ['id' => 't20', 'art' => ['regal', 'ort', 'tuer', 'fenster', 'moebel', 'tablet'], 'bezug' => 't20', 'name' => 't60', 'x' => 'mass', 'y' => 'mass', 'b' => 'mass', 't' => 'mass', 'raum' => 't20']]],
     'wartezeiten' => ['nachfrage' => 'zahl', 'ruhe' => 'zahl'], // in Minuten
-    // Licht am Regal (kern/regallicht.ts): nur Technik, keine Namen von Menschen
-    'regallicht' => ['geraete' => ['*' => ['id' => 't20', 'name' => 't60', 'adresse' => 't30']], 'holen' => 'farbe', 'weg' => 'farbe', 'hell' => 'zahl',
-      'baender' => ['*' => ['id' => 't20', 'regal' => 't20', 'geraet' => 't20', 'art' => ['regal', 'ebenen'], 'erste' => 'zahl', 'leds' => 'zahl', 'luecke' => 'zahl', 'von' => 'zahl', 'bis' => 'zahl', 'rechts' => 'ja', 'wechsel' => 'ja']]],
     'wunsch' => ['art' => ['farbe', 'buch', 'film', 'sonst', 'anleitung'], 'hex' => 'farbe'],
     'druckauftrag' => ['format' => 't30', 'kopfzeile' => 't80', 'praefix' => 't40', 'name' => 'ja', 'je' => 'zahl', 'stuecke' => ['*' => ['key' => 't80', 'titel' => 't300', 'code' => 't80', 'foerderung' => 't200', 'inhalt' => 't20000']]],
     'niimbot' => ['dichte' => 'zahl', 'richtung' => ['auto', 'top', 'left'], 'verfahren' => 't20', 'art' => 'zahl', 'versatz' => 'mass', 'schwelle' => 'zahl', 'autoFern' => 'ja'], // der Etikettendrucker, Namen wie in der bisherigen App

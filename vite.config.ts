@@ -21,10 +21,6 @@ const thema = process.env.THEMA || 'neutral';
 /** Steht direkt in der Seite. Erlaubt ist genau dieser Text, sonst kein Programm in der Seite */
 const waechter = readFileSync(new URL('./start/waechter.js', import.meta.url), 'utf8');
 
-/*
- * „http:“ in connect-src braucht nur das Licht am Regal (geraet/regallicht.ts): WLED-Geräte im WLAN können kein https, und Adressbereiche lassen sich
- * hier nicht angeben. Ins Internet führt das nicht: Aus einer https-Seite sperrt der Browser http überall, außer zu Adressen im eigenen WLAN, und dort erst nach Erlaubnis.
- */
 export default defineConfig({
   base: './', // läuft unter jeder Adresse, auch in einem Unterordner
   publicDir: 'oeffentlich',
@@ -36,7 +32,7 @@ export default defineConfig({
     // GitHub Pages kann keine eigenen Kopfzeilen senden, deshalb stehen die Sicherheitsregeln in der Seite. Nur beim Bauen, nicht beim Entwickeln
     name: 'sicherheitsregeln', apply: 'build',
     transformIndexHtml: () => [{ tag: 'meta', injectTo: 'head-prepend', attrs: { 'http-equiv': 'Content-Security-Policy', content: [
-      "default-src 'none'", `script-src 'self' 'sha256-${createHash('sha256').update(waechter).digest('base64')}'`, "style-src 'self'", `img-src 'self' data: blob: ${server}`.trim(), `connect-src 'self' ${NACHSCHLAGEN} http: ${server}`.trim(), "manifest-src 'self'", "worker-src 'self' blob:", "base-uri 'none'", "form-action 'none'",
+      "default-src 'none'", `script-src 'self' 'sha256-${createHash('sha256').update(waechter).digest('base64')}'`, "style-src 'self'", `img-src 'self' data: blob: ${server}`.trim(), `connect-src 'self' ${NACHSCHLAGEN} ${server}`.trim(), "manifest-src 'self'", "worker-src 'self' blob:", "base-uri 'none'", "form-action 'none'",
     ].join('; ') } }, { tag: 'script', injectTo: 'head-prepend', children: waechter }, { tag: 'link', attrs: { rel: 'manifest', href: './app.webmanifest' } }],
     // Damit Chrome die App auf den Startbildschirm legen und ohne Adresszeile öffnen kann
     generateBundle() {

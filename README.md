@@ -25,7 +25,6 @@ das Team verwaltet am Laptop oder Smartphone und kann dort über „Zur Ausleihe
 ## Weiterlesen
 
 * [Einrichten](docs/einrichten.md): Schritt für Schritt, ohne Vorkenntnisse
-* [Licht am Regal](docs/regallicht.md): Lichtbänder mit WLED, die das richtige Fach zeigen
 * [Schnittstelle](docs/schnittstelle.md) und [Aufbau](docs/aufbau.md): für alle, die mitentwickeln
 * [Mitmachen](CONTRIBUTING.md), [Sicherheit](SECURITY.md), [Bestandteile anderer](DRITTE.md)
 * Lizenz: [EUPL 1.2](LICENSE). Das KKJR-Logo gehört nicht dazu.

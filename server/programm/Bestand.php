@@ -115,7 +115,6 @@ final class Bestand {
         + (!$ab || frage($this->db, "SELECT 1 FROM einstellungen WHERE name = 'raumplan' AND stand > ?", [$ab])->fetchColumn() ? ['raumplan' => frage($this->db, "SELECT inhalt FROM einstellungen WHERE name = 'raumplan'")->fetchColumn() ?: null] : [])
         + (!$ab || frage($this->db, "SELECT 1 FROM einstellungen WHERE name = 'niimbot' AND stand > ?", [$ab])->fetchColumn() ? ['niimbot' => frage($this->db, "SELECT inhalt FROM einstellungen WHERE name = 'niimbot'")->fetchColumn() ?: null] : [])
         + (!$ab || frage($this->db, "SELECT 1 FROM einstellungen WHERE name = 'wartezeiten' AND stand > ?", [$ab])->fetchColumn() ? ['wartezeiten' => json_decode((string) frage($this->db, "SELECT inhalt FROM einstellungen WHERE name = 'wartezeiten'")->fetchColumn(), true) ?: null] : [])
-        + (!$ab || frage($this->db, "SELECT 1 FROM einstellungen WHERE name = 'regallicht' AND stand > ?", [$ab])->fetchColumn() ? ['regallicht' => json_decode((string) frage($this->db, "SELECT inhalt FROM einstellungen WHERE name = 'regallicht'")->fetchColumn(), true) ?: null] : [])
         + ($ab && ($v = frage($this->db, "SELECT geheim FROM einstellungen WHERE name = 'vertrag' AND stand > ?", [$ab])->fetchColumn()) ? ['vertrag' => $v] : []);
     });
   }
