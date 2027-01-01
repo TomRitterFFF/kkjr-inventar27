@@ -37,7 +37,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
   const [name, setName] = useState('');
   const [leute, setLeute] = useState<Person[]>([]);
   const [von, setVon] = useState(vormerken ? anfang?.von ?? '' : heute);
-  const [bis, setBis] = useState(vormerken ? anfang?.von ?? '' : ''); const [vormerkung, setVormerkung] = useState(anfang?.vormerkung);
+  const [bis, setBis] = useState(vormerken ? anfang?.von ?? '' : ''); const [ohneTag, setOhneTag] = useState(false); const [vormerkung, setVormerkung] = useState(anfang?.vormerkung); // ohneTag: wer den Rückgabetag noch nicht weiß, sagt das. Dann ist bis leer
   const [bild, setBild] = useState<{ titel: string; foto: string } | null>(null); const [lesenAnl, setLesenAnl] = useState(false); const [packen, setPacken] = useState<'pin' | 'name' | null>(null);
   const [gepackt, setGepackt] = useState<Record<string, number>>({}); const [trotzdem, setTrotzdem] = useState(false);
   const [bemerkung, setBemerkung] = useState<string | null>(null); const [aufPapier, setAufPapier] = useState(false);
@@ -55,7 +55,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
 
   const liste = gegenstaende.filter((g) => wahl[g.id]);
   const gesamt = liste.reduce((n, g) => n + wahl[g.id]!, 0);
-  const frei = (g: Gegenstand, a = von || heute, b = bis || a) => (vormerken && !(von && schritt > 1) ? (kaputt(g) ? 0 : g.gesamtzahl) : vormerken || b > heute ? freiInZeit(g, a, b) : g.frei);
+  const frei = (g: Gegenstand, a = von || heute, b = bis || (ohneTag ? '9999-12-31' : a)) => (vormerken && !(von && schritt > 1) ? (kaputt(g) ? 0 : g.gesamtzahl) : vormerken || b > heute ? freiInZeit(g, a, b) : g.frei);
   const freiInZeit = (g: Gegenstand, a: string, b: string) => freiImZeitraum(g, lage.ausleihen.flatMap((x) => x.positionen.filter((p) => p.gegenstand === g.id).map((p) => ({ menge: p.menge - p.menge_zurueck, bis: x.rueckgabe_geplant }))),
     lage.vormerkungen.filter((v) => v.id !== vormerkung).flatMap((v) => v.positionen.filter((p) => p.artikel_id === g.id).map((p) => ({ menge: p.menge, von: v.von, bis: v.bis }))), a, b, heute);
   const hoechstens = (g: Gegenstand) => (vormerken ? (kaputt(g) ? 0 : g.gesamtzahl) : g.frei);
@@ -88,7 +88,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
   const abholNamen = useOffen<{ name?: string }>(abholbar, sitzung.schluessel);
   const gleicherName = (a = '', b = '') => { const f = (x: string) => x.trim().replace(/\s+/g, ' ').toLowerCase(); return !!f(a) && f(a) === f(b); };
   const meine = vormerkung ? undefined : abholbar.find((v) => gleicherName(abholNamen.get(v.zu)?.name, name));
-  const abholen = (v: (typeof abholbar)[number]) => { setVormerkung(v.id); dazu('Dein Vorgemerktes', v.positionen.map((p) => [p.artikel_id, p.menge])); if (v.bis >= heute) setBis(v.bis); };
+  const abholen = (v: (typeof abholbar)[number]) => { setVormerkung(v.id); dazu('Dein Vorgemerktes', v.positionen.map((p) => [p.artikel_id, p.menge])); if (v.bis >= heute) { setBis(v.bis); setOhneTag(false); } };
   const dochNichtAbholen = (v: (typeof abholbar)[number]) => { setVormerkung(undefined); setBis(''); setWahl((w) => ({ ...w, ...Object.fromEntries(v.positionen.map((p) => [p.artikel_id, Math.max(0, (w[p.artikel_id] ?? 0) - p.menge)])) })); setFehler(''); setMeldung('Das Vorgemerkte ist wieder aus deiner Auswahl heraus.'); };
   const nehmen = (f: Fund, code = '') => {
     if (!f) return setFehler(unbekannt(code));
@@ -135,7 +135,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
 
   const amTablet = !vormerken && vertrag.aktiv && vertrag.unterschriftArt === 'tablet'; const unterschreiben = amTablet && !aufPapier;
   const fsk = vormerken ? 0 : Math.max(0, ...liste.map((g) => g.fsk));
-  const zuWenig = schritt > 1 && bis ? zusammen(gegenstaende).filter((l) => summe(l) && summe(l) > summe(l, (g) => frei(g))).map((l) => l[0]!) : [];
+  const zuWenig = schritt > 1 && (bis || ohneTag) ? zusammen(gegenstaende).filter((l) => summe(l) && summe(l) > summe(l, (g) => frei(g))).map((l) => l[0]!) : [];
   const abschliessen = async (sicher = false) => {
     setMeldung(''); if (unterschreiben && !striche.length) return setFehler('Unterschreibe bitte noch mit dem Finger.');
     if (!vormerken && ungepackt.length && !sicher) return setTrotzdem(true);
@@ -154,12 +154,12 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
         const zeit = uhrzeit(); let g = '';
         if (vertrag.aktiv && !unterschreiben) papier = { packlisten: ganze.packlisten.flatMap((id) => lage.packlisten.find((p) => p.id === id)?.name ?? []), boxen: ganzeBoxen.flatMap((id) => boxen.get(id)?.name ?? []), bemerkung: bemerkung?.trim() || undefined, nichtDabei: fehlt, vertrag, name: name.trim(), datum: zeit, bis, zeilen: liste.map((x) => ({ menge: wahl[x.id]!, name: x.name, code: x.code, box: x.box ? boxen.get(x.box)?.name : '' })) };
         const auftrag = await auftragBauen('POST ausleihen', async (nr) => ({
-          zeit, positionen: nackt, rueckgabeGeplant: bis, geheim: g = await geheim(nr), boxen: ganzeBoxen, packlisten: ganze.packlisten, ...(vormerkung ? { vormerkung } : {}), ...(fsk >= 12 ? { fsk } : {}),
+          zeit, positionen: nackt, rueckgabeGeplant: bis || null, geheim: g = await geheim(nr), boxen: ganzeBoxen, packlisten: ganze.packlisten, ...(vormerkung ? { vormerkung } : {}), ...(fsk >= 12 ? { fsk } : {}),
           ...(unterschreiben && striche.length ? { unterschrift: await verschliessen({ striche }, schloss, `bild:unterschrift:${nr}`) } : {}),
         }));
-        gebucht = (await buchen(auftrag, zeit, { art: 'ausleihe', bis, geheim: g, boxen: ganzeBoxen, nicht_dabei: fehlt, positionen }, lage.verbindung !== 'da')).gebucht; if (gebucht) nummer = auftrag.nummer;
+        gebucht = (await buchen(auftrag, zeit, { art: 'ausleihe', bis: bis || null, geheim: g, boxen: ganzeBoxen, nicht_dabei: fehlt, positionen }, lage.verbindung !== 'da')).gebucht; if (gebucht) nummer = auftrag.nummer;
       }
-      setOffen(null); setName(''); setBemerkung(null); setStriche([]); setFertig({ gebucht, termin: termin(bis, positionen), papier, nummer }); if (papier && vertrag.automatisch) void drucken(<Vertragsblatt {...papier} />); void nachladen();
+      setOffen(null); setName(''); setBemerkung(null); setStriche([]); setFertig({ gebucht, termin: bis && termin(bis, positionen), papier, nummer }); if (papier && vertrag.automatisch) void drucken(<Vertragsblatt {...papier} />); void nachladen();
     } catch (e) {
       if (vormerken && e instanceof KeineVerbindung) { setOffen(a); setFehler('Keine Antwort vom Server. Es ist noch nicht sicher, ob du vorgemerkt bist. Tippe bitte auf „Noch einmal versuchen“, es zählt nur einmal.'); }
       else {
@@ -177,9 +177,9 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
       if (!name.trim()) return setFehler('Schreib bitte deinen Namen oder deine Gruppe dazu.');
       if (fsk >= 12 && !alt) return setFehler(`Bestätige bitte, dass alle, die mitschauen, mindestens ${fsk} Jahre alt sind.`);
       if (vormerken && !von) return setFehler('Wähle bitte aus, ab wann du es brauchst.');
-      if (!bis) return setFehler('Wähle bitte aus, wann du es zurückbringst.');
-      if (von < heute || bis < heute) return setFehler('Dieser Tag ist schon vorbei. Nimm bitte einen späteren.');
-      if (bis < von) return setFehler('Der letzte Tag liegt vor dem ersten. Schau bitte noch einmal nach.');
+      if (!bis && !ohneTag) return setFehler('Wähle bitte aus, wann du es zurückbringst.');
+      if (von < heute || bis && bis < heute) return setFehler('Dieser Tag ist schon vorbei. Nimm bitte einen späteren.');
+      if (bis && bis < von) return setFehler('Der letzte Tag liegt vor dem ersten. Schau bitte noch einmal nach.');
       if (vormerken && zuWenig.length) return setFehler(`In dieser Zeit ist nicht genug frei: ${zuWenig.map((g) => `${g.name} (noch ${summe(gleiche(g, gegenstaende), (x) => frei(x))})`).join(', ')}. Nimm andere Tage oder weniger.`);
       if (vormerken) setWahl({ ...wahl, ...Object.assign({}, ...zusammen(gegenstaende).filter((l) => l.length > 1 && summe(l)).map((l) => verteilen(summe(l), l.map((g) => ({ id: g.id, jetzt: wahl[g.id] ?? 0, frei: frei(g) }))))) }); // an diesen Tagen kann eine andere Box die Dosen haben
     }
@@ -187,12 +187,12 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
   };
 
   if (fertig) return (
-    <Seite hilfe={null} bereich={vormerken ? 'stoebern' : undefined} mitte={<Schritte aktiv={4} />}><Geschafft titel={vormerken ? 'Ist vorgemerkt!' : 'Viel Spaß damit!'} text={vormerken ? `Hol es ${von === bis ? `am ${schoen(von)}` : `ab ${schoen(von)}`} hier ab.` : `${stueck(gesamt)} ausgeliehen. Bring ${gesamt === 1 ? 'es' : 'alles'} bitte bis ${schoen(bis)} zurück.`}>
+    <Seite hilfe={null} bereich={vormerken ? 'stoebern' : undefined} mitte={<Schritte aktiv={4} />}><Geschafft titel={vormerken ? 'Ist vorgemerkt!' : 'Viel Spaß damit!'} text={vormerken ? `Hol es ${von === bis ? `am ${schoen(von)}` : `ab ${schoen(von)}`} hier ab.` : `${stueck(gesamt)} ausgeliehen. Bring ${gesamt === 1 ? 'es' : 'alles'} bitte ${bis ? `bis ${schoen(bis)} zurück` : 'zurück, sobald du es nicht mehr brauchst'}.`}>
       {fertig.papier && <Hinweis rechts={<Knopf symbol="druck" onClick={() => void drucken(<Vertragsblatt {...fertig.papier!} />)}>{vertrag.automatisch ? 'Noch einmal drucken' : 'Leihvertrag drucken'}</Knopf>}>{vertrag.automatisch ? 'Unterschreib bitte noch den Leihvertrag aus dem Drucker' : 'Druck bitte noch den Leihvertrag und unterschreib ihn'}. {vertrag.fach ? <>Leg ihn dann hierhin: <b>{vertrag.fach}</b></> : 'Gib ihn dann dem Team.'}</Hinweis>}
       {!fertig.gebucht && <Hinweis art="achtung">{NOCH_NICHT}</Hinweis>}
       {fertig.nummer && lage.mails.includes('erinnerung') && bis > tag(1) && (mail === 'bestellt' ? <p><b>Wir erinnern dich per Mail.</b></p> : <Knopf onClick={() => setMail('offen')}>Per Mail erinnern</Knopf>)}
       {mail === 'offen' && <MailFenster ausleihe={fertig.nummer} zu={(ja) => setMail(ja ? 'bestellt' : '')} />}
-      {mail !== 'offen' && <FertigKnopf zurStartseite={zurStartseite} sekunden={vormerken ? ZEITEN.fertig : ZEITEN.fertigMitCode}>{!vormerken && <><QrCode name="Code für deinen Kalender" text={fertig.termin} /><p>Mit dem Handy abfotografieren: Der Rückgabetag kommt in deinen Kalender.</p></>}</FertigKnopf>}</Geschafft></Seite>
+      {mail !== 'offen' && <FertigKnopf zurStartseite={zurStartseite} sekunden={vormerken ? ZEITEN.fertig : ZEITEN.fertigMitCode}>{!vormerken && fertig.termin && <><QrCode name="Code für deinen Kalender" text={fertig.termin} /><p>Mit dem Handy abfotografieren: Der Rückgabetag kommt in deinen Kalender.</p></>}</FertigKnopf>}</Geschafft></Seite>
   );
   const t = suche.trim(); const passt = (...x: (string | null | undefined)[]) => enthaelt(t, ...x); const findet = (g: Gegenstand) => passt(g.name, g.code, g.box ? boxen.get(g.box)?.name : null, farbworte(g));
   const dosen = gegenstaende.filter(istDose); const farbig = zusammen(dosen).length > 1; const inBoxen = (l: Gegenstand[]) => [...new Set(l.map((g) => g.box && boxen.get(g.box)?.name).filter(Boolean))].join(', ');
@@ -226,14 +226,14 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
           {meine && <Hinweis rechts={<Knopf onClick={() => abholen(meine)}>Das bin ich</Knopf>}>Auf diesen Namen ist etwas vorgemerkt: {vorgemerktes(meine)}</Hinweis>}
           {fsk >= 12 && <><p>Der Film ist erst ab {fsk} Jahren. Stimmt das für eure Gruppe?</p>{chip(`Ja, alle sind mindestens ${fsk}`, alt, () => setAlt(!alt))}</>}</Karte>
         <Karte>{vormerken ? <><h2>Wann brauchst du es?</h2><Feld name="Erster Tag" art="date" ab={heute} wert={von} setzen={(x) => { setFehler(''); setVon(x); if (!bis || bis < x) setBis(x); }} /><Feld name="Letzter Tag" art="date" ab={von || heute} wert={bis} setzen={(x) => { setFehler(''); setBis(x); }} />{bemerkungsfeld}</>
-          : <><h2>Wann bringst du es zurück?</h2><Feld name="Tag" art="date" ab={heute} wert={bis} setzen={(x) => { setFehler(''); setBis(x); }} />
-            <div class="umbruch">{([['Heute noch', 0], ['Morgen', 1], ['In einer Woche', 7], ['In zwei Wochen', 14]] as const).map(([x, n]) => chip(x, bis === tag(n), () => setBis(tag(n))))}</div>
+          : <><h2>Wann bringst du es zurück?</h2><Feld name="Tag" art="date" ab={heute} wert={bis} setzen={(x) => { setFehler(''); setBis(x); setOhneTag(false); }} />
+            <div class="umbruch">{([['Heute', 0], ['Morgen', 1], ['In 1 Woche', 7], ['In 2 Wochen', 14]] as const).map(([x, n]) => chip(x, bis === tag(n), () => { setBis(tag(n)); setOhneTag(false); }))}{chip('Weiß ich noch nicht', ohneTag, () => { setFehler(''); setBis(''); setOhneTag(!ohneTag); })}</div>
             {bemerkungsfeld}
-            {!!zuWenig.length && <Hinweis art="achtung">Bis dahin schon für andere vorgemerkt: {zuWenig.map((g) => g.name).join(', ')}. Bring es bitte früher zurück.</Hinweis>}</>}</Karte></div>}
+            {!!zuWenig.length && <Hinweis art="achtung">{ohneTag ? 'Später' : 'Bis dahin'} schon für andere vorgemerkt: {zuWenig.map((g) => g.name).join(', ')}. Bring es bitte früher zurück.</Hinweis>}</>}</Karte></div>}
       {schritt === 3 && !vormerken && !!fehlt.length && <Hinweis art="achtung">Nicht mit dabei: {fehlt.slice(0, 3).map(warum).join(', ')}{fehlt.length > 3 && ` und ${fehlt.length - 3} mehr`}. Das musst du auch nicht zurückbringen.</Hinweis>}
       {schritt === 3 && <><div class="reihe"><h1 class="dehnen">Stimmt das so?</h1>{!vormerken && !!anleitungen.length && <Knopf symbol="buch" onClick={() => setLesenAnl(true)}>{anleitungen.length === 1 ? 'Anleitung' : 'Anleitungen'}</Knopf>}{!vormerken && dorthin && <Knopf symbol="plan" onClick={() => setWeg(true)}>Wo ist das?</Knopf>}</div><div class="spalten"><Karte><h2>{vormerken ? 'Das merkst du vor' : 'Einpacken und abhaken'}</h2><div class="liste">{vormerken ? zusammen(liste).map((l) => ({ l, g: l[0]! })).map(({ l, g }) => <Zeile key={g.id} symbol={symbolVon(g)} foto={foto(g.foto)} farbe={g.hex} titel={g.name} rechts={<b>{stueck(summe(l))}</b>} />)
         : eintraege.map((e) => { const n = hat(e); return <Zeile key={e.k} symbol={e.ding ? symbolVon(e.ding) : e.dosen ? 'farbe' : 'box'} foto={foto((e.ding ?? e.box)?.foto)} farbe={e.ding?.hex} titel={e.titel} text={e.text} rechts={<b>{n && n < e.soll ? `${n} von ${e.soll}${e.dosen ? ' Farben' : ''}` : stueck(e.stueck)}</b>} haken={n >= e.soll} onClick={() => { setFehler(''); setMeldung(''); abhaken(e, n >= e.soll ? 0 : e.soll); }} />; })}</div></Karte>
-        <Karte><h2>Angaben</h2><Steckbrief zeilen={vormerken ? [['Wer', name], ['Von', schoen(von)], ['Bis', schoen(bis)]] : [['Wer', name], ['Zurück am', schoen(bis)]]} />
+        <Karte><h2>Angaben</h2><Steckbrief zeilen={vormerken ? [['Wer', name], ['Von', schoen(von)], ['Bis', schoen(bis)]] : [['Wer', name], ['Zurück am', bis ? schoen(bis) : 'weißt du noch nicht']]} />
           {unterschreiben ? <><Unterschrift striche={striche} setzen={(s) => { setFehler(''); setStriche(s); }} /><div class="reihe"><Knopf dehnen onClick={() => setLesen(true)}>Bedingungen</Knopf><Knopf dehnen aus={!striche.length} onClick={() => setStriche([])}>Neu schreiben</Knopf><Knopf dehnen onClick={() => { setFehler(''); setStriche([]); setAufPapier(true); }}>Auf Papier</Knopf></div></> : amTablet ? <><Hinweis>Nach dem Abschließen wird der Leihvertrag gedruckt. Unterschreib ihn und gib ihn dem Team.</Hinweis><Knopf onClick={() => setAufPapier(false)}>Doch hier unterschreiben</Knopf></> : <Hinweis>{vormerken ? 'Beim Abholen leihst du es ganz normal aus.' : 'Schau kurz nach, ob alles heil ist.'}</Hinweis>}</Karte></div></>}
       {trotzdem && <Rueckfrage titel="Hast du alles eingepackt?" text={`Noch nicht abgehakt: ${ungepackt.slice(0, 4).map((e) => e.titel).join(', ')}${ungepackt.length > 4 ? ` und ${ungepackt.length - 4} mehr` : ''}.`} ok="Ja, alles dabei" nein="Weiter einpacken" zu={() => setTrotzdem(false)} ja={() => void abschliessen(true)} />}
       {lesen && <Fenster titel="Unsere Bedingungen" fuss={<Knopf art="tat" onClick={() => setLesen(false)}>Schließen</Knopf>}><p class="absatz">{vertrag.bedingungen}</p></Fenster>}

@@ -24,7 +24,7 @@ const unterschreiben = async (p: Page) => {
   for (let i = 1; i < 12; i++) await p.mouse.move(b.x + 60 + i * 20, b.y + b.height / 2 + (i % 2 ? -25 : 25));
   await p.mouse.up();
 };
-const angebenUndAbschliessen = async (p: Page, name: string, bis = 'In einer Woche') => {
+const angebenUndAbschliessen = async (p: Page, name: string, bis = 'In 1 Woche') => {
   await knopf(p, 'Weiter').click(); await p.getByLabel(/Dein Name/).fill(name); await knopf(p, bis).click(); await knopf(p, 'Weiter').click();
   await unterschreiben(p); await knopf(p, 'Ausleihe abschließen').click(); await knopf(p, 'Ja, alles dabei').click(); await p.getByText('Viel Spaß damit!').waitFor();
 };
@@ -49,7 +49,7 @@ afterAll(async () => { const p = [...(u?.probleme ?? []), ...(u?.php.probleme() 
 test('Hilfe auf jeder Seite, auch mitten im Ablauf geht dabei nichts verloren', async () => {
   const hilfe = async (titel: string, bild: string) => { await knopf(t1, 'Hilfe').click(); await t1.getByRole('dialog').getByRole('heading', { name: titel }).waitFor(); await seite(t1, `hilfe-${bild}`, true); await knopf(t1, 'Schließen').click(); };
   await hilfe('So funktioniert’s', 'start'); await knopf(t1, 'Katalog').click(); await hilfe('Hilfe zum Katalog', 'katalog'); await knopf(t1, 'Zurück').click(); await knopf(t1, 'Was ist gerade frei?').click(); await hilfe('Hilfe zum Kalender', 'kalender'); await knopf(t1, 'Zurück').click(); await knopf(t1, /Etwas zurückgeben/).click(); await hilfe('Hilfe zum Zurückgeben', 'zurueck'); await knopf(t1, 'Abbrechen').click();
-  await knopf(t1, /Etwas ausleihen/).click(); await hilfe('Hilfe zum Auswählen', 'auswahl'); await scannen(t1, await code('Fußball')); await t1.getByText('„Fußball“ ist dabei.').waitFor(); await knopf(t1, 'Weiter').click(); await t1.getByLabel(/Dein Name/).fill('Kim'); await hilfe('Hilfe zu deinen Angaben', 'angaben'); expect(await t1.getByLabel(/Dein Name/).inputValue()).toBe('Kim'); await knopf(t1, 'In einer Woche').click(); await knopf(t1, 'Weiter').click(); await hilfe('Hilfe zum Einpacken', 'einpacken'); await knopf(t1, 'Abbrechen').click(); await t1.getByRole('dialog').getByRole('button').last().click(); await t1.getByText('Was möchtest du tun?').waitFor();
+  await knopf(t1, /Etwas ausleihen/).click(); await hilfe('Hilfe zum Auswählen', 'auswahl'); await scannen(t1, await code('Fußball')); await t1.getByText('„Fußball“ ist dabei.').waitFor(); await knopf(t1, 'Weiter').click(); await t1.getByLabel(/Dein Name/).fill('Kim'); await hilfe('Hilfe zu deinen Angaben', 'angaben'); expect(await t1.getByLabel(/Dein Name/).inputValue()).toBe('Kim'); await knopf(t1, 'In 1 Woche').click(); await knopf(t1, 'Weiter').click(); await hilfe('Hilfe zum Einpacken', 'einpacken'); await knopf(t1, 'Abbrechen').click(); await t1.getByRole('dialog').getByRole('button').last().click(); await t1.getByText('Was möchtest du tun?').waitFor();
 }, 60000);
 test('Scannen meldet sich: Ton und Rand, grün oder rot, abschaltbar', async () => {
   const [ball, beamer] = [await code('Fußball'), await code('Beamer')]; await t1.evaluate(() => { const w = window as any; w.toene = []; const f = AudioContext.prototype.createOscillator; AudioContext.prototype.createOscillator = function () { const o = f.call(this); const s = o.start.bind(o); o.start = (z?: number) => { w.toene.push(o.frequency.value); s(z); }; return o; }; });
@@ -103,6 +103,13 @@ test('Ausgeliehen an Tablet 1, zurückgegeben an Tablet 2, mit dem Scanner', asy
   await steckbrief('Fußball', 'Ausgeliehen0');
 });
 
+test('Rückgabetag noch offen: geht auch, und der Vertrag und die Verwaltung wissen es', async () => {
+  await knopf(t1, /Etwas ausleihen/).click(); await t1.getByLabel('Suchen').fill('beamer'); await knopf(t1, 'Beamer: mehr').click(); await knopf(t1, 'Weiter').click(); await t1.getByLabel(/Dein Name/).fill('Ohne Tag');
+  await knopf(t1, 'Weiter').click(); await t1.getByText('Wähle bitte aus, wann du es zurückbringst.').waitFor(); // gefragt wird trotzdem
+  await knopf(t1, 'Weiß ich noch nicht').click(); await seite(t1, 'ohne-tag', true); await knopf(t1, 'Weiter').click(); await t1.locator('.steckbrief', { hasText: 'weißt du noch nicht' }).waitFor();
+  await unterschreiben(t1); await knopf(t1, 'Ausleihe abschließen').click(); await knopf(t1, 'Ja, alles dabei').click(); await t1.getByText('sobald du es nicht mehr brauchst').waitFor(); expect(await t1.getByLabel('Code für deinen Kalender').count()).toBe(0); await seite(t1, 'ohne-tag-fertig'); await nachHause(t1);
+  await knopf(t1, /Etwas zurückgeben/).click(); await t1.getByLabel('Suchen').fill('Ohne Tag'); await zeile(t1, 'Ohne Tag').click(); await knopf(t1, 'Alles dabei').click(); await knopf(t1, 'Weiter').click(); await knopf(t1, 'Rückgabe abschließen').click(); await nachHause(t1);
+}, 60000);
 test('Internet-Ausfall mitten in der Buchung: Nichts geht verloren, auch nicht bei einem Neustart', async () => {
   await t1.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated');
   await knopf(t1, /Etwas ausleihen/).click(); await zeile(t1, 'Beamer').getByText('noch 1 frei').waitFor({ timeout: 40000 }); // erst offline gehen, wenn die Rückgabe von Tablet 2 hier angekommen ist
@@ -151,7 +158,7 @@ test('Ganze Box, Packliste und Film ab 12', async () => {
   await knopf(t1, /Etwas ausleihen/).click(); await knopf(t1, 'Ganze Boxen').click(); await seite(t1, 'boxen');
   await zeile(t1, 'Bastelkiste').getByRole('button').click(); await t1.getByText('„Bastelkiste“ ist dabei.').waitFor();
   await knopf(t1, 'Packlisten').click(); await zeile(t1, 'Sommerfest').getByRole('button').click(); await knopf(t1, 'Gegenstände').click(); await knopf(t1, 'Der lange Weg nach Hause: mehr').click();
-  await knopf(t1, 'Weiter').click(); await t1.getByLabel(/Dein Name/).fill('Ferienlager'); await knopf(t1, 'In zwei Wochen').click(); await t1.getByText('schon für andere vorgemerkt').waitFor();
+  await knopf(t1, 'Weiter').click(); await t1.getByLabel(/Dein Name/).fill('Ferienlager'); await knopf(t1, 'In 2 Wochen').click(); await t1.getByText('schon für andere vorgemerkt').waitFor();
   await knopf(t1, 'Weiter').click(); await t1.getByText('mindestens 12 Jahre alt').waitFor(); await seite(t1, 'fsk', true);
   await knopf(t1, 'Ja, alle sind mindestens 12').click(); await knopf(t1, 'Weiter').click(); await unterschreiben(t1); await seite(t1, 'einpacken'); await knopf(t1, 'Ausleihe abschließen').click(); await knopf(t1, 'Ja, alles dabei').click(); await t1.getByText('Viel Spaß damit!').waitFor(); await nachHause(t1);
   // Bastelkiste zurück, von der Knete ist die Hälfte verbraucht
