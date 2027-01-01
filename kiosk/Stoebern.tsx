@@ -7,7 +7,7 @@ import { aehnliche, dosenKurz, enthaelt, familie, familienVon, farblich, farbwor
 import { freiImZeitraum } from '../kern/regeln.ts';
 import { anleitungenZu, useAnleitungen } from './Anleitungen.tsx';
 import type { Anfang } from './Ausleihen.tsx';
-import { foto, kaputt, kurz, Notbetrieb, schoen, stueck, symbolVon, tag, unbekannt, useScan, type KioskAngaben } from './gemeinsam.tsx';
+import { foto, KameraKnopf, kaputt, kurz, Notbetrieb, schoen, stueck, symbolVon, tag, unbekannt, useScan, type KioskAngaben } from './gemeinsam.tsx';
 import { MailFenster } from './Mail.tsx';
 import { Wunsch } from './Wunsch.tsx';
 
@@ -17,7 +17,7 @@ const artVon = (g: Gegenstand) => (ARTEN.some(([a]) => a && a === g.art) ? g.art
 const freie = (l: Gegenstand[]) => l.reduce((n, g) => n + g.frei, 0);
 const freiText = (l: Gegenstand[], wann?: Map<number, string>) => { const da = wann && l.flatMap((g) => wann.get(g.id) ?? []).sort()[0]; return freie(l) ? `${freie(l)} frei` : l.map(kaputt).find(Boolean) ?? (l.every((g) => !g.gesamtzahl) ? 'gerade leer' : da ? `ausgeliehen bis etwa ${kurz(da)}` : 'gerade ausgeliehen'); };
 
-export function Katalog({ sitzung, lage, zurStartseite, ausleihen }: KioskAngaben & { ausleihen: (f: Fund) => void }) {
+export function Katalog({ sitzung, lage, zurStartseite, kamera, ausleihen }: KioskAngaben & { ausleihen: (f: Fund) => void }) {
   const [art, setArt] = useState<string | null>(null);
   const [nurFrei, setNurFrei] = useState(false);
   const [farbe, setFarbe] = useState<string | null>(null);
@@ -40,7 +40,7 @@ export function Katalog({ sitzung, lage, zurStartseite, ausleihen }: KioskAngabe
   const anleitungen = g ? anleitungenZu(lage, new Set([g.id]), new Set(g.box ? [g.box] : [])) : box ? anleitungenZu(lage, new Set(), new Set([box.id])) : []; const zurBox = box ? wegZu(lage.plan, lage.lager, box.platz ? [{ platz: box.platz, name: box.name }] : []) : null;
   return <Seite hilfe="katalog" bereich="stoebern" links={<Knopf symbol="zurueck" onClick={zurStartseite}>Zurück</Knopf>} mitte={<b class="gross">Katalog</b>} rechts={<>{lage.mails.includes('katalog') && <Knopf aus={lage.verbindung !== 'da'} onClick={() => setMail(true)}>Katalog per Mail</Knopf>}<Knopf aus={lage.verbindung !== 'da' || !sitzung.schluessel} onClick={() => setWunsch(true)}>Etwas wünschen</Knopf></>}>{mail && <MailFenster zu={() => setMail(false)} />}
     {fehler ? <Hinweis art="gefahr">{fehler}</Hinweis> : <Notbetrieb lage={lage} />}
-    <div class="reihe"><Feld name="Im Katalog suchen" ohneTitel art="search" platzhalter="Suchen" wert={suche} setzen={setSuche} /><Chip an={nurFrei} onClick={() => setNurFrei(!nurFrei)}>Gerade frei</Chip></div>
+    <div class="reihe"><Feld name="Im Katalog suchen" ohneTitel art="search" platzhalter="Suchen" wert={suche} setzen={setSuche} /><Chip an={nurFrei} onClick={() => setNurFrei(!nurFrei)}>Gerade frei</Chip><KameraKnopf kamera={kamera} /></div>
     <div class="umbruch"><Chip an={art === null} onClick={() => setArt(null)}>Alles</Chip>{ARTEN.filter(([a]) => lage.gegenstaende.some((x) => artVon(x) === a)).map(([a, n]) => <Chip key={a} an={art === a} onClick={() => setArt(a)}>{n}</Chip>)}{lage.gegenstaende.some((x) => x.verbrauch && !istDose(x)) && <Chip an={art === 'verbrauch'} onClick={() => setArt('verbrauch')}>Zum Aufbrauchen</Chip>}{!!lage.boxen.size && <Chip an={art === 'boxen'} onClick={() => setArt('boxen')}>Ganze Boxen</Chip>}</div>
     {art === 'film' && lage.gegenstaende.some((x) => artVon(x) === 'film' && x.fsk) && <div class="umbruch"><Chip an={alter === null} onClick={() => setAlter(null)}>Jedes Alter</Chip>{ALTER.map(([n, t]) => <Chip key={n} an={alter === n} onClick={() => setAlter(n)}>{t}</Chip>)}</div>}
     {art === 'spray' && <Farbwahl farben={familienVon(dosen)} aktiv={farbe} wahl={setFarbe} />}

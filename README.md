@@ -1,7 +1,7 @@
 # Verleih Inventar
 
 Inventar und Verleih für Jugendarbeit, Vereine und Ehrenamt. Jugendliche leihen an einem Tablet an der Wand selbst aus und geben zurück,
-das Team verwaltet am Laptop oder Smartphone und kann dort über „Zur Ausleihe“ auch selbst ausleihen und zurückgeben, alle sehen den Katalog.
+das Team verwaltet am Laptop oder Smartphone und kann dort über „Zur Ausleihe“ auch selbst ausleihen und zurückgeben, die Codes liest dabei die Kamera, alle sehen den Katalog.
 
 > **In Entwicklung.** Gebaut sind das Fundament, die Übernahme der Daten aus der bisherigen App, die Bedienung am Tablet, die Verwaltung und das Reservieren von unterwegs. Jetzt folgt die Generalprobe. Zum echten Arbeiten taugt die App erst ab Version 1.0, bis dahin läuft sie nur mit Übungsdaten.
 > Die bisherige App ohne Server bleibt [in der Vorgeschichte](../../tree/70171b14dd6bb7f00ca85c4857231042a5831a28) erhalten (Stand 2.13.29).

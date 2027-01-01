@@ -167,7 +167,7 @@ test('Hinter dem „?“ steht auf jeder Seite eine Hilfe', async () => {
 }, 60000);
 
 test('Mittelgeber vielen auf einmal zuordnen', async () => {
-  await menue(l, 'Gegenstände'); await knopf(l, 'Mehrere auswählen').click(); await l.getByText('Noch nichts ausgewählt').waitFor(); for (const n of ['Beamer', 'Fußball']) await l.getByRole('button', { name: new RegExp(`^${n}`) }).click(); await l.getByLabel('Gegenstand suchen').fill('Frisbee'); await knopf(l, 'Alle 1 aus der Liste anhaken').click(); await l.getByText('3 Gegenstände ausgewählt').waitFor(); await l.getByLabel('Gegenstand suchen').fill(''); await seite(l, 'mehrere');
+  await menue(l, 'Gegenstände'); await knopf(l, 'Mehrere auswählen').click(); await l.getByText('Noch nichts ausgewählt').waitFor(); for (const n of ['Beamer', 'Fußball']) await l.getByRole('button', { name: new RegExp(`^${n}`) }).click(); await l.getByLabel('Gegenstand suchen').fill('Frisbee'); await knopf(l, 'Alle 1 anhaken').click(); await l.getByText('3 Gegenstände ausgewählt').waitFor(); await l.getByLabel('Gegenstand suchen').fill(''); await seite(l, 'mehrere');
   await knopf(l, 'Mittelgeber zuordnen').click(); await l.getByLabel('Wer hat das bezahlt?').selectOption('keiner'); await l.getByText('Bei einem davon steht ein Mittelgeber. Der Eintrag wird entfernt.').waitFor(); await seite(l, 'zuordnen'); await l.getByLabel('Wer hat das bezahlt?').selectOption({ label: 'Beispiel-Stiftung, 2023' }); await knopf(l, 'Zuordnen').click(); await gut(l, '3 Gegenstände zugeordnet: Beispiel-Stiftung.');
   await l.getByRole('button', { name: /^Fußball/ }).click(); await l.locator('.steckbrief', { hasText: 'MittelgeberBeispiel-Stiftung' }).waitFor(); await menue(l, 'Boxen'); await knopf(l, 'Mehrere auswählen').click(); await l.getByRole('button', { name: /^Dosenbox/ }).click(); await l.getByText('1 Box ausgewählt').waitFor(); await seite(l, 'mehrere-boxen'); await knopf(l, 'Abbrechen').click();
 }, 60000);
@@ -216,6 +216,29 @@ test('Von unterwegs, solange zum Reservieren noch der Schlüssel fehlt: nichts w
   await menue(l, 'Von unterwegs'); await l.getByText('Zum Reservieren fehlt noch ein Schritt').waitFor(); await knopf(l, /^Katalog (freigeben|schließen)/).waitFor(); await seite(l, 'unterwegs-ohne-schluessel');
   await knopf(l, 'So geht es').click(); await l.getByRole('dialog').getByText('Er ist nicht geheim').waitFor(); await seite(l, 'unterwegs-so-geht-es'); await knopf(l, 'Schließen').click(); await weg(l);
 });
+test('Beim Wechseln der Reiter bleibt alles auf derselben Höhe, am Handy und am Laptop', async () => {
+  const fehler: string[] = []; const hoehe = async (p: Page, was: string) => (await p.locator(was).first().boundingBox())?.y;
+  for (const [b, h] of [[390, 844], [1280, 800]] as const) {
+    await l.setViewportSize({ width: b, height: h });
+    for (const seite of ['Ausgeliehen', 'Schäden und Wünsche', 'Lager und Plätze', 'Auswertung', 'Von unterwegs', 'Einstellungen']) {
+      await menue(l, seite); const namen = await l.locator('.reiter').first().getByRole('tab').allTextContents(); const soll = [await hoehe(l, '.reiter'), await l.locator('.inhalt .leise').first().evaluate((e) => (e as HTMLElement).offsetHeight)];
+      for (const n of namen) {
+        await reiter(l, n); await l.waitForTimeout(150); const ist = [await hoehe(l, '.reiter'), await l.locator('.inhalt .leise').first().evaluate((e) => (e as HTMLElement).offsetHeight)]; if (String(ist) !== String(soll)) fehler.push(`${b} ${seite}, ${n}: ${ist} statt ${soll}`);
+        if (bilder && /Schäden/.test(seite)) await l.screenshot({ path: path.join(bilder, `v-reiter-${b}-${n.replace(/\W/g, '')}.png`) });
+        for (const f of await l.locator('.filter').all()) { const x = await f.boundingBox(); if (x && x.height > 120) fehler.push(`${b} ${seite}, ${n}: Filter ${x.height} hoch`); }
+      }
+    }
+  }
+  expect(fehler).toEqual([]);
+}, 60000);
 test('Am Handy lässt sich alles bedienen', async () => {
   const h = await u.geraet(390, 844); await h.goto(u.adresse); await anmelden(h, 'leitung', LEITUNG, 'Handy'); await h.getByText('Was ist zu tun?').waitFor(); for (const m of ['Übersicht', 'Boxen', 'Gegenstände', 'Lager und Plätze', 'Ausgeliehen', 'Etiketten', 'Inventur', 'Auswertung', 'Sicherung', 'Einstellungen']) { await menue(h, m); await h.waitForTimeout(150); await seite(h, `handy-${m.toLowerCase().replace(/\W+/g, '-')}`); }
+  // Oben antippen reicht: Die Einzelheiten stehen sofort da, samt Knöpfen, und zurück geht es an dieselbe Stelle der Liste
+  const zuSehen = async (name: string | RegExp) => { const b = await knopf(h, name).boundingBox(); expect(b && b.y > 50 && b.y + b.height <= 844, `${name} ist im Bild`).toBe(true); }; const stelle = () => h.locator('.inhalt').evaluate((e) => Math.round(e.scrollTop));
+  await menue(h, 'Gegenstände'); await h.locator('.inhalt').evaluate((e) => e.scrollTo(0, 400)); await h.waitForTimeout(100); const vorher = await stelle(); expect(vorher).toBe(400);
+  const sichtbar = await h.locator('.zeile').evaluateAll((l) => l.findIndex((e) => e.getBoundingClientRect().top > 150)); await h.locator('.zeile').nth(sichtbar).click(); await h.locator('.detail').waitFor(); expect(await stelle()).toBe(0);
+  for (const n of ['Zurück zur Liste', 'Bearbeiten', 'Löschen']) await zuSehen(n); await seite(h, 'handy-gegenstand-offen'); await knopf(h, 'Zurück zur Liste').click(); await expect.poll(stelle).toBe(vorher);
+  // Mehrere auswählen: Anzahl und Knöpfe bleiben unten stehen
+  await h.locator('.inhalt').evaluate((e) => e.scrollTo(0, 0)); await knopf(h, 'Mehrere auswählen').click(); await h.locator('.spalten .zeile').first().click(); await h.getByText('1 Gegenstand ausgewählt').waitFor(); for (const n of [/^Alle \d+ anhaken/, 'Auswahl leeren', 'Mittelgeber zuordnen', 'Abbrechen']) await zuSehen(n); await seite(h, 'handy-mehrere'); await knopf(h, 'Abbrechen').click();
+  await menue(h, 'Etiketten'); await h.locator('.zeile').first().click(); await zuSehen(/weiter zum Drucken/); await seite(h, 'handy-etiketten-gewaehlt'); await knopf(h, /weiter zum Drucken/).click(); await h.waitForTimeout(200); await zuSehen('Aussehen');
 }, 60000);

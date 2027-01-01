@@ -2,7 +2,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from 'playwright';
-import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'vitest';
 import { messen } from '../bausteine/messen.js';
 import { umgebung, type Umgebung } from './umgebung.ts';
 
@@ -22,6 +22,8 @@ beforeAll(async () => {
   await l.getByLabel('Benutzername').fill('leitung'); await l.getByLabel('Passwort').fill(PASSWORT); await l.getByLabel(/Wie heißt dieses Gerät/).fill('Laptop'); await knopf('Gerät anmelden').click(); await knopf('Übungsdaten neu anlegen').click(); await knopf('Übungsdaten ersetzen').click(); await l.getByText('Knete geht zur Neige').waitFor();
 });
 beforeEach(async () => { await l.reload(); await l.getByText('Was ist zu tun?').waitFor(); });
+/** Geht etwas schief, steht im Protokoll, was gerade auf dem Bildschirm war. Hier gibt es nur erfundene Daten */
+afterEach(async (x) => { if (x.task.result?.state === 'fail') for (const [n, p] of [['Laptop', l], ['Tablet', t]] as const) console.log(`${n} zeigte: ${(await p.locator('body').innerText().catch(() => '?')).replace(/\s+/g, ' ').slice(0, 700)}`); });
 afterAll(async () => { const p = [...(u?.probleme ?? []), ...(u?.php.probleme() ?? [])]; await u?.ende(); expect(p).toEqual([]); });
 
 test('Code gibt es schon: ein Stück dazu statt doppelt anlegen', async () => {

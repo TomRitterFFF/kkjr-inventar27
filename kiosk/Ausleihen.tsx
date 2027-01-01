@@ -6,7 +6,7 @@ import { dochNicht } from '../geraet/signal.ts';
 import { auftragBauen, auftragSenden, KeineVerbindung, pinSperren, ServerAbsage, type Auftrag } from '../abgleich/server.ts';
 import { useOffen } from '../abgleich/verwaltung.ts';
 import { buchen, uhrzeit } from '../abgleich/warteschlange.ts';
-import { Bild, Chip, Farbwahl, Feld, Fenster, Geschafft, Hinweis, Karte, Knopf, Rueckfrage, Schritte, Seite, Steckbrief, Unterschrift, Zaehler, Zeile, type Strich } from '../bausteine/index.tsx';
+import { Bewegt, Handgriff, Bild, Chip, Farbwahl, Feld, Fenster, Geschafft, Hinweis, Karte, Knopf, Rueckfrage, Schritte, Seite, Steckbrief, Unterschrift, Zaehler, Zeile, type Strich } from '../bausteine/index.tsx';
 import { THEMA } from '../bausteine/themen.ts';
 import { dosenKurz, enthaelt, familie, familienVon, farblich, farbworte, gleiche, inhaltText, istDose, verteilen, zusammen } from '../kern/farben.ts';
 import { fachVon, freiImZeitraum, nichtDabei, platzText, type Fehlteil } from '../kern/regeln.ts';
@@ -16,7 +16,7 @@ import { Vertragsblatt, type Blattangaben } from '../bausteine/Vertragsblatt.tsx
 import { VERTRAG, vertragLesen, type Vertrag } from '../abgleich/vertrag.ts';
 import { verschliessen } from '../kern/schluessel.ts';
 import { AnleitungenFenster, anleitungenZu } from './Anleitungen.tsx';
-import { FertigKnopf, foto, kaputt, NOCH_NICHT, kurz, Notbetrieb, schoen, stueck, symbolVon, tag, unbekannt, useNamen, useScan, ZEITEN, type KioskAngaben } from './gemeinsam.tsx';
+import { FertigKnopf, foto, KameraKnopf, kaputt, NOCH_NICHT, kurz, Notbetrieb, schoen, stueck, symbolVon, tag, unbekannt, useNamen, useScan, ZEITEN, type KioskAngaben } from './gemeinsam.tsx';
 import { vorgemerktes } from './Stoebern.tsx';
 import { MailFenster } from './Mail.tsx';
 import { PinFenster } from './Team.tsx';
@@ -24,7 +24,7 @@ import { PinFenster } from './Team.tsx';
 export interface Anfang { fund?: Fund; vormerkung?: number; /** beim Vormerken: erster Tag */ von?: string }
 
 type Art = 'einzeln' | 'dosen' | 'boxen' | 'packlisten' | 'vorgemerkt';
-export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: KioskAngaben & { vormerken?: boolean; anfang?: Anfang }) {
+export function Ausleihen({ sitzung, lage, zurStartseite, kamera, vormerken, anfang }: KioskAngaben & { vormerken?: boolean; anfang?: Anfang }) {
   const { gegenstaende, boxen, packlisten } = lage;
   const heute = tag(0); const ausgeliehenAn = useNamen(lage.ausleihen, sitzung);
   const nachNummer = useMemo(() => new Map(gegenstaende.map((g) => [g.id, g])), [gegenstaende]);
@@ -125,6 +125,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
     setGepackt((x) => ({ ...x, [e.k]: n })); setMeldung(n < e.soll ? `„${was}“: ${n} von ${e.soll} gescannt.` : `„${was}“ ist eingepackt.`);
   };
   useScan((f, code) => (laeuft || offen || fertig || trotzdem || lesen || packen || bild ? null : schritt === 1 ? nehmen(f, code) : schritt === 3 && !vormerken ? einpacken(f, code) : null), true);
+  const kameraStoert = schritt === 2 || !!fertig || (schritt === 3 && (vormerken || !ungepackt.length)); useEffect(() => { if (kameraStoert) kamera?.(false); }, [kameraStoert]); // Platz zum Schreiben und Unterschreiben
   useEffect(() => {
     if (anfang?.fund && nehmen(anfang.fund) === false) dochNicht();
     const v = lage.vormerkungen.find((x) => x.id === anfang?.vormerkung);
@@ -188,7 +189,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
 
   if (fertig) return (
     <Seite hilfe={null} bereich={vormerken ? 'stoebern' : undefined} mitte={<Schritte aktiv={4} />}><Geschafft titel={vormerken ? 'Ist vorgemerkt!' : 'Viel Spaß damit!'} text={vormerken ? `Hol es ${von === bis ? `am ${schoen(von)}` : `ab ${schoen(von)}`} hier ab.` : `${stueck(gesamt)} ausgeliehen. Bring ${gesamt === 1 ? 'es' : 'alles'} bitte ${bis ? `bis ${schoen(bis)} zurück` : 'zurück, sobald du es nicht mehr brauchst'}.`}>
-      {fertig.papier && <Hinweis rechts={<Knopf symbol="druck" onClick={() => void drucken(<Vertragsblatt {...fertig.papier!} />)}>{vertrag.automatisch ? 'Noch einmal drucken' : 'Leihvertrag drucken'}</Knopf>}>{vertrag.automatisch ? 'Unterschreib bitte noch den Leihvertrag aus dem Drucker' : 'Druck bitte noch den Leihvertrag und unterschreib ihn'}. {vertrag.fach ? <>Leg ihn dann hierhin: <b>{vertrag.fach}</b></> : 'Gib ihn dann dem Team.'}</Hinweis>}
+      {fertig.papier && <Hinweis rechts={<Knopf symbol="druck" onClick={() => void drucken(<Vertragsblatt {...fertig.papier!} />)}>{vertrag.automatisch ? 'Noch einmal drucken' : 'Leihvertrag drucken'}</Knopf>}><span class="reihe eng"><Bewegt klein name="unterschreiben" />{vertrag.fach && <Bewegt klein name="ablegen" />}<span class="dehnen">{vertrag.automatisch ? 'Unterschreib bitte noch den Leihvertrag aus dem Drucker' : 'Druck bitte noch den Leihvertrag und unterschreib ihn'}. {vertrag.fach ? <>Leg ihn dann hierhin: <b>{vertrag.fach}</b></> : 'Gib ihn dann dem Team.'}</span></span></Hinweis>}
       {!fertig.gebucht && <Hinweis art="achtung">{NOCH_NICHT}</Hinweis>}
       {fertig.nummer && lage.mails.includes('erinnerung') && bis > tag(1) && (mail === 'bestellt' ? <p><b>Wir erinnern dich per Mail.</b></p> : <Knopf onClick={() => setMail('offen')}>Per Mail erinnern</Knopf>)}
       {mail === 'offen' && <MailFenster ausleihe={fertig.nummer} zu={(ja) => setMail(ja ? 'bestellt' : '')} />}
@@ -211,7 +212,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
       {schritt < 3 ? <Knopf art="haupt" symbolRechts="weiter" aus={!gesamt || ohneSchluessel} onClick={weiter}>Weiter</Knopf> : <Knopf art="haupt" symbol="ok" aus={laeuft} onClick={() => void abschliessen()}>{offen ? 'Noch einmal versuchen' : vormerken ? 'Jetzt vormerken' : 'Ausleihe abschließen'}</Knopf>}</>}>
       {fehler ? <Hinweis art="gefahr">{fehler}</Hinweis> : meldung ? <Hinweis art="gut">{meldung}</Hinweis> : schritt === 1 && <Notbetrieb lage={lage} />}
       {ohneSchluessel && <Hinweis art="gefahr">Diesem Zugang fehlt der Schlüssel für Namen. Bitte meldet das Tablet mit einem anderen Zugang an.</Hinweis>}
-      {schritt === 1 && <div class="spalten"><Karte><div class="reihe"><h1>{vormerken ? 'Was brauchst du?' : 'Was nimmst du mit?'}</h1><Feld name="Suchen" ohneTitel art="search" platzhalter="Suchen" wert={suche} setzen={setSuche} /></div>
+      {schritt === 1 && <div class="spalten"><Karte><div class="reihe"><h1>{vormerken ? 'Was brauchst du?' : 'Was nimmst du mit?'}</h1><Feld name="Suchen" ohneTitel art="search" platzhalter="Suchen" wert={suche} setzen={setSuche} /><KameraKnopf kamera={kamera} /></div>
         <div class="umbruch">{chip('Gegenstände', art === 'einzeln', () => setArt('einzeln'))}{farbig && chip('Spraydosen', art === 'dosen', () => setArt('dosen'))}{chip('Ganze Boxen', art === 'boxen', () => setArt('boxen'))}{!!packlisten.length && chip('Packlisten', art === 'packlisten', () => setArt('packlisten'))}{!!abholbar.length && chip('Vorgemerktes', art === 'vorgemerkt', () => setArt('vorgemerkt'))}</div>
         {art === 'dosen' && <Farbwahl farben={familienVon(dosen)} aktiv={farbe} wahl={setFarbe} />}
         <div class="liste">{gruppen.map((l) => ({ l, g: l.find((x) => !kaputt(x)) ?? l[0]!, da: summe(l, (x) => (vormerken ? x.gesamtzahl : x.frei)) })).map(({ l, g, da }) => (
@@ -220,7 +221,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
           {art === 'packlisten' && packlisten.filter((p) => passt(p.name, p.barcode)).map((p) => <Zeile key={p.id} symbol="buch" titel={p.name} text={p.beschreibung} rechts={<Knopf onClick={() => packlisteDazu(p.id)}>Alles nehmen</Knopf>} />)}
           {art === 'vorgemerkt' && abholbar.map((v) => <Zeile key={v.id} symbol="kalender" titel={vorgemerktes(v)} text={v.von === v.bis ? kurz(v.von) : `${kurz(v.von)} bis ${kurz(v.bis)}`} rechts={v.id === vormerkung ? <Knopf onClick={() => dochNichtAbholen(v)}>Doch nicht</Knopf> : <Knopf aus={!!vormerkung} onClick={() => abholen(v)}>Das bin ich</Knopf>} />)}
           {!gegenstaende.length ? <p class="leise">{lage.verbindung === 'laedt' ? 'Einen Moment …' : 'Hier ist noch nichts. Das Team legt gerade alles an.'}</p> : (t || farbe) && (art === 'einzeln' || art === 'dosen') && !gruppen.length && <p class="leise">Dazu passt nichts. Versuch es mit einem anderen Wort.</p>}</div></Karte>
-        <Karte><div class="reihe"><h2 class="dehnen">Deine Auswahl</h2>{!!alsPackliste.length && lage.verbindung === 'da' && <Knopf onClick={() => setPacken('pin')}>Als Packliste merken</Knopf>}</div><div class="liste">{zusammen(liste).map((l) => ({ l, g: l[0]! })).map(({ l, g }) => <Zeile key={g.id} symbol={symbolVon(g)} foto={foto(g.foto)} farbe={g.hex} titel={g.name} text={stueck(summe(l))} rechts={<Knopf onClick={() => waehlen(l, 0)}>Entfernen</Knopf>} />)}{!liste.length && <p class="leise">Tippe links auf „+“ oder scanne einen Code.</p>}</div></Karte></div>}
+        <Karte><div class="reihe"><h2 class="dehnen">Deine Auswahl</h2>{!!alsPackliste.length && lage.verbindung === 'da' && <Knopf onClick={() => setPacken('pin')}>Als Packliste merken</Knopf>}</div><div class="liste">{zusammen(liste).map((l) => ({ l, g: l[0]! })).map(({ l, g }) => <Zeile key={g.id} symbol={symbolVon(g)} foto={foto(g.foto)} farbe={g.hex} titel={g.name} text={stueck(summe(l))} rechts={<Knopf onClick={() => waehlen(l, 0)}>Entfernen</Knopf>} />)}{!liste.length && <Handgriff bild="scannen">Scanne die Box oder den Gegenstand. Oder tippe in der Liste auf „+“.</Handgriff>}</div></Karte></div>}
       {schritt === 2 && <div class="spalten"><Karte><h1>{vormerken ? 'Für wen ist es?' : 'Wer leiht aus?'}</h1><Feld gross name="Dein Name oder deine Gruppe" wert={name} setzen={(x) => { setFehler(''); setName(x); }} platzhalter="z. B. Jugendclub Nord" />
           {!!vorgeschlagen.length && <div class="liste">{vorgeschlagen.map((p) => <Zeile key={p.name} symbol="person" titel={p.name} text={`zuletzt ${wieLange(p.letzte)}${hatEtwas.has(p.name.toLowerCase()) ? ' · hat gerade etwas' : ''}`} onClick={() => { setFehler(''); setName(p.name); }} />)}</div>}
           {meine && <Hinweis rechts={<Knopf onClick={() => abholen(meine)}>Das bin ich</Knopf>}>Auf diesen Namen ist etwas vorgemerkt: {vorgemerktes(meine)}</Hinweis>}
@@ -231,7 +232,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
             {bemerkungsfeld}
             {!!zuWenig.length && <Hinweis art="achtung">{ohneTag ? 'Später' : 'Bis dahin'} schon für andere vorgemerkt: {zuWenig.map((g) => g.name).join(', ')}. Bring es bitte früher zurück.</Hinweis>}</>}</Karte></div>}
       {schritt === 3 && !vormerken && !!fehlt.length && <Hinweis art="achtung">Nicht mit dabei: {fehlt.slice(0, 3).map(warum).join(', ')}{fehlt.length > 3 && ` und ${fehlt.length - 3} mehr`}. Das musst du auch nicht zurückbringen.</Hinweis>}
-      {schritt === 3 && <><div class="reihe"><h1 class="dehnen">Stimmt das so?</h1>{!vormerken && !!anleitungen.length && <Knopf symbol="buch" onClick={() => setLesenAnl(true)}>{anleitungen.length === 1 ? 'Anleitung' : 'Anleitungen'}</Knopf>}{!vormerken && dorthin && <Knopf symbol="plan" onClick={() => setWeg(true)}>Wo ist das?</Knopf>}</div><div class="spalten"><Karte><h2>{vormerken ? 'Das merkst du vor' : 'Einpacken und abhaken'}</h2><div class="liste">{vormerken ? zusammen(liste).map((l) => ({ l, g: l[0]! })).map(({ l, g }) => <Zeile key={g.id} symbol={symbolVon(g)} foto={foto(g.foto)} farbe={g.hex} titel={g.name} rechts={<b>{stueck(summe(l))}</b>} />)
+      {schritt === 3 && <><div class="reihe"><h1 class="dehnen">Stimmt das so?</h1>{!vormerken && !!ungepackt.length && <KameraKnopf kamera={kamera} />}{!vormerken && !!anleitungen.length && <Knopf symbol="buch" onClick={() => setLesenAnl(true)}>{anleitungen.length === 1 ? 'Anleitung' : 'Anleitungen'}</Knopf>}{!vormerken && dorthin && <Knopf symbol="plan" onClick={() => setWeg(true)}>Wo ist das?</Knopf>}</div><div class="spalten"><Karte><h2>{vormerken ? 'Das merkst du vor' : 'Einpacken und abhaken'}</h2><div class="liste">{vormerken ? zusammen(liste).map((l) => ({ l, g: l[0]! })).map(({ l, g }) => <Zeile key={g.id} symbol={symbolVon(g)} foto={foto(g.foto)} farbe={g.hex} titel={g.name} rechts={<b>{stueck(summe(l))}</b>} />)
         : eintraege.map((e) => { const n = hat(e); return <Zeile key={e.k} symbol={e.ding ? symbolVon(e.ding) : e.dosen ? 'farbe' : 'box'} foto={foto((e.ding ?? e.box)?.foto)} farbe={e.ding?.hex} titel={e.titel} text={e.text} rechts={<b>{n && n < e.soll ? `${n} von ${e.soll}${e.dosen ? ' Farben' : ''}` : stueck(e.stueck)}</b>} haken={n >= e.soll} onClick={() => { setFehler(''); setMeldung(''); abhaken(e, n >= e.soll ? 0 : e.soll); }} />; })}</div></Karte>
         <Karte><h2>Angaben</h2><Steckbrief zeilen={vormerken ? [['Wer', name], ['Von', schoen(von)], ['Bis', schoen(bis)]] : [['Wer', name], ['Zurück am', bis ? schoen(bis) : 'weißt du noch nicht']]} />
           {unterschreiben ? <><div class="reihe eng"><h2 class="dehnen">Deine Unterschrift</h2><Knopf art="still" onClick={() => setLesen(true)}>Was steht drin?</Knopf></div><Unterschrift striche={striche} setzen={(s) => { setFehler(''); setStriche(s); }} /><div class="reihe eng"><Knopf art="still" aus={!striche.length} onClick={() => setStriche([])}>Neu schreiben</Knopf><span class="dehnen" /><Knopf art="still" onClick={() => { setFehler(''); setStriche([]); setAufPapier(true); }}>Lieber auf Papier</Knopf></div></> : amTablet ? <><Hinweis>Nach dem Abschließen wird der Leihvertrag gedruckt. Unterschreib ihn und gib ihn dem Team.</Hinweis><Knopf onClick={() => setAufPapier(false)}>Doch hier unterschreiben</Knopf></> : <Hinweis>{vormerken ? 'Beim Abholen leihst du es ganz normal aus.' : 'Schau kurz nach, ob alles heil ist.'}</Hinweis>}</Karte></div></>}
