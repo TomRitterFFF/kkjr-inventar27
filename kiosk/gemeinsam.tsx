@@ -21,7 +21,13 @@ export const kurz = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00`).toLoca
 export const uhr = (d: Date) => `${alsTag(d) === tag(0) ? '' : `${kurz(alsTag(d))}, `}${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr`;
 export const stueck = (n: number) => `${n} Stück`;
 export const foto = (id: string | null | undefined) => (id ? `${__SERVER__}/v1/fotos/${id}?bereich=${BEREICH}` : null);
-export const symbolVon = (g: Pick<Gegenstand, 'art'>): SymbolName => (g.art === 'buch' ? 'buch' : g.art === 'film' ? 'film' : 'teil');
+/** Ohne Foto hilft ein Bild zum Namen beim Wiederfinden. Gilt nur für die Anzeige. Der erste Treffer zählt, sonst das Schild */
+const NACH_NAME: [SymbolName, RegExp][] = [
+  ['musik', /lautsprecher|mikro|mischpult|musik|gitarre|trommel(?!.*\d+ ?m)|megafon|kopfh(ö|oe)rer/i], ['strom', /kabel|lichter|lampe|strahler|beamer|steckdose|verl(ä|ae)ngerung|akku|ladeger(ä|ae)t/i],
+  ['ball', /ball|frisbee|slackline|springseil|boule|wikinger|federball|jongl/i], ['basteln', /schere|bastel|knete|button|pinsel|kleber|stift|papier|farbkasten|schablone/i],
+  ['zelt', /zelt(?!garnitur)|pavillon|schlafsack|isomatte|hering|plane/i], ['moebel', /garnitur|tisch|\bbank\b|b(ä|ae)nke|stuhl|st(ü|ue)hle|hocker/i], ['werkzeug', /werkzeug|hammer|zange|schrauber|bohrer/i],
+];
+export const symbolVon = (g: Pick<Gegenstand, 'art'> & { name?: string }): SymbolName => (g.art === 'buch' ? 'buch' : g.art === 'film' ? 'film' : NACH_NAME.find(([, r]) => r.test(g.name ?? ''))?.[0] ?? 'teil');
 export const kaputt = (g: Gegenstand) => (g.gesperrt ? 'muss erst geprüft werden' : g.status !== 'verfuegbar' ? 'gerade kaputt' : null);
 
 /** Läuft die Zeit ab, weil jemand gegangen ist, geschieht das hier, statt alles zu verwerfen. Gesetzt nur, solange es etwas zu retten gibt */

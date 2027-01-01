@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Sitzung } from '../abgleich/ablage.ts';
 import { vonSelbst } from '../abgleich/druckauftraege.ts';
 import { auffrischen, dingeVon, nameVonFund, useBestand, type Fund } from '../abgleich/bestand.ts';
-import { Fenster, Hinweis, Kachel, Knopf, Rueckfrage, Seite } from '../bausteine/index.tsx';
+import { Fenster, Hinweis, Kachel, Kennzeichen, Knopf, Rueckfrage, Seite } from '../bausteine/index.tsx';
 import { EINGEFUEHRT, pinSperren } from '../abgleich/server.ts';
 import { scannerHoeren } from '../geraet/scanner.ts';
 import { wachHalten } from '../geraet/wach.ts';
@@ -25,7 +25,9 @@ export function Kiosk({ sitzung, abmelden }: { sitzung: Sitzung; abmelden: () =>
   const [ruhe, setRuhe] = useState(false);
   const jetzt = useRef(lage); jetzt.current = lage;
   const getan = useRef(Date.now());
-  useLayoutEffect(() => scannerHoeren((s) => { getan.current = Date.now(); setRuhe(false); gescannt(s.code, jetzt.current); }), []);
+  const zuFrueh = useRef<string[]>([]); const nochLeer = lage.verbindung === 'laedt' && !lage.zuletzt; // gleich nach der ersten Anmeldung kennt die App noch keinen Code: Solche Scans warten kurz
+  useLayoutEffect(() => scannerHoeren((s) => { getan.current = Date.now(); setRuhe(false); if (jetzt.current.verbindung === 'laedt' && !jetzt.current.zuletzt) zuFrueh.current.push(s.code); else gescannt(s.code, jetzt.current); }), []);
+  useEffect(() => { if (!nochLeer) for (const c of zuFrueh.current.splice(0)) gescannt(c, jetzt.current); }, [nochLeer]);
   useEffect(() => { const h = () => { getan.current = Date.now(); }; addEventListener('pointerdown', h, true); addEventListener('keydown', h, true); return () => { removeEventListener('pointerdown', h, true); removeEventListener('keydown', h, true); }; }, []);
   useEffect(wachHalten, []);
   const zuStart = () => { pinSperren(); setOrt({ art: 'start' }); }; // Wer weggeht, lässt nie eine offene Verwaltung zurück
@@ -71,7 +73,7 @@ function Start({ gehe, abmelden, ...angaben }: KioskAngaben & { gehe: (o: Ort) =
   return (
     <Seite hilfe="start" start rechts={<Knopf symbol="team" onClick={() => setTeam(true)}>Team</Knopf>}>
       {fehler ? <Hinweis art="gefahr">{fehler}</Hinweis> : <Notbetrieb lage={lage} />}
-      <div class="reihe"><h1 class="dehnen">Was möchtest du tun?</h1><span class="leise">{EINGEFUEHRT ? 'Oder einfach einen Code scannen' : 'Zum Üben. Oder einfach einen Code scannen'}</span></div>
+      <div class="reihe"><h1 class="dehnen">Was möchtest du tun?</h1>{!EINGEFUEHRT && <Kennzeichen art="achtung">Übung – hier zählt nichts</Kennzeichen>}<span class="leise">Oder einfach einen Code scannen</span></div>
       <div class="kacheln"><Kachel symbol="hoch" titel="Etwas ausleihen" text="Box oder Gegenstand mitnehmen" onClick={() => gehe({ art: 'ausleihen' })} /><Kachel symbol="runter" bereich="zurueck" titel="Etwas zurückgeben" text="Ausgeliehenes zurückgeben" onClick={() => gehe({ art: 'zurueckgeben' })} /></div>
       <div class="reihe" data-bereich="stoebern"><Knopf dehnen symbol="kalender" onClick={() => gehe({ art: 'kalender' })}>Was ist gerade frei?</Knopf><Knopf dehnen symbol="buch" onClick={() => gehe({ art: 'katalog' })}>Katalog</Knopf></div>
       {beides && <Fenster titel={`Was möchtest du mit „${nameVonFund(beides)}“ tun?`} fuss={<><Knopf onClick={() => setBeides(null)}>Abbrechen</Knopf><Knopf onClick={() => gehe({ art: 'zurueckgeben', anfang: beides })}>Zurückgeben</Knopf><Knopf onClick={() => gehe({ art: 'ausleihen', anfang: { fund: beides } })}>Ausleihen</Knopf></>}><p>Einiges davon ist da, einiges ist ausgeliehen.</p></Fenster>}

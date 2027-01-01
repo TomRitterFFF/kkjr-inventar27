@@ -4,7 +4,7 @@ import type { Verweis } from '../abgleich/bestand.ts';
 import type { VPackliste } from '../abgleich/verwaltung.ts';
 import { drucken } from '../bausteine/drucken.ts';
 import { Feld, Fenster, Hinweis, Kennzeichen, Knopf, Leer, Rueckfrage, Steckbrief, Zaehler, Zeile } from '../bausteine/index.tsx';
-import { symbolVon, useScan } from '../kiosk/gemeinsam.tsx';
+import { foto, symbolVon, useScan } from '../kiosk/gemeinsam.tsx';
 import { absender, Packblatt } from './Druckblaetter.tsx';
 import { packzeilen } from './Packliste.ts';
 import { Kameraknopf, mehrzahl, passt, Tippt, useGemeinsam, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
@@ -16,8 +16,8 @@ export function Zusammenstellen({ r, liste, setzen, mengen }: { r: Rahmen; liste
   useScan((f) => { if (f?.art === 'box') dazu('box', f.box.id); else if (f?.art === 'gegenstand') dazu('artikel', f.gegenstand.id); else return false; });
   const s = suche.trim();
   return <div class="felder"><Feld name="Dazunehmen" art="search" platzhalter="Name suchen oder Barcode scannen" wert={suche} setzen={setSuche} /><Kameraknopf r={r} />
-    {s.length > 1 ? <>{v.boxen.filter((b) => passt(s, b.name, b.code)).slice(0, 5).map((b) => <Zeile key={`b${b.id}`} symbol="box" titel={b.name} text="ganze Box" onClick={() => dazu('box', b.id)} />)}{v.gegenstaende.filter((g) => g.status !== 'ausgemustert' && passt(s, g.name, g.code)).slice(0, 8).map((g) => <Zeile key={g.id} symbol={symbolVon(g)} titel={g.name} text={`${g.gesamtzahl} Stück`} onClick={() => dazu('artikel', g.id)} />)}</>
-      : liste.map((x) => { const b = x.typ === 'box' ? v.lage.boxen.get(x.id) : null; const g = x.typ === 'artikel' ? v.gegenstaende.find((y) => y.id === x.id) : null; const name = b?.name ?? g?.name ?? 'gibt es nicht mehr'; return <Zeile key={`${x.typ}${x.id}`} symbol={b ? 'box' : 'teil'} titel={name} text={b ? 'ganze Box' : undefined} rechts={<>{mengen && g && <Zaehler was={name} wert={x.menge ?? 1} bis={g.gesamtzahl} setzen={(n) => n > 0 && setzen(liste.map((y) => (y === x ? { ...x, menge: n } : y)))} />}<Knopf onClick={() => setzen(liste.filter((y) => y !== x))}>Weg</Knopf></>} />; })}
+    {s.length > 1 ? <>{v.boxen.filter((b) => passt(s, b.name, b.code)).slice(0, 5).map((b) => <Zeile key={`b${b.id}`} symbol="box" titel={b.name} text="ganze Box" onClick={() => dazu('box', b.id)} />)}{v.gegenstaende.filter((g) => g.status !== 'ausgemustert' && passt(s, g.name, g.code)).slice(0, 8).map((g) => <Zeile key={g.id} symbol={symbolVon(g)} foto={foto(g.foto)} farbe={g.hex} titel={g.name} text={`${g.gesamtzahl} Stück`} onClick={() => dazu('artikel', g.id)} />)}</>
+      : liste.map((x) => { const b = x.typ === 'box' ? v.lage.boxen.get(x.id) : null; const g = x.typ === 'artikel' ? v.gegenstaende.find((y) => y.id === x.id) : null; const name = b?.name ?? g?.name ?? 'gibt es nicht mehr'; return <Zeile key={`${x.typ}${x.id}`} symbol={b ? 'box' : 'teil'} titel={name} text={b ? 'ganze Box' : undefined} rechts={<>{mengen && g && <Zaehler was={name} wert={x.menge ?? 1} bis={g.gesamtzahl} setzen={(n) => n > 0 && setzen(liste.map((y) => (y === x ? { ...x, menge: n } : y)))} />}<Knopf onClick={() => setzen(liste.filter((y) => y !== x))}>Entfernen</Knopf></>} />; })}
     {!liste.length && s.length < 2 && <p class="leise">Noch nichts dabei.</p>}</div>;
 }
 export const strittigerVerweis = (r: Rahmen, k = '') => { const [typ, id] = k.split(':'); return `„${verweisName(r, { typ: typ as Verweis['typ'], id: Number(id) })}“`; };

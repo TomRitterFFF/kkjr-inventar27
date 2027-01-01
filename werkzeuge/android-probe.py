@@ -18,11 +18,12 @@ def adb(*a, zeit=60, roh=False):
     return r.stdout if roh else (r.stdout + r.stderr).decode('utf8', 'replace').strip()
 sh = lambda t, zeit=60: adb('shell', t, zeit=zeit)
 
-def baum():
+def baum(alles=False): # alles: auch Fenster, die Android über die App legt
     for _ in range(4):
-        t = adb('exec-out', 'uiautomator dump /dev/tty', zeit=40, roh=True).decode('utf8', 'replace')
-        if '<hierarchy' in t:
-            return [dict(n.attrib) for n in ET.fromstring(t[t.index('<?xml'):t.index('</hierarchy>') + 12]).iter('node')]
+        t = adb('exec-out', 'uiautomator dump ' + ('--windows ' if alles else '') + '/dev/tty', zeit=40, roh=True).decode('utf8', 'replace')
+        ende = '</displays>' if alles else '</hierarchy>'
+        if ende in t:
+            return [dict(n.attrib) for n in ET.fromstring(t[t.index('<?xml'):t.index(ende) + len(ende)]).iter('node')]
         time.sleep(1)
     return []
 name = lambda n: (n.get('text') or n.get('content-desc') or '').strip()
@@ -193,7 +194,11 @@ def kein_entkommen(): # alles, was am Tablet hinausführen könnte
     assert CHROME in vorn(), f'herausgekommen: {vorn()}'; finden(OFFEN, 15)
     assert not finden('Weitere Optionen|More options|localhost:5173|Schnelleinstellungen|Quick settings', 1, False), 'Adresszeile oder Einstellungen zu sehen'
 def anpinnen():
-    n = finden('^(Ok|Verstanden|Got it)$', 40); bild('starter-nachfrage'); tippen('^' + re.escape(name(n)) + '$'); warten(gesperrt, 'PINNED')
+    # Die Nachfrage von Android steht in einem eigenen Fenster, das die übliche Abfrage nicht zeigt
+    finden('Tippt bitte auf', 40); ende = time.time() + 30; ok = None
+    while not ok and time.time() < ende: ok = next((n for n in baum(True) if re.search('^(Ok|Verstanden|Got it)$', name(n), re.I)), None) or time.sleep(1)
+    bild('starter-nachfrage'); assert ok, 'Android fragt nicht, ob es anpinnen soll'
+    x1, y1, x2, y2 = map(int, re.findall(r'-?\d+', ok['bounds'])); sh(f'input tap {(x1 + x2) // 2} {(y1 + y2) // 2}'); warten(gesperrt, 'PINNED')
 def starter():
     # Ohne Computer: Der Starter sperrt das Tablet selbst, Android fragt nach jedem Einschalten einmal nach
     r = adb('install', 'starter.apk'); assert 'Success' in r, r

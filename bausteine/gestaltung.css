@@ -80,6 +80,9 @@ html, body { height: 100%; }
 .karte { background: var(--flaeche); border-radius: var(--r-karte); box-shadow: var(--schatten); padding: var(--a5); display: flex; flex-direction: column; gap: var(--a4); min-height: 0; }
 .reihe { display: flex; align-items: center; gap: var(--a3); }
 .reihe > .feld:only-child { flex: 1; }
+.eng > .knopf { min-height: var(--t-min); margin-block: -10px; } /* große Tippfläche, aber nicht höher als die Überschrift daneben */
+.eng > .knopf:first-child { margin-left: calc(-1 * var(--a3)); }
+.eng > .knopf:last-child { margin-right: calc(-1 * var(--a3)); }
 .umbruch { display: flex; flex-wrap: wrap; gap: var(--a3); }
 
 /* Knöpfe: .haupt genau einmal je Seite */
@@ -88,6 +91,7 @@ html, body { height: 100%; }
 .knopf.haupt { min-height: var(--t-haupt); padding: 0 28px; font-size: var(--s-gross); background: var(--akzent); border-color: var(--akzent); color: #fff; }
 .knopf.tat { background: var(--akzent); border-color: var(--akzent); color: #fff; }
 .knopf.gefahr { background: var(--gefahr); border-color: var(--gefahr); color: #fff; }
+.knopf.still { border-color: transparent; background: none; padding: 0 var(--a3); text-decoration: underline; text-underline-offset: 4px; }
 .knopf:disabled { opacity: .45; cursor: default; }
 :is(button, input, textarea, select, a):focus-visible { outline: 4px solid var(--akzent); outline-offset: 2px; }
 
@@ -234,10 +238,17 @@ button.zeile { flex: none; }
 /* Verwaltung: Menü links, Liste, Detail */
 .verwaltung { position: relative; height: 100%; display: grid; grid-template-columns: 236px 1fr; overflow: hidden; }
 .menue { padding: var(--a3) 10px; background: var(--leiste); color: #fff; overflow-y: auto; }
-.punkte { display: flex; flex-direction: column; gap: 2px; }
+.menue .punkte { display: flex; flex-direction: column; padding-bottom: 28px; }
+.menue::after { content: ""; display: block; position: sticky; bottom: calc(-1 * var(--a3)); height: 28px; margin-top: -28px; background: linear-gradient(transparent, var(--leiste)); pointer-events: none; } /* zeigt: Darunter geht es weiter */
+.karte .punkte { display: flex; flex-direction: column; gap: 2px; }
+.filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--a3); }
+.reihe > .filter { display: contents; }
+.zeitraum { align-items: flex-end; gap: var(--a2); }
+.zeitraum > .feld { flex: 0 1 170px; min-width: 0; }
+.zeitraum .chip { min-height: 58px; }
 .kopfleiste, .nur-handy { display: none; }
-.menue small { padding: var(--a3) 11px var(--a1); color: rgba(255, 255, 255, .7); font-size: var(--s-klein); }
-.menue button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 11px; border: 0; border-radius: 10px; background: none; color: rgba(255, 255, 255, .88); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.menue small { padding: var(--a2) 11px 0; color: rgba(255, 255, 255, .7); font-size: var(--s-klein); }
+.menue button { display: flex; align-items: center; gap: 10px; scroll-margin: 40px; flex: none; min-height: 44px; padding: 0 11px; border: 0; border-radius: 10px; background: none; color: rgba(255, 255, 255, .88); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .menue [aria-current] { background: #fff; color: var(--text); }
 .steckbrief { display: grid; grid-template-columns: max-content 1fr; gap: var(--a2) var(--a5); margin: 0; }
 .steckbrief dt { color: var(--leise); font-weight: 650; }
@@ -348,6 +359,9 @@ button.zeile { flex: none; }
   .zeile, .hinweis { flex-wrap: wrap; }
   .hinweis .dehnen { flex-basis: 70%; }
   .zeile .dehnen { flex-basis: 55%; }
+  .zeile:has(> .kaestchen) > :not(.bild, .bildknopf, .dehnen, .kaestchen) { order: 1; } /* das Kästchen bleibt rechts, auch wenn noch etwas danebensteht */
+  .filter, .reihe > .filter { display: flex; flex-wrap: nowrap; flex: 1 0 100%; align-items: center; gap: var(--a2); min-width: 0; margin: 0 calc(-1 * var(--a4)); padding: 0 var(--a4); overflow-x: auto; scrollbar-width: none; }
+  .filter > .feld { flex: 0 0 180px; }
   .fuss { padding: var(--a3) var(--a4); gap: var(--a2); }
   .knopf { padding: 0 14px; }
   .knopf.haupt { padding: 0 16px; }
@@ -357,7 +371,8 @@ button.zeile { flex: none; }
   .leiste > .rechts .marke { display: none; }
   .leiste .marke { gap: var(--a2); font-size: 1rem; }
   .knopf.frage { width: 48px; }
-  .verwaltung .inhalt > .reihe:first-child { position: relative; }
+  .verwaltung .inhalt > .reihe:first-child { position: relative; gap: var(--a2); }
+  .verwaltung .inhalt > .reihe:first-child > .knopf:not(.frage) { flex: 1 1 40%; min-width: 0; padding: 0 10px; line-height: 1.2; white-space: normal; }
   .verwaltung .inhalt > .reihe:first-child > .dehnen { padding-right: 56px; }
   .verwaltung .inhalt > .reihe:first-child > .frage { position: absolute; top: 0; right: 0; }
   .leiste > .schritte li:not(.aktiv) { display: none; }

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { lesen } from '../abgleich/server.ts';
 import { useOffen } from '../abgleich/verwaltung.ts';
 import { dateiname, drucken, speichern } from '../bausteine/drucken.ts';
-import { Balken, Chip, Farbtafel, Feld, Hinweis, Karte, Knopf, Leer, Zahl, Zeile } from '../bausteine/index.tsx';
+import { Balken, Chip, Farbtafel, Feld, Hinweis, Karte, Knopf, Leer, Zahl, Zeile, Filter } from '../bausteine/index.tsx';
 import { auslastung, farbmonate, gruppen, nutzung, type NDing, type Rohdaten } from '../kern/nutzung.ts';
 import { alsTabelle, type Zelle } from '../kern/tabelle.ts';
 import { tag } from '../kiosk/gemeinsam.tsx';
@@ -57,7 +57,7 @@ export function Statistik({ r, oben }: { r: Rahmen; oben: preact.ComponentChildr
   const nichts = <Hinweis>In dieser Zeit wurde nichts ausgeliehen.</Hinweis>; const letzte = <T,>(l: T[]) => l.slice(-12);
 
   return <VSeite r={r} tun={tun} titel="Auswertung" text="Was wird gebraucht? Für den Jahresbericht." oben={<><Knopf onClick={tabelle}>Tabelle speichern</Knopf><Knopf symbol="druck" onClick={() => void blatt()}>Bericht drucken</Knopf></>}>{oben}
-    <div class="reihe"><Feld name="Von" art="date" wert={von} setzen={setVon} /><Feld name="Bis" art="date" wert={bis} setzen={setBis} /><div class="umbruch">{zeit('Dieses Jahr', `${jahr}-01-01`, heute)}{zeit('Letztes Jahr', `${vorjahr}-01-01`, `${vorjahr}-12-31`)}{zeit('30 Tage', tag(-30), heute)}{z.erste && zeit('Alles', z.erste, heute)}</div></div>
+    <div class="reihe zeitraum"><Feld name="Von" art="date" wert={von} setzen={setVon} /><Feld name="Bis" art="date" wert={bis} setzen={setBis} /><Filter>{zeit('Dieses Jahr', `${jahr}-01-01`, heute)}{zeit('Letztes Jahr', `${vorjahr}-01-01`, `${vorjahr}-12-31`)}{zeit('30 Tage', tag(-30), heute)}{z.erste && z.erste < `${jahr}-01-01` && zeit('Alles', z.erste, heute)}</Filter></div>
     <div class="umbruch">{(['Überblick', 'Gegenstände', ...(farbig ? ['Farben'] : []), 'Gruppen und Boxen', 'Zeiten'] as Ansicht[]).map((a) => <Chip key={a} an={ansicht === a} onClick={() => setAnsicht(a)}>{a}</Chip>)}</div>
     <div class="liste" key={ansicht}>
       {ansicht === 'Überblick' && <><div class="zahlen"><Zahl zahl={dez(n.ausleihen)} text="Ausleihen" /><Zahl zahl={dez(n.stueck)} text="Stück ausgeliehen" /><Zahl zahl={dez(n.dauer)} text="Tage je Ausleihe im Schnitt" /><Zahl zahl={n.puenktlich === null ? '–' : `${n.puenktlich} %`} text={n.mitTermin ? `pünktlich zurück, von ${n.mitTermin} mit Rückgabetag` : 'pünktlich, noch keine mit Rückgabetag'} />

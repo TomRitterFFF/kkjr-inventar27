@@ -19,7 +19,7 @@ import android.os.RemoteException;
 final class Chrome implements ServiceConnection {
     static final String PAKET = "com.android.chrome";
     private static final String DIENST = "android.support.customtabs.ICustomTabsService", ANTWORT = "android.support.customtabs.ICustomTabsCallback";
-    private static final int WARMUP = 1, NEW_SESSION = 2;
+    private static final int WARMUP = 2, NEW_SESSION = 3; // in der Datei stehen 1 und 2, Android zählt beim Aufruf ab FIRST_CALL_TRANSACTION
     private final Context c;
     private boolean gebunden;
     boolean bereit;

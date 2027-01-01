@@ -200,7 +200,7 @@ test('Im Verleih-Starter: Kiosk verlassen nur mit PIN, die Zurück-Taste wirft n
 });
 
 test('Kopie auf dem Tablet, Datei speichern und auf einem neuen Server einlesen', async () => {
-  await menue(l, 'Übersicht'); await menue(l, 'Sicherung'); await l.getByText('Das Tablet macht jeden Tag eine Kopie').waitFor({ timeout: 70000 }); await seite(l, 'sicherung');
+  await menue(l, 'Übersicht'); await menue(l, 'Sicherung'); expect(await l.locator('.menue [aria-current]').evaluate((e) => { const a = e.getBoundingClientRect(); const b = e.closest('.menue')!.getBoundingClientRect(); return a.top >= b.top && a.bottom <= b.bottom; }), 'gewählter Punkt im Bild').toBe(true); await l.getByText('Das Tablet macht jeden Tag eine Kopie').waitFor({ timeout: 70000 }); await seite(l, 'sicherung');
   await knopf(t, 'Team').click(); const d = t.waitForEvent('download'); await knopf(t, 'Kopie als Datei speichern').click(); const vomTablet = readFileSync((await (await d).path())!, 'utf8'); await knopf(t, 'Schließen').click(); expect(JSON.parse(vomTablet).art).toBe('Verleih-Sicherung');
   const d2 = l.waitForEvent('download'); await knopf(l, 'Datei speichern').click(); const text = readFileSync((await (await d2).path())!, 'utf8'); expect(text).not.toMatch(/Jugendclub|gebrochen|Beispielweg/);
   const lesbar = text.replace(/G1\.[a-f0-9]{16}\.[A-Za-z0-9_-]+/g, 'G1'); expect(lesbar).toContain('"G1"'); expect(lesbar).not.toMatch(/Kim/); // „Kim“ kommt im verschlüsselten Zufallstext ab und zu von selbst vor

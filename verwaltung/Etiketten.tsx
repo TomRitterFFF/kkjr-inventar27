@@ -7,12 +7,12 @@ import { THEMA } from '../bausteine/themen.ts';
 import { beobachten, drucken, kannBluetooth, laden, stand, trennen, verbinden, type Druckereinstellung } from '../geraet/etikettendrucker.ts';
 import { aufPapier, bogen, FORMATE, zeichnen, type Etikett, type Gestaltung } from '../geraet/etiketten.ts';
 import { fachVon, plaetze, platzText } from '../kern/regeln.ts';
-import { symbolVon, useScan } from '../kiosk/gemeinsam.tsx';
+import { foto, symbolVon, useScan } from '../kiosk/gemeinsam.tsx';
 import { allesNachladen } from '../abgleich/verwaltung.ts';
 import { mehrzahl, passt, useGemeinsam, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
 
 type Art = 'boxen' | 'gegenstaende' | 'packlisten' | 'plaetze';
-interface Stueck { key: string; art: Art; id: number; symbol: SymbolName; name: string; code: string | null; am?: string; druck: Etikett }
+interface Stueck { key: string; art: Art; id: number; symbol: SymbolName; foto?: string | null; farbe?: string | null; name: string; code: string | null; am?: string; druck: Etikett }
 /** Kurz und knapp, was der Drucker gerade meldet */
 const druckerText = (s: ReturnType<typeof stand>) => (!s.verbunden ? 'Nicht verbunden. Zum Einstellen antippen' : [s.akku !== null && `Akku ${s.akku} %`, s.rolle && `Rolle ${s.rolle}`, s.rest !== null && `noch ${s.rest} Etiketten`].filter(Boolean).join(' · ') || 'Bereit');
 const ARTEN: [Art, string][] = [['boxen', 'Boxen'], ['gegenstaende', 'Gegenstände'], ['packlisten', 'Packlisten'], ['plaetze', 'Plätze']];
@@ -24,8 +24,8 @@ export function Etiketten({ r }: { r: Rahmen }) {
     const mg = (id?: number) => { const m = v.mittelgeber.find((x) => x.id === id); return m && [m.name, m.jahr].filter(Boolean).join(' '); };
     const geteilt = new Set(v.lage.lager.regale.filter((x) => x.faecher).map((x) => x.id)); // dort bekommt jedes Fach ein Etikett, nicht die ganze Ebene
     return [
-      ...v.boxen.map((b): Stueck => ({ key: `b${b.id}`, art: 'boxen', id: b.id, symbol: 'box', name: b.name, code: b.code, am: b.mehr.etikett_am, druck: { titel: b.name, code: b.code, foerderung: mg(b.mehr.foerderer_id), inhalt: v.gegenstaende.filter((g) => g.box === b.id && g.status !== 'ausgemustert').map((g) => `${g.gesamtzahl} × ${g.name}`) } })),
-      ...v.gegenstaende.filter((g) => g.status !== 'ausgemustert').map((g): Stueck => ({ key: `g${g.id}`, art: 'gegenstaende', id: g.id, symbol: symbolVon(g), name: g.name, code: g.code, am: g.mehr.etikett_am, druck: { titel: g.name, code: g.code ?? '', foerderung: mg(g.mehr.foerderer_id) } })),
+      ...v.boxen.map((b): Stueck => ({ key: `b${b.id}`, art: 'boxen', id: b.id, symbol: 'box', foto: b.foto, name: b.name, code: b.code, am: b.mehr.etikett_am, druck: { titel: b.name, code: b.code, foerderung: mg(b.mehr.foerderer_id), inhalt: v.gegenstaende.filter((g) => g.box === b.id && g.status !== 'ausgemustert').map((g) => `${g.gesamtzahl} × ${g.name}`) } })),
+      ...v.gegenstaende.filter((g) => g.status !== 'ausgemustert').map((g): Stueck => ({ key: `g${g.id}`, art: 'gegenstaende', id: g.id, symbol: symbolVon(g), foto: g.foto, farbe: g.hex, name: g.name, code: g.code, am: g.mehr.etikett_am, druck: { titel: g.name, code: g.code ?? '', foerderung: mg(g.mehr.foerderer_id) } })),
       ...v.packlisten.map((p): Stueck => ({ key: `p${p.id}`, art: 'packlisten', id: p.id, symbol: 'liste', name: p.name, code: p.barcode ?? null, am: p.etikett_am, druck: { titel: `Packliste ${p.name}`, code: p.barcode ?? '' } })),
       ...plaetze(v.lage.lager).filter((p) => fachVon(p.platz) || !geteilt.has(p.platz.split(':')[1]!) || p.platz.startsWith('O:')).map((p): Stueck => ({ key: p.platz, art: 'plaetze', id: 0, symbol: 'plan', name: platzText(p.platz, v.lage.lager)!, code: p.code, druck: { titel: platzText(p.platz, v.lage.lager)!, code: p.code } })),
     ];
@@ -92,7 +92,7 @@ export function Etiketten({ r }: { r: Rahmen }) {
     {!!wartend && <Hinweis rechts={<><Knopf aus={tun.laeuft} onClick={() => setWeg(true)}>{r.amTablet ? 'Verwerfen' : 'Zurückziehen'}</Knopf>{r.amTablet && <Knopf aus={tun.laeuft || !kannBluetooth()} onClick={vomLaptop}>Jetzt drucken</Knopf>}</>}>{r.amTablet ? 'Vom Laptop: ' : 'Wartet am Tablet: '}{mehrzahl(wartend, 'Etikett', 'Etiketten')}</Hinweis>}
     <div class="spalten"><Karte><div class="umbruch">{ARTEN.map(([a, t]) => <Chip key={a} an={art === a} onClick={() => setArt(a)}>{t}</Chip>)}{art !== 'plaetze' && <Chip an={nurOhne} onClick={() => setNurOhne(!nurOhne)}>Noch ohne Etikett</Chip>}</div>
       <div class="reihe"><Feld name="Suchen" ohneTitel art="search" platzhalter="Name oder Barcode, oder scannen" wert={suche} setzen={setSuche} />{(() => { const da = liste.filter((x) => x.code); const an = da.length > 0 && da.every((x) => wahl.has(x.key)); return <Knopf aus={!da.length} onClick={() => setWahl((w) => { const y = new Set(w); for (const x of da) if (an) y.delete(x.key); else y.add(x.key); return y; })}>{an ? 'Keine davon' : `Alle ${da.length}`}</Knopf>; })()}</div>
-      <div class="liste">{liste.slice(0, 200).map((x) => <Zeile key={x.key} symbol={x.symbol} titel={x.name} text={x.code ?? 'hat noch keinen Barcode, unter „Bearbeiten“ vergeben'} rechts={x.am ? <Kennzeichen art="gut">gedruckt</Kennzeichen> : undefined} haken={wahl.has(x.key)} onClick={() => x.code && um(x.key)} />)}{liste.length > 200 && <p class="leise">{liste.length - 200} weitere. Sucht nach dem Namen.</p>}{!liste.length && <p class="leise">{nurOhne ? 'Hier hat schon alles ein Etikett.' : 'Hier gibt es nichts.'}</p>}</div></Karte>
+      <div class="liste">{liste.slice(0, 200).map((x) => <Zeile key={x.key} symbol={x.symbol} foto={foto(x.foto)} farbe={x.farbe} titel={x.name} text={x.code ?? 'hat noch keinen Barcode, unter „Bearbeiten“ vergeben'} rechts={x.am ? <Kennzeichen art="gut">gedruckt</Kennzeichen> : undefined} haken={wahl.has(x.key)} onClick={() => x.code && um(x.key)} />)}{liste.length > 200 && <p class="leise">{liste.length - 200} weitere. Sucht nach dem Namen.</p>}{!liste.length && <p class="leise">{nurOhne ? 'Hier hat schon alles ein Etikett.' : 'Hier gibt es nichts.'}</p>}</div></Karte>
       <Karte><div class="liste"><Auswahl name="Womit druckt ihr?" wert={formatName} setzen={(t) => setEigen({ ...eigen, format: t })} wahl={Object.entries(FORMATE).map(([wert, f]) => ({ wert, name: f.name, gruppe: f.bogen ? 'Normaler Drucker, Etikettenbogen' : f.rolle ? 'Anderer Etikettendrucker' : 'Etikettendrucker über Bluetooth' }))} />
         <div class="vorschau" ref={bild} role="img" aria-label="Vorschau des Etiketts" />{passtNicht ? <Hinweis art="achtung">{passtNicht}</Hinweis> : muster && <p class="leise">Vorschau: {muster.name}</p>}
         <div class="reihe"><Knopf dehnen onClick={() => setAussehen(true)}>Aussehen</Knopf><Knopf dehnen aus={!muster || tun.laeuft || !!passtNicht} onClick={alsBild}>Als Bild</Knopf></div>

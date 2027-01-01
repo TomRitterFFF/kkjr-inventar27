@@ -8,7 +8,7 @@ export function messen(wurzel, { kiosk = true, breit = true } = {}) {
   const grund = (e) => { const s = []; for (let x = e; x; x = x.parentElement) { const f = farbe(getComputedStyle(x).backgroundColor); s.push(f); if (f[3] === 1) break; } return s.reduceRight((u, o) => mischen(o, u), [255, 255, 255, 1]); };
   const hell = (f) => { const [r, g, b] = f.map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const kontrast = (a, b) => { const [x, y] = [hell(a), hell(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
-  const rahmen = wurzel.getBoundingClientRect();
+  const rahmen = wurzel.getBoundingClientRect(); const wischt = (e) => !breit && e.closest('.filter') && !e.matches('.filter'); // am Handy rollt diese Zeile zur Seite
   for (const e of wurzel.querySelectorAll('*')) {
     const r = e.getBoundingClientRect();
     if (!r.width || !r.height) continue;
@@ -16,7 +16,7 @@ export function messen(wurzel, { kiosk = true, breit = true } = {}) {
     const rollt = e.closest('.liste, .menue, .inhalt') && !e.matches('.liste, .menue, .inhalt');
     if (breit && !rollt && r.bottom > rahmen.bottom + 1) fehler.push(`ragt unten heraus: ${name(e)}`);
     if (e.tagName === 'IMG' && e.closest('.bild') && r.height > e.closest('.bild').getBoundingClientRect().height + 1) fehler.push('Foto ragt über seinen Rahmen');
-    if (r.right > rahmen.right + 1 && !e.closest('.menue') && !(e.closest('.kabelplan, .farbtafel') && !e.matches('.kabelplan, .farbtafel'))) // ein breiter Plan rollt in seinem eigenen Kasten
+    if (r.right > rahmen.right + 1 && !wischt(e) && !e.closest('.menue') && !(e.closest('.kabelplan, .farbtafel') && !e.matches('.kabelplan, .farbtafel'))) // ein breiter Plan rollt in seinem eigenen Kasten
        fehler.push(`ragt rechts heraus: ${name(e)}`);
     // Was links aus einem Fenster oder einer Karte ragt, zählt nicht als Überlauf und fiele sonst nicht auf
     const kasten = e.parentElement && e.parentElement.closest('.fenster, .karte, .fuss');

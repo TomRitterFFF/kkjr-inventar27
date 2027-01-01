@@ -27,7 +27,7 @@ export function TeamFenster({ sitzung, lage, zu, abmelden, verwalten, zurStartse
     {lage.verbindung === 'weg' && <Hinweis art="achtung">Verwalten geht erst wieder mit Internet.</Hinweis>}
     <Knopf art="tat" symbol="team" aus={lage.verbindung !== 'da'} onClick={() => setPinAn('verwalten')}>Verwaltung öffnen</Knopf><Knopf symbol="geraet" onClick={() => { location.hash = '#/geraeteprobe'; }}>Geräteprobe</Knopf><Knopf symbol="runter" aus={laeuft || !sitzung.schluessel} onClick={kopie}>Kopie als Datei speichern</Knopf>
     <Knopf symbol="ton" onClick={() => { toeneSetzen(!toene); setToene(!toene); }}>{toene ? 'Töne ausschalten' : 'Töne einschalten'}</Knopf>
-    {imStarter() && <Knopf symbol="tuer" aus={lage.verbindung !== 'da'} onClick={() => setPinAn('raus')}>Kiosk verlassen</Knopf>}
+    {imStarter() && <Knopf symbol="raus" aus={lage.verbindung !== 'da'} onClick={() => setPinAn('raus')}>Kiosk verlassen</Knopf>}
     <Knopf symbol="tuer" aus={!!wartend} onClick={abmelden}>Tablet abmelden</Knopf>{wartend ? <Hinweis art="achtung">Abmelden geht erst, wenn alles übertragen ist. Es {wartend === 1 ? 'wartet noch 1 Buchung' : `warten noch ${wartend} Buchungen`}.</Hinweis> : <p class="leise">Nach dem Abmelden braucht ihr Benutzername und Passwort.</p>}
     <p class="leise">{scan ? `Zuletzt gescannt: ${scan.code} (${scan.was || 'unbekannt'}), ${uhr(scan.zeit)}` : 'Zuletzt gescannt: noch nichts'}</p></div></Fenster>;
 }

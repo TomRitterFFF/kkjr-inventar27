@@ -40,7 +40,7 @@ public class Starter extends Activity {
         if (!gefragt) { gefragt = true; try { sperre.schliessen(); } catch (RuntimeException e) { /* dann eben ohne Sperre, Hauptsache der Verleih geht */ } }
         if (!sperre.zu() && jetzt - seit < AUF_ANTWORT) { bild.text.setText("Der Verleih startet.\nFragt das Tablet, ob es die App anpinnen soll? Tippt bitte auf „Ok“."); nochmal(TAKT); return; }
         if (!chrome.verbinden()) { bild.text.setText("Auf diesem Tablet fehlt Chrome.\nInstalliert es bitte und tippt dann auf „Verleih öffnen“."); nochmal(30000); return; }
-        if (!chrome.bereit) { nochmal(TAKT); return; }
+        if (!chrome.bereit) { bild.text.setText(jetzt - seit < AUF_ANTWORT ? "Der Verleih startet …" : "Chrome antwortet nicht.\nSchaltet das Tablet bitte aus und wieder ein."); nochmal(TAKT); return; }
         // Kommt die App fünfmal kurz nacheinander nicht hoch, wartet der Starter eine halbe Minute, statt zu flackern
         schnell = jetzt - zuletzt < 5000 ? schnell + 1 : 0; zuletzt = jetzt;
         if (schnell >= 5) { schnell = 0; bild.text.setText("Der Verleih lässt sich gerade nicht öffnen.\nEr versucht es gleich noch einmal."); nochmal(30000); return; }

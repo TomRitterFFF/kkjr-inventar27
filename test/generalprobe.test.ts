@@ -83,7 +83,7 @@ describe('Nach der Einführung', () => {
   const pin = async () => { await knopf(t, 'Team').click(); await knopf(t, 'Verwaltung öffnen').click(); for (const z of '4711') await knopf(t, z).click(); await t.getByRole('heading', { name: 'Übersicht' }).waitFor(); };
 
   test('Es gilt der echte Bestand, die Generalprobe ist weg', async () => {
-    await expect.poll(() => t.locator('body').innerText()).not.toContain('Zum Üben'); await seite(t, '20-echt', true); expect(await l.locator('.menue').innerText()).not.toContain('Generalprobe');
+    await expect.poll(() => t.locator('body').innerText()).not.toContain('hier zählt nichts'); await seite(t, '20-echt', true); expect(await l.locator('.menue').innerText()).not.toContain('Generalprobe');
     await leihen(t, 'Echter Ball', 'Kim Echt'); await menue(l, 'Ausgeliehen'); await l.getByText('Kim Echt').first().waitFor({ timeout: 20000 });
   });
 
