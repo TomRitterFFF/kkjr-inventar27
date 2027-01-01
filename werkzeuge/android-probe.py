@@ -173,7 +173,7 @@ def starter():
     r = adb('install', 'starter.apk'); assert 'Success' in r, r
     sh('cmd package set-home-activity de.verleih.starter/.Starter'); verbindung()
     sh('input keyevent 3'); finden('Geräteprobe|Geöffnet als', 60); bild('starter-home')
-    if finden('^Nur die App war zu$', 5, False): tippen('^Nur die App war zu$') # der Dauerlauf fragt nach
+    if finden('Nur die App war zu', 8, False): tippen('Nur die App war zu') # der Dauerlauf fragt nach
     tippen('^Papierdrucker'); finden('Testblatt drucken'); sh('input keyevent 3'); time.sleep(5)
     bild('starter-home-2'); assert finden('Testblatt drucken', 15, False), 'Die Home-Taste hat die Seite neu geladen'
     adb('reboot'); time.sleep(15); hochfahren(); verbindung()
