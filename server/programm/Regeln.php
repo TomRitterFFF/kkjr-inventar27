@@ -11,6 +11,23 @@ final class Regeln {
   /** Verfügbar wird immer berechnet, nie gespeichert */
   public static function verfuegbar(array $g): int { return $g['status'] === 'verfuegbar' && empty($g['gesperrt']) ? max(0, $g['gesamtzahl'] - $g['ausgeliehen']) : 0; }
 
+  /** Zu welcher Farbfamilie gehört ein Farbton? Auf den Geräten: kern/farben.ts */
+  public static function familie(?string $hex): ?string {
+    if (!preg_match('/^#?([0-9a-f]{3}|[0-9a-f]{6})$/iD', $hex ?? '', $t)) return null;
+    $s = strlen($t[1]) === 3 ? preg_replace('/./', '$0$0', $t[1]) : $t[1];
+    [$r, $g, $b] = array_map(fn ($x) => hexdec($x) / 255, str_split($s, 2));
+    $max = max($r, $g, $b); $min = min($r, $g, $b); $d = $max - $min; $l = ($max + $min) / 2;
+    $h = 60 * (!$d ? 0 : ($max === $r ? fmod(($g - $b) / $d + 6, 6) : ($max === $g ? ($b - $r) / $d + 2 : ($r - $g) / $d + 4)));
+    $s = $d ? $d / (1 - abs(2 * $l - 1)) : 0;
+    if ($l < 0.12) return 'grau';
+    if ($l > 0.94 || ($l > 0.86 && $s < 0.35)) return 'weiss';
+    if ($s < 0.14) return $l > 0.82 ? 'weiss' : 'grau';
+    if ($h >= 12 && $h < 50 && ($l < 0.36 || ($s < 0.5 && $l < 0.8))) return 'braun';
+    if ($h >= 320 && $l < 0.35) return 'rot';
+    if ($h < 12 || $h >= 345) return $l > 0.75 ? 'pink' : 'rot';
+    return $h < 40 ? 'orange' : ($h < 67 ? 'gelb' : ($h < 165 ? 'gruen' : ($h < 189 ? 'tuerkis' : ($h < 258 ? 'blau' : ($h < 300 ? 'lila' : 'pink')))));
+  }
+
   private static function noch(int $n): string { return $n === 1 ? 'ist nur noch 1' : "sind nur noch $n"; }
 
   /** Sperrt eine überfällige Prüfung? $pruefungen: die Termine des Gegenstands und seiner Box */

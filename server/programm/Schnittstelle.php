@@ -75,13 +75,13 @@ final class Schnittstelle {
       // Angemeldete Geräte
       case 'GET v1/bestand': $z->ich('tablet'); json(200, $b()->lesen($seit));
       case 'GET v1/ausleihen': $z->ich('tablet'); json(200, $b()->offeneAusleihen($seit));
-      case 'GET v1/namen': $z->ich('tablet'); json(200, $b()->namen());
+      case 'GET v1/namen': $z->ich('tablet'); if (isset($_GET['vor'])) $z->ich('team'); json(200, $b()->namen(datum($_GET['vor'] ?? null)));
       case 'POST v1/ausleihen': $ich = $z->ich('tablet'); json(201, $b()->ausleihen(angaben($buchung), $ich));
       case 'POST v1/rueckgaben': $ich = $z->ich('tablet'); json(201, $b()->zurueckgeben(angaben(['auftrag', 'zeit', 'positionen', 'geheim', 'kaputt', 'gemeldet', 'bitten']), $ich));
       case 'POST v1/vormerkungen': $ich = $z->ich('tablet'); json(201, $b()->vormerken(angaben(['auftrag', 'von', 'bis', 'box', 'positionen', 'geheim']), $ich));
       case 'POST v1/wuensche': $ich = $z->ich('tablet'); json(201, $b()->wuenschen(angaben(['auftrag', 'geheim', 'art', 'hex']), $ich));
       case 'POST v1/nachschlagen': $z->ich('tablet'); json(200, ['treffer' => $b()->nachschlagen(angaben(['codes'])['codes'] ?? null)]);
-      case 'POST v1/melden': $z->melden($z->ich('tablet'), angaben(['version', 'speicherFrei', 'wartend', 'probe', 'kopie'])); $post->anstossen($b(), $z->kopieZuletzt()); $u()->aufraeumen(); json(200, ['ok' => true]);
+      case 'POST v1/melden': $z->melden($z->ich('tablet'), angaben(['version', 'speicherFrei', 'wartend', 'probe', 'kopie'])); $b()->monatMerken(); $post->anstossen($b(), $z->kopieZuletzt()); $u()->aufraeumen(); json(200, ['ok' => true]);
       case 'GET v1/sicherung': $z->ich('tablet'); json(200, (new Sicherung($b()))->holen((string) merker($z->db, 'schloss'), merker($z->db, 'notTresor')));
       case 'GET v1/schluessel': $z->ich('tablet'); json(200, $w()->auskunft());
       case 'POST v1/freigabe': json(200, $z->pinEingeben($z->ich('tablet'), angaben(['pin'])));
@@ -95,6 +95,7 @@ final class Schnittstelle {
       case 'GET v1/unterschrift': $z->ich('team'); json(200, $v()->unterschrift());
       case 'GET v1/historie': $z->ich('team'); json(200, $v()->historie());
       case 'GET v1/verbrauch': $z->ich('team'); json(200, $v()->verbrauch());
+      case 'GET v1/nutzung': $z->ich('team'); json(200, $v()->nutzung());
       case 'GET v1/statistik': $z->ich('team'); json(200, $v()->statistik());
       case 'POST v1/boxen': $ich = $z->ich('team'); json(201, $v()->boxSpeichern(null, angaben($box), $ich));
       case 'PUT v1/boxen/*': $ich = $z->ich('team'); json(200, $v()->boxSpeichern((int) $ziel, angaben($box), $ich));
@@ -135,8 +136,9 @@ final class Schnittstelle {
       case 'POST v1/sperren': $ich = $z->ich('leitung'); $z->sperren(zahl(angaben(['geraet'])['geraet'] ?? null) ?? 0, $ich['id']); json(200, ['ok' => true]);
       case 'POST v1/tresor': $ich = $z->ich('leitung'); json(200, ['tresor' => $z->tresor($ich, angaben(['eigenerBeweis']))]);
       case 'POST v1/pin': $z->ich('leitung'); $z->pinSetzen(angaben(['pin'])); json(200, ['ok' => true]);
-      case 'GET v1/benachrichtigung': $z->ich('leitung'); json(200, $post->einstellung());
-      case 'POST v1/benachrichtigung': $z->ich('leitung'); json(200, $post->speichern(angaben(['an', 'was'])));
+      case 'GET v1/benachrichtigung': $z->ich('leitung'); json(200, $post->einstellung() + ['protokoll' => $post->protokoll()]);
+      case 'POST v1/benachrichtigung': $z->ich('leitung'); json(200, $post->speichern(angaben(['an', 'was', 'zeit'])));
+      case 'GET v1/benachrichtigung-vorschau': $z->ich('leitung'); json(200, $post->vorschau($b(), is_string($_GET['art'] ?? null) ? $_GET['art'] : ''));
       case 'POST v1/benachrichtigung-probe': $z->ich('leitung'); $post->probe(); json(200, ['ok' => true]);
       case 'GET v1/staende': $z->ich('leitung'); json(200, (new Sicherung($b()))->liste() + ['fremd' => $w()->fremd($b())]);
       case 'POST v1/zurueckholen': $ich = $z->ich('leitung'); json(200, (new Sicherung($b()))->zurueckholen(angaben(['auftrag', 'stand']), $ich));

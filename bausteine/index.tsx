@@ -118,7 +118,13 @@ export const PinFeld = ({ wert, setzen, aus }: { wert: string; setzen?: (p: stri
     <div class="ziffern">{['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((z) => <button key={z} type="button" disabled={aus} onClick={() => wert.length < 4 && setzen?.(wert + z)}>{z}</button>)}<span /><button type="button" disabled={aus} onClick={() => wert.length < 4 && setzen?.(`${wert}0`)}>0</button><button type="button" aria-label="Letzte Ziffer löschen" disabled={aus} onClick={() => setzen?.(wert.slice(0, -1))}>⌫</button></div></div>
 );
 /** Balken mit Wert dahinter. Für Vergleiche in der Statistik */
-export const Balken = ({ zeilen }: { zeilen: [string, number][] }) => { const max = Math.max(1, ...zeilen.map(([, n]) => n)); return <div class="balken">{zeilen.map(([k, n]) => <div key={k}><span>{k}</span><div>{n > 0 && <i style={{ width: `${(n / max) * 100}%` }} />}</div><b>{n}</b></div>)}</div>; };
+export const Balken = ({ zeilen, einheit = '' }: { zeilen: [string, number][]; einheit?: string }) => { const max = Math.max(1, ...zeilen.map(([, n]) => n)); return <div class="balken">{zeilen.map(([k, n]) => <div key={k}><span>{k}</span><div>{n > 0 && <i style={{ width: `${(n / max) * 100}%` }} />}</div><b>{n.toLocaleString('de-DE')}{einheit}</b></div>)}</div>; };
+/** Farben mal Monate: jede Zahl steht da, je kräftiger das Feld, desto mehr. null = nicht bekannt */
+export const Farbtafel = ({ spalten, zeilen, summe }: { spalten: string[]; zeilen: { name: string; hex: string; werte: (number | null)[] }[]; summe?: boolean }) => {
+  const max = Math.max(1, ...zeilen.flatMap((z) => z.werte.map((w) => w ?? 0)));
+  return <div class="farbtafel" tabIndex={0} role="region" aria-label="Spraydosen nach Farbe und Monat"><table><thead><tr><th scope="col">Farbe</th>{spalten.map((s, i) => <th key={i} scope="col">{s}</th>)}{summe && <th scope="col">Zusammen</th>}</tr></thead>
+    <tbody>{zeilen.map((z) => <tr key={z.name}><th scope="row"><i style={{ background: z.hex }} />{z.name}</th>{z.werte.map((w, i) => <td key={i} style={w ? { background: `color-mix(in srgb, var(--ausleihen) ${Math.round(10 + (w / max) * 35)}%, var(--flaeche))` } : undefined}>{w === null ? '–' : w || ''}</td>)}{summe && <td><b>{z.werte.reduce<number>((n, w) => n + (w ?? 0), 0)}</b></td>}</tr>)}</tbody></table></div>;
+};
 export const DateiFeld = ({ name, endungen, hilfe, setzen }: { name: string; endungen: string; hilfe?: string; setzen?: (f: File | null) => void }) => {
   const id = useId();
   return <label class="feld">{name}<input type="file" accept={endungen} aria-describedby={hilfe ? id : undefined} onChange={(e) => setzen?.(e.currentTarget.files?.[0] ?? null)} />{hilfe && <span class="hilfe" id={id}>{hilfe}</span>}</label>;

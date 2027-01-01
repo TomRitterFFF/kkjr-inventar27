@@ -22,6 +22,7 @@ echo json_encode([
   'fachVon' => array_map(fn ($x) => antwort(fn () => Regeln::fachVon($x['platz'])), $f['fachVon']),
   'platzText' => array_map(fn ($x) => antwort(fn () => Regeln::platzText($x['platz'], $x['lager'])), $f['platzText']),
   'naechsterCode' => array_map(fn ($x) => antwort(fn () => Regeln::naechsterCode($x['praefix'], $x['codes'])), $f['naechsterCode']),
+  'familie' => array_map(fn ($x) => antwort(fn () => Regeln::familie($x['hex'])), $f['familie']),
   'pin' => array_map(fn ($x) => antwort(fn () => Regeln::pin($x['pin'])), $f['pin']),
   'lager' => array_map(fn ($x) => antwort(fn () => Regeln::lager($x['alt'], $x['neu'], $x['belegt'])), $f['lager']),
 ], JSON_UNESCAPED_UNICODE);

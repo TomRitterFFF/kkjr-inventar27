@@ -69,9 +69,43 @@ final class Verwaltung {
       $ab = date('Y-m-d', strtotime('-' . self::VERBRAUCH_TAGE . ' days')); $r = [];
       $dazu = function (int $id, int $n, string $am) use (&$r) { $x = $r[$id] ?? ['id' => $id, 'menge' => 0, 'mal' => 0, 'seit' => $am]; $r[$id] = ['id' => $id, 'menge' => $x['menge'] + $n, 'mal' => $x['mal'] + 1, 'seit' => min($x['seit'], $am)]; };
       foreach (frage($this->db, "SELECT p.gegenstand AS id, json_extract(p.mehr, '$.verbraucht') AS n, substr(v.datum, 1, 10) AS am FROM positionen p JOIN vorgaenge v ON v.id = p.vorgang WHERE v.art = 'rueckgabe' AND p.gegenstand IS NOT NULL AND substr(v.datum, 1, 10) >= ? AND json_extract(p.mehr, '$.verbraucht') > 0", [$ab]) as $z) $dazu($z['id'], (int) $z['n'], $z['am']);
-      foreach (frage($this->db, "SELECT ziel AS id, was, substr(zeit, 1, 10) AS am FROM aenderungen WHERE art = 'gegenstand' AND was LIKE 'Gezählt: %' AND substr(zeit, 1, 10) >= ?", [$ab]) as $z) if (preg_match('/: (\d+) → (\d+)$/D', $z['was'], $m) && $m[1] > $m[2]) $dazu($z['id'], $m[1] - $m[2], $z['am']);
+      foreach ($this->gezaehltWeg($ab, '9999-12-31') as $z) $dazu($z['id'], $z['n'], $z['am']);
       return ['verbrauch' => array_values($r)];
     });
+  }
+  /** Alles, woraus das Gerät die Auswertung rechnet: Ausleihen, die den Zeitraum berühren, Verbrauch, Farben der Dosen und die Monatsstände. Namen verschlüsselt */
+  public function nutzung(): array {
+    $von = datum($_GET['von'] ?? null) ?? '0000-01-01'; $bis = datum($_GET['bis'] ?? null) ?? '9999-12-31';
+    return lesend($this->db, function () use ($von, $bis) {
+      $farbe = function (?string $mehr, string $feld): ?array { $m = json_decode($mehr ?? '', true); $f = $feld === 'merkmal' ? $m['merkmal'] ?? null : $m; return is_array($f) && ($f['art'] ?? null) === 'spray' ? array_intersect_key($feld === 'merkmal' ? $f : (array) ($f['farbe'] ?? []), ['marke' => 1, 'linie' => 1, 'code' => 1, 'name' => 1, 'hex' => 1]) : null; };
+      $farben = [];
+      foreach ($this->db->query("SELECT id, mehr FROM gegenstaende WHERE json_extract(mehr, '$.art') = 'spray'") as $g) if ($f = $farbe($g['mehr'], 'farbe')) $farben[$g['id']] = $f;
+      // Steht der Gegenstand noch da, gilt seine Farbe. Sonst weiß nur noch die Ausleihe, welche es war
+      $dazu = fn (?int $id, ?string $mehr): array => !isset($farben[$id ?? 0]) && ($f = $farbe($mehr, 'merkmal')) ? ['farbe' => $f] : [];
+      $welche = "SELECT id FROM vorgaenge WHERE art = 'ausleihe' AND substr(datum, 1, 10) <= ? AND (substr(datum, 1, 10) >= ? OR status IN ('offen', 'teilweise') OR id IN (SELECT p.vorgang FROM vorgaenge w JOIN positionen r ON r.vorgang = w.id JOIN positionen p ON p.id = r.bezug WHERE w.art = 'rueckgabe' AND substr(w.datum, 1, 10) >= ?))"; $werte = [$bis, $von, $von];
+      $zurueck = [];
+      foreach (frage($this->db, "SELECT r.bezug, substr(w.datum, 1, 10) AS am, r.menge + COALESCE(json_extract(r.mehr, '$.verbraucht'), 0) AS n FROM positionen r JOIN vorgaenge w ON w.id = r.vorgang JOIN positionen p ON p.id = r.bezug WHERE w.art = 'rueckgabe' AND p.vorgang IN ($welche) ORDER BY w.datum", $werte) as $r) if ($r['n'] > 0) $zurueck[$r['bezug']][] = [$r['am'], (int) $r['n']];
+      $positionen = [];
+      foreach (frage($this->db, "SELECT id, vorgang, gegenstand, name, menge, menge_zurueck, mehr FROM positionen WHERE vorgang IN ($welche) ORDER BY id", $werte) as $p) $positionen[$p['vorgang']][] = ['gegenstand' => $p['gegenstand'], 'name' => $p['name'], 'menge' => $p['menge'], 'offen' => max(0, $p['menge'] - $p['menge_zurueck']), 'zurueck' => $zurueck[$p['id']] ?? []] + $dazu($p['gegenstand'], $p['mehr']);
+      $ausleihen = [];
+      foreach (frage($this->db, "SELECT id, auftrag, substr(datum, 1, 10) AS datum, status, rueckgabe_geplant, geheim, mehr FROM vorgaenge WHERE id IN ($welche) ORDER BY id", $werte) as $a) {
+        $m = json_decode($a['mehr'], true) ?: [];
+        $ausleihen[] = ['zu' => $a['auftrag'], 'datum' => $a['datum'], 'offen' => in_array($a['status'], ['offen', 'teilweise'], true), 'geplant' => $a['rueckgabe_geplant'], 'geheim' => $a['geheim'], 'boxen' => Bestand::nummern($m['ganze_box_ids'] ?? (isset($m['ganze_box_id']) ? [$m['ganze_box_id']] : null)),
+          'pakete' => array_values(array_filter(is_array($m['pakete'] ?? null) ? $m['pakete'] : [], fn ($p) => is_int($p['id'] ?? null) && is_string($p['name'] ?? null))), 'positionen' => $positionen[$a['id']] ?? []];
+      }
+      $verbrauch = [];
+      foreach (frage($this->db, "SELECT p.gegenstand, p.name, json_extract(p.mehr, '$.verbraucht') AS menge, substr(v.datum, 1, 10) AS am, a.mehr FROM positionen p JOIN vorgaenge v ON v.id = p.vorgang LEFT JOIN positionen a ON a.id = p.bezug WHERE v.art = 'rueckgabe' AND json_extract(p.mehr, '$.verbraucht') > 0 AND substr(v.datum, 1, 10) BETWEEN ? AND ?", [$von, $bis]) as $x) $verbrauch[] = ['gegenstand' => $x['gegenstand'], 'name' => $x['name'], 'menge' => (int) $x['menge'], 'am' => $x['am']] + $dazu($x['gegenstand'], $x['mehr']);
+      foreach ($this->gezaehltWeg($von, $bis) as $x) $verbrauch[] = ['gegenstand' => $x['id'], 'name' => $x['name'], 'menge' => $x['n'], 'am' => $x['am']];
+      $staende = [];
+      foreach ($this->db->query("SELECT substr(name, 11) AS monat, inhalt FROM einstellungen WHERE name GLOB 'statistik:[0-9][0-9][0-9][0-9]-[0-9][0-9]' ORDER BY name") as $s) { $i = json_decode($s['inhalt'], true); if (is_array($i)) $staende[] = ['monat' => $s['monat'], 'je' => (object) ($i['je'] ?? []), 'familien' => (object) ($i['familien'] ?? [])]; }
+      return ['ausleihen' => $ausleihen, 'verbrauch' => $verbrauch, 'farben' => (object) $farben, 'staende' => $staende];
+    });
+  }
+  /** Inventuren und „Verbrauch zählen“, bei denen weniger da war als gedacht */
+  private function gezaehltWeg(string $von, string $bis): array {
+    $r = [];
+    foreach (frage($this->db, "SELECT a.ziel AS id, g.name, a.was, substr(a.zeit, 1, 10) AS am FROM aenderungen a JOIN gegenstaende g ON g.id = a.ziel WHERE a.art = 'gegenstand' AND a.was LIKE 'Gezählt: %' AND substr(a.zeit, 1, 10) BETWEEN ? AND ?", [$von, $bis]) as $z) if (preg_match('/: (\d+) → (\d+)$/D', $z['was'], $m) && $m[1] > $m[2]) $r[] = ['id' => $z['id'], 'name' => $z['name'], 'n' => $m[1] - $m[2], 'am' => $z['am']];
+    return $r;
   }
   public function statistik(): array {
     $von = datum($_GET['von'] ?? null) ?? '0000-01-01'; $bis = datum($_GET['bis'] ?? null) ?? '9999-12-31';
@@ -80,6 +114,7 @@ final class Verwaltung {
       $eins = fn (string $sql): array => frage($this->db, $sql, $zeit)->fetch();
       $alle = fn (string $sql): array => frage($this->db, $sql, $zeit)->fetchAll();
       return [
+        'erste' => $this->db->query("SELECT MIN(substr(datum, 1, 10)) FROM vorgaenge WHERE art = 'ausleihe'")->fetchColumn() ?: null,
         'zahlen' => $eins("SELECT COUNT(DISTINCT CASE WHEN v.art = 'ausleihe' THEN v.id END) AS ausleihen, COALESCE(SUM(CASE WHEN v.art = 'ausleihe' THEN p.menge END), 0) AS stueck, COUNT(DISTINCT CASE WHEN v.art = 'rueckgabe' THEN v.id END) AS rueckgaben,
           COUNT(DISTINCT CASE WHEN json_extract(v.mehr, '$.defekt') THEN v.id END) AS schaeden, COALESCE(SUM(json_extract(p.mehr, '$.verbraucht')), 0) AS verbraucht FROM vorgaenge v LEFT JOIN positionen p ON p.vorgang = v.id WHERE $wo"),
         'monate' => $alle("SELECT substr(v.datum, 1, 7) AS monat, COUNT(*) AS ausleihen FROM vorgaenge v WHERE v.art = 'ausleihe' AND $wo GROUP BY 1 ORDER BY 1"),

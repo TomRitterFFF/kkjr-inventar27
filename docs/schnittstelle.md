@@ -34,6 +34,8 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `POST freigabe`, `POST freigabe-ende` | tablet | `pin` → `freigabe`. Nach fünf falschen Versuchen 15 Minuten Pause |
 | `GET verwaltung` | team | Zusätze zum Bestand, Packlisten, Mittelgeber, Inventuren, Wünsche, Meldungen, offene Ausleihen, Einstellungen |
 | `GET verlauf`, `GET historie`, `GET statistik`, `GET unterschrift` | team | `vor, gegenstand, nur` (ausleihe, rueckgabe, meldung, verbrauch) · `art, id`, liefert Änderungen, Einträge des Teams und Meldungen bei Rückgaben · `von, bis` · `vorgang` |
+| `GET nutzung` | team | `von, bis`. Rohdaten der Auswertung, gerechnet wird auf dem Gerät: `ausleihen`, die den Zeitraum berühren (Namen nur verschlüsselt, `zurueck: [[Tag, Menge]]`), `verbrauch`, `farben` je Dose, `staende` (einmal im Monat festgehaltener Bestand) |
+| `GET namen?vor=` | team | Verschlüsselte Namen aller Ausleihen vor diesem Tag, für „zum ersten Mal da“ |
 | `GET verbrauch` | team | Was in den letzten 180 Tagen aufgebraucht wurde, je Gegenstand `menge, mal, seit` |
 | `POST notieren` | team | Eintrag im Verlauf: `typ` (repariert, schaden, pruefung, notiz), `ziele: [{art, id}]`, `geheim: {text}`. Löschen mit `POST loeschen`, `art: verlauf` |
 | `POST auffuellen` | team | `gegenstaende: [{id, dazu}]`. Kommt zur Anzahl dazu, deshalb ohne `fassung` |
@@ -51,7 +53,8 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `PUT einstellungen` | team | `name` (lager, raumplan, etiketten, vertrag, wartezeiten), `fassung, inhalt` oder `geheim`. Im Lager hat ein Regal `id, name, ebenen` und, wenn die Ebenen unterteilt sind, `faecher` (2 bis 30). Plätze heißen `R:G:3` (Ebene) oder `R:G:3:5` (Ebene 3, Fach 5; unten und links beginnt es mit 1), das Etikett dazu `PLATZ-G3` oder `PLATZ-G3-5`. Ein Gegenstand kann in mehreren Fächern stehen: `platz` ist das erste, `auch` im Bestand sind die übrigen. Ändern nur über `POST umraeumen` mit `wie`: `dazu` (steht auch hier), `weg` (steht nicht mehr hier), ohne Angabe nur noch dort. Wie viel in welchem Fach steht, führt der Server nicht. `ebene1` (`unten` oder `oben`) sagt nur, wie herum Regale gezeichnet werden |
 | `POST bilder` | team | `name, foto`: Bilder in Anleitungen |
 | `POST pin` | leitung | PIN fürs Tablet |
-| `GET`/`POST benachrichtigung`, `POST benachrichtigung-probe` | leitung | `an` (höchstens 5), `was`. Mails enthalten nie Namen |
+| `GET`/`POST benachrichtigung`, `POST benachrichtigung-probe` | leitung | `an` (höchstens 5), `was` (meldung, wunsch, reservierung, ausleihe, rueckgabe, taeglich, woche), `zeit` (volle Stunde für Tagesmail und Wochenbericht). `GET` liefert dazu `protokoll`: die letzten 40 Mails ohne Adressen. Mails enthalten nie Namen |
+| `GET benachrichtigung-vorschau?art=` | leitung | `betreff, text`, ohne etwas zu verschicken |
 | `GET staende`, `POST zurueckholen` | leitung | Tagesstände. `stand` → ersetzt alles oder nichts, vorher entsteht eine Kopie |
 | `POST fotos` | team | Bild als Inhalt, höchstens 2 MB |
 | `POST probe` | team | Übungsdaten neu anlegen, nur mit `bereich=probe` |

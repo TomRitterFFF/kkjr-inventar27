@@ -177,5 +177,26 @@
     {"fall": "100 Stück", "heute": "2030-05-10", "von": "2030-05-10", "bis": "2030-05-10", "mengen": [60, 40], "ergebnis": 1},
     {"fall": "Mehr als 100 Stück", "heute": "2030-05-10", "von": "2030-05-10", "bis": "2030-05-10", "mengen": [60, 41], "absage": "zu_viele"},
     {"fall": "Mehr als 20 verschiedene", "heute": "2030-05-10", "von": "2030-05-10", "bis": "2030-05-10", "mengen": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "absage": "zu_viele"}
+  ],
+  "familie": [
+    {"fall": "Rot", "hex": "#e53935", "ergebnis": "rot"},
+    {"fall": "Kurz geschrieben", "hex": "#f00", "ergebnis": "rot"},
+    {"fall": "Bordeaux zählt zu Rot", "hex": "#5a0f2e", "ergebnis": "rot"},
+    {"fall": "Rosa", "hex": "#ffc0cb", "ergebnis": "pink"},
+    {"fall": "Orange", "hex": "#fb8c00", "ergebnis": "orange"},
+    {"fall": "Gelb", "hex": "#ffee00", "ergebnis": "gelb"},
+    {"fall": "Grün", "hex": "#00612f", "ergebnis": "gruen"},
+    {"fall": "Türkis", "hex": "#00acc1", "ergebnis": "tuerkis"},
+    {"fall": "Hellblau", "hex": "#6fc8e6", "ergebnis": "blau"},
+    {"fall": "Lila", "hex": "#8e24aa", "ergebnis": "lila"},
+    {"fall": "Pink", "hex": "#ec407a", "ergebnis": "pink"},
+    {"fall": "Braun", "hex": "#8d6e63", "ergebnis": "braun"},
+    {"fall": "Beige", "hex": "#c8b68a", "ergebnis": "braun"},
+    {"fall": "Schwarz", "hex": "#0a0a0a", "ergebnis": "grau"},
+    {"fall": "Mittelgrau ohne Farbton", "hex": "#808080", "ergebnis": "grau"},
+    {"fall": "Weiß", "hex": "#f4f4f4", "ergebnis": "weiss"},
+    {"fall": "Ohne Raute", "hex": "1e63d6", "ergebnis": "blau"},
+    {"fall": "Kein Farbton", "hex": "blau", "ergebnis": null},
+    {"fall": "Nichts", "hex": null, "ergebnis": null}
   ]
 }

@@ -130,8 +130,23 @@ final class Bestand {
     }, $v);
   }
 
+  /** Einmal im Monat festhalten, wie viel da ist. Der heutige Bestand sagt später nichts über den Verlauf. Dieselbe Form wie in der bisherigen App */
+  public function monatMerken(): void { try { $this->monatFesthalten(); } catch (Throwable $e) { error_log('Verleih: Monatsstand: ' . $e->getMessage()); } } // Scheitert das, klappt es beim nächsten Mal
+  private function monatFesthalten(): void {
+    $name = 'statistik:' . date('Y-m');
+    if (frage($this->db, 'SELECT 1 FROM einstellungen WHERE name = ?', [$name])->fetchColumn()) return;
+    $je = []; $familien = [];
+    foreach ($this->db->query("SELECT gesamtzahl AS n, json_extract(mehr, '$.art') AS art, json_extract(mehr, '$.verbrauch') AS verbrauch, json_extract(mehr, '$.farbe.hex') AS hex FROM gegenstaende WHERE geloescht = 0 AND status != 'ausgemustert'") as $g) {
+      $k = $g['art'] ?: ($g['verbrauch'] ? 'verbrauch' : 'ausstattung');
+      $je[$k] = ['eintraege' => ($je[$k]['eintraege'] ?? 0) + 1, 'stueck' => ($je[$k]['stueck'] ?? 0) + $g['n']];
+      if ($g['art'] === 'spray' && ($f = Regeln::familie($g['hex']))) $familien[$f] = ($familien[$f] ?? 0) + $g['n'];
+    }
+    if ($je) frage($this->db, 'INSERT OR IGNORE INTO einstellungen (name, inhalt, stand) VALUES (?, ?, ?)', [$name, json_encode(['zeit' => jetzt(), 'je' => $je, 'familien' => (object) $familien]), (int) merker($this->db, 'stand')]);
+  }
+
   /** Frühere Namen, nur verschlüsselt. Das Tablet öffnet sie und schlägt sie ab zwei Buchstaben vor */
-  public function namen(): array {
+  public function namen(?string $vor = null): array {
+    if ($vor !== null) return ['namen' => frage($this->db, "SELECT auftrag AS zu, geheim, substr(datum, 1, 10) AS datum FROM vorgaenge WHERE art = 'ausleihe' AND geheim IS NOT NULL AND auftrag IS NOT NULL AND substr(datum, 1, 10) < ? ORDER BY id", [$vor])->fetchAll()]; // für „zum ersten Mal“ in der Auswertung
     return ['namen' => $this->db->query("SELECT auftrag AS zu, geheim, substr(datum, 1, 10) AS datum FROM vorgaenge WHERE art = 'ausleihe' AND geheim IS NOT NULL AND auftrag IS NOT NULL ORDER BY datum DESC, id DESC LIMIT 400")->fetchAll()];
   }
 

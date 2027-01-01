@@ -5,12 +5,12 @@ import { lesen, pinSetzen, senden } from '../abgleich/server.ts';
 import { VERTRAG, vertragLesen, type Vertrag } from '../abgleich/vertrag.ts';
 import { allesNachladen } from '../abgleich/verwaltung.ts';
 import { drucken } from '../bausteine/drucken.ts';
-import { Chip, Feld, Hinweis, Karte, Knopf, PinFeld, Reiter } from '../bausteine/index.tsx';
+import { Auswahl, Chip, Feld, Fenster, Hinweis, Karte, Kennzeichen, Knopf, PinFeld, Reiter, Zeile } from '../bausteine/index.tsx';
 import { Vertragsblatt } from '../bausteine/Vertragsblatt.tsx';
 import { uhrzeit } from '../abgleich/warteschlange.ts';
 import { signal, toeneAn, toeneSetzen } from '../geraet/signal.ts';
 import { tag } from '../kiosk/gemeinsam.tsx';
-import { useGemeinsam, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
+import { useGemeinsam, useTun, VSeite, zeitpunkt, type Rahmen } from './gemeinsam.tsx';
 
 type Teil = { r: Rahmen; oben: preact.ComponentChildren };
 export function Einstellungen({ r }: { r: Rahmen }) {
@@ -24,14 +24,23 @@ function Pin({ r, oben }: Teil) {
     <div class="spalten"><Karte><h2>{erste ? 'Zur Sicherheit noch einmal' : r.v.sicherung.pin ? 'Neue PIN' : 'PIN festlegen'}</h2><PinFeld wert={pin} setzen={setPin} aus={tun.laeuft} /><Knopf art="tat" aus={pin.length < 4 || tun.laeuft} onClick={fertig}>{erste ? 'PIN speichern' : 'Weiter'}</Knopf></Karte>
       <Karte><h2>Gut zu wissen</h2><p>{r.v.sicherung.pin ? 'Es ist eine PIN festgelegt. Nachsehen kann man sie nicht, nur ändern.' : 'Es ist noch keine PIN festgelegt. Bis dahin geht die Verwaltung nur an anderen Geräten.'}</p><p>Nach fünf falschen Versuchen ist die Eingabe 15 Minuten gesperrt. Ist fünf Minuten niemand am Tablet, schließt sich die Verwaltung von selbst.</p><p>Zugänge, Sicherungen und diese Einstellungen gibt es am Tablet auch mit PIN nicht.</p></Karte></div></VSeite>;
 }
-const WAS: [string, string][] = [['meldung', 'Etwas ist kaputt oder fehlt'], ['wunsch', 'Neue Wünsche'], ['reservierung', 'Reservierungen von unterwegs'], ['taeglich', 'Einmal am Tag: Überfälliges, Prüftermine und fehlende Kopien']];
+const WAS: [string, string][] = [['meldung', 'Kaputt oder fehlt'], ['wunsch', 'Neue Wünsche'], ['reservierung', 'Reservierungen'], ['ausleihe', 'Jede Ausleihe'], ['rueckgabe', 'Jede Rückgabe'], ['taeglich', 'Tagesmail'], ['woche', 'Wochenbericht']];
+const KURZ: Record<string, string> = { meldung: 'Kaputt oder fehlt', wunsch: 'Wunsch', reservierung: 'Reservierung', ausleihe: 'Ausleihe', rueckgabe: 'Rückgabe', taeglich: 'Tagesmail', woche: 'Wochenbericht', probe: 'Probe-Mail' };
+interface Maileinstellung { an: string[]; was: string[]; zeit: number; protokoll: { zeit: string; art: string; betreff: string; ok: boolean }[] }
 function Mails({ r, oben }: Teil) {
-  const tun = useTun(r.sitzung); const [an, setAn] = useState(''); const [was, setWas] = useState<string[]>([]); const [da, setDa] = useState(false);
-  useEffect(() => { lesen<{ an: string[]; was: string[] }>('benachrichtigung').then((x) => { setAn(x.an.join('\n')); setWas(x.an.length ? x.was : WAS.map(([w]) => w)); setDa(true); }, (e: Error) => tun.setFehler(e.message)); }, []);
-  const speichern = () => tun.los(async () => { const x = await senden<{ an: string[] }>('benachrichtigung', { an: an.split(/[\n,;]+/).map((z) => z.trim()).filter(Boolean), was }); return x.an.length ? 'Gespeichert. Schickt am besten gleich eine Probe-Mail.' : 'Gespeichert. Es werden keine Mails verschickt.'; });
-  const probe = () => tun.los(async () => { await senden('benachrichtigung-probe', {}); return 'Die Probe-Mail ist abgeschickt. Kommt sie nicht an, schaut im Spam-Ordner nach.'; });
-  return <VSeite r={r} tun={tun} titel="Einstellungen" text="Mails ans Team. Sie enthalten nie Namen.">{oben}<Karte><Feld mehrzeilig name="An welche Adressen?" platzhalter="Eine Adresse je Zeile" wert={an} setzen={setAn} hilfe="Höchstens fünf. Leer lassen, wenn keine Mails kommen sollen." /><b>Worüber?</b><div class="umbruch">{WAS.map(([w, t]) => <Chip key={w} an={was.includes(w)} onClick={() => setWas(was.includes(w) ? was.filter((x) => x !== w) : [...was, w])}>{t}</Chip>)}</div>
-    <div class="reihe"><Knopf aus={!da || tun.laeuft} onClick={probe}>Probe-Mail schicken</Knopf><span class="dehnen" /><Knopf art="tat" aus={!da || tun.laeuft} onClick={speichern}>Speichern</Knopf></div></Karte></VSeite>;
+  const tun = useTun(r.sitzung); const [an, setAn] = useState(''); const [was, setWas] = useState<string[]>([]); const [zeit, setZeit] = useState('7'); const [protokoll, setProtokoll] = useState<Maileinstellung['protokoll']>([]); const [da, setDa] = useState(false); const [beispiel, setBeispiel] = useState<{ art: string; betreff: string | null; text: string } | null>(null);
+  const protokollHolen = async () => { const x = await lesen<Maileinstellung>('benachrichtigung'); setProtokoll(x.protokoll); return x; };
+  useEffect(() => { protokollHolen().then((x) => { setAn(x.an.join('\n')); setWas(x.an.length ? x.was : WAS.map(([w]) => w).filter((w) => w !== 'ausleihe' && w !== 'rueckgabe')); setZeit(String(x.zeit)); setDa(true); }, (e: Error) => tun.setFehler(e.message)); }, []);
+  const speichern = () => tun.los(async () => { const x = await senden<{ an: string[] }>('benachrichtigung', { an: an.split(/[\n,;]+/).map((z) => z.trim()).filter(Boolean), was, zeit: Number(zeit) }); return x.an.length ? 'Gespeichert. Schickt am besten gleich eine Probe-Mail.' : 'Gespeichert. Es werden keine Mails verschickt.'; });
+  const probe = () => tun.los(async () => { try { await senden('benachrichtigung-probe', {}); } finally { await protokollHolen().catch(() => undefined); } return 'Die Probe-Mail ist abgeschickt. Kommt sie nicht an, schaut im Spam-Ordner nach.'; });
+  const zeigen = (art: string) => void tun.los(async () => { setBeispiel({ art, ...(await lesen<{ betreff: string | null; text: string }>(`benachrichtigung-vorschau?art=${art}`)) }); });
+  const umUhr = was.includes('taeglich') || was.includes('woche');
+  return <VSeite r={r} tun={tun} titel="Einstellungen" text="Mails ans Team. Sie enthalten nie Namen." fenster={beispiel && <Fenster breit titel="So sehen die Mails aus" fuss={<Knopf art="tat" onClick={() => setBeispiel(null)}>Schließen</Knopf>}><div class="felder"><div class="umbruch">{WAS.map(([w]) => <Chip key={w} an={beispiel.art === w} onClick={() => zeigen(w)}>{KURZ[w]}</Chip>)}</div></div><div class="felder liste">{beispiel.betreff && <p><b>{beispiel.betreff}</b></p>}<p class="mailtext">{beispiel.text}</p><p class="leise">Das ist nur eine Ansicht mit euren jetzigen Daten. Verschickt wird dabei nichts.</p></div></Fenster>}>{oben}
+    <div class="spalten"><Karte><div class="liste"><Feld mehrzeilig reihen={2} name="An welche Adressen?" platzhalter="Eine Adresse je Zeile" wert={an} setzen={setAn} hilfe="Höchstens fünf. Leer lassen, wenn keine Mails kommen sollen." /><b>Worüber?</b><div class="umbruch">{WAS.map(([w, t]) => <Chip key={w} an={was.includes(w)} onClick={() => setWas(was.includes(w) ? was.filter((x) => x !== w) : [...was, w])}>{t}</Chip>)}</div>
+      <p class="leise">Die Tagesmail nennt Überfälliges, Prüftermine und fehlende Kopien. Der Wochenbericht kommt montags.</p>
+      {umUhr && <Auswahl name="Ab wann kommen Tagesmail und Wochenbericht?" wert={zeit} setzen={setZeit} wahl={Array.from({ length: 24 }, (_, i) => ({ wert: String(i), name: `${i} Uhr` }))} hilfe="Sie gehen raus, sobald danach das erste Gerät an ist." />}</div>
+      <div class="reihe unten"><Knopf aus={!da || tun.laeuft} onClick={() => zeigen(was[0] ?? 'meldung')}>Mails ansehen</Knopf><Knopf aus={!da || tun.laeuft} onClick={probe}>Probe-Mail schicken</Knopf><span class="dehnen" /><Knopf art="tat" aus={!da || tun.laeuft} onClick={speichern}>Speichern</Knopf></div></Karte>
+      <Karte><h2>Zuletzt verschickt</h2><div class="liste">{protokoll.map((x, i) => <Zeile key={`${x.zeit}${i}`} symbol={x.ok ? 'ok' : 'info'} titel={x.betreff} text={zeitpunkt(x.zeit)} rechts={!x.ok && <Kennzeichen art="gefahr">nicht angenommen</Kennzeichen>} />)}{da && !protokoll.length && <p class="leise">Noch keine Mail. Hier stehen dann die letzten 40.</p>}{!!protokoll.length && <p class="leise">Ob eine Mail wirklich ankam, weiß der Server nicht. Er sieht nur, ob sie angenommen wurde.</p>}</div></Karte></div></VSeite>;
 }
 const minuten = (n: number) => (n ? `${n} ${n === 1 ? 'Minute' : 'Minuten'}` : 'Aus');
 function Zeiten({ r, oben }: Teil) {
