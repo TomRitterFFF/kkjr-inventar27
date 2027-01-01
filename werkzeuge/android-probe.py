@@ -194,8 +194,9 @@ def warten(was, soll, zeit=40):
         time.sleep(1)
 OFFEN = 'Was ist passiert|Willkommen zurück|Geräteprobe|Geöffnet als|Dieses Gerät anmelden|Eine Woche Dauerlauf'
 def kein_entkommen(): # alles, was am Tablet hinausführen könnte
-    for taste in (3, 187, 4, 3): sh(f'input keyevent {taste}'); time.sleep(1.5)
-    sh('input swipe 640 2 640 700 300'); time.sleep(2); sh('input swipe 640 798 640 200 300'); time.sleep(2)
+    vorher = im_browser('performance.timeOrigin')
+    for was, befehl in (('Home', 'keyevent 3'), ('Übersicht', 'keyevent 187'), ('Zurück', 'keyevent 4'), ('noch einmal Home', 'keyevent 3'), ('Wischen vom oberen Rand', 'swipe 640 2 640 700 300'), ('Wischen vom unteren Rand', 'swipe 640 798 640 200 300'), ('Ziehen zum Aktualisieren', 'swipe 640 150 640 750 600')):
+        sh(f'input {befehl}'); time.sleep(3); assert im_browser('performance.timeOrigin') == vorher, f'{was}: Die App wurde neu geladen'
     assert CHROME in vorn(), f'herausgekommen: {vorn()}'; finden(OFFEN, 15)
     assert not finden('Weitere Optionen|More options|localhost:5173|Schnelleinstellungen|Quick settings', 1, False), 'Adresszeile oder Einstellungen zu sehen'
 def anpinnen():
@@ -212,8 +213,8 @@ def starter():
     sh('cmd package set-home-activity de.verleih.starter/.Heim'); verbindung(); sh('input keyevent 3'); anpinnen(); finden(OFFEN, 60)
     if finden('Nur die App war zu', 8, False): tippen('Nur die App war zu') # der Dauerlauf fragt nach
     bild('starter-angepinnt'); herkunft = im_browser('document.referrer'); assert herkunft.startswith('android-app://de.verleih.starter'), herkunft
-    vorher = im_browser('performance.timeOrigin'); tippen('^Papierdrucker'); finden('Testblatt drucken'); kein_entkommen()
-    assert im_browser('performance.timeOrigin') == vorher, 'Die App wurde neu geladen'; finden('Testblatt drucken'); bild('starter-tasten')
+    tippen('^Papierdrucker'); finden('Testblatt drucken'); kein_entkommen()
+    finden('Testblatt drucken'); bild('starter-tasten')
     adb('reboot'); time.sleep(15); hochfahren(menuetaste=False); verbindung(); anpinnen(); finden(OFFEN, 90); bild('starter-neustart')
     return 'Vollbild ohne Adresszeile, angepinnt, keine Taste führt hinaus oder lädt neu, nach dem Einschalten mit einem „Ok“ wieder da'
 def sperre():

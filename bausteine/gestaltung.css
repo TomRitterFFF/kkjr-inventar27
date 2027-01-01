@@ -50,7 +50,7 @@ h2 { font-size: var(--s-h2); line-height: 1.25; }
 .gross { font-size: var(--s-gross); }
 .schmal { max-width: 760px; width: 100%; margin: 0 auto; }
 
-html, body { height: 100%; }
+html, body { height: 100%; overscroll-behavior: none; } /* Nach unten wischen lädt in Chrome sonst neu, eine angefangene Ausleihe wäre weg */
 #app { position: relative; height: calc(100% - var(--tastatur, 0px)); }
 
 /* Gerüst einer Seite: Leiste, Inhalt, Fuß. Die Seite scrollt nie, nur .liste */

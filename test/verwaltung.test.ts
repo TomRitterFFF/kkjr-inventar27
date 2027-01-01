@@ -192,7 +192,8 @@ test('Am Tablet: PIN, Verwaltung ohne Leitungs-Bereiche, schließt sich', async 
 
 test('Im Verleih-Starter: Kiosk verlassen nur mit PIN, die Zurück-Taste wirft nichts weg', async () => {
   const k = await t.context().newPage(); k.setDefaultTimeout(8000); await k.addInitScript(() => { Object.defineProperty(document, 'referrer', { get: () => 'android-app://de.verleih.starter/' }); const w = window as any; w.ziele = []; HTMLAnchorElement.prototype.click = function () { w.ziele.push(this.href); }; });
-  await k.goto(u.adresse); await k.getByText('Was möchtest du tun?').waitFor(); await knopf(k, 'Team').click(); await seite(k, 'team-starter', true); await knopf(k, 'Kiosk verlassen').click(); for (const z of '9999') await knopf(k, z).click(); await k.locator('.hinweis.gefahr').waitFor();
+  await k.goto(u.adresse); await k.getByText('Was möchtest du tun?').waitFor(); expect(await k.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)).toBe('none'); // Ziehen lädt nicht neu
+  await knopf(k, 'Team').click(); await seite(k, 'team-starter', true); await knopf(k, 'Kiosk verlassen').click(); for (const z of '9999') await knopf(k, z).click(); await k.locator('.hinweis.gefahr').waitFor();
   expect(await k.evaluate(() => (window as any).ziele)).toEqual([]); for (const z of '4711') await knopf(k, z).click(); await k.getByText('Kiosk verlassen?').waitFor(); await seite(k, 'kiosk-verlassen', true);
   await knopf(k, 'Kiosk verlassen').click(); expect(await k.evaluate(() => (window as any).ziele)).toEqual(['intent://ausgang#Intent;scheme=verleih-starter;package=de.verleih.starter;end']);
   await knopf(k, /Etwas ausleihen/).click(); await scannen(k, 'ART-0011'); await k.getByText('ist dabei.').waitFor(); const n = await k.evaluate(() => performance.timeOrigin); await k.goBack(); await k.waitForTimeout(300); await k.getByText('ist dabei.').waitFor(); expect(await k.evaluate(() => performance.timeOrigin)).toBe(n); await k.close();
