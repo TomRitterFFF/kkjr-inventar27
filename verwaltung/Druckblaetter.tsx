@@ -16,7 +16,7 @@ import type { Packzeile } from './Packliste.ts';
 export type Absender = Pick<Vertrag, 'organisation' | 'anschrift'>;
 /** Name und Anschrift stehen beim Leihvertrag. Lassen sie sich nicht öffnen, reicht der Name aus dem Thema */
 export const absender = (v: Verwaltungslage, sitzung: Sitzung): Promise<Absender> => vertragLesen(v.einstellungen.vertrag?.geheim, sitzung.schluessel).catch(() => ({ organisation: THEMA.organisation, anschrift: '' }));
-const Kopf = ({ a }: { a: Absender }) => <div class="kopf"><img src={`./logos/${THEMA.logoDunkel}`} alt="" /><div><b>{a.organisation}</b>{a.anschrift.split('\n').map((z) => <div key={z}>{z}</div>)}</div></div>;
+export const Kopf = ({ a }: { a: Absender }) => <div class="kopf"><img src={`./logos/${THEMA.logoDunkel}`} alt="" /><div><b>{a.organisation}</b>{a.anschrift.split('\n').map((z) => <div key={z}>{z}</div>)}</div></div>;
 const Unterschreiben = ({ children }: { children: ComponentChildren }) => <div class="zusammen"><p>{children}</p><div class="unterschriften"><div /><div /><small>Ort, Datum</small><small>Unterschrift</small></div></div>;
 const Angaben = ({ zeilen }: { zeilen: [string, string | number | undefined][] }) => <table class="angaben"><tbody>{zeilen.filter(([, w]) => w !== undefined && w !== '').map(([k, w]) => <tr key={k}><th>{k}</th><td>{w}</td></tr>)}</tbody></table>;
 const heute = () => datum(new Date().toISOString());

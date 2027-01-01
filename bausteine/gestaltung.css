@@ -263,10 +263,17 @@ button.zeile { flex: none; }
 .ziffern { display: grid; grid-template-columns: repeat(3, 92px); gap: var(--a3); }
 .ziffern button { height: 72px; border: 2px solid var(--linie); border-radius: var(--r-klein); background: var(--flaeche); color: var(--text); font: inherit; font-size: var(--s-h2); font-weight: 700; cursor: pointer; }
 .balken { display: flex; flex-direction: column; gap: var(--a2); }
-.balken > div { display: grid; grid-template-columns: minmax(0, 2fr) 3fr 3.5em; align-items: center; gap: var(--a3); }
+.balken > div { display: grid; grid-template-columns: minmax(0, 2fr) 3fr minmax(3.5em, max-content); align-items: center; gap: var(--a3); }
 .balken > div > div { height: 14px; border-radius: 0 4px 4px 0; background: var(--flaeche-2); }
 .balken i { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--ausleihen); }
 .balken b { font-variant-numeric: tabular-nums; }
+.mailtext { white-space: pre-wrap; overflow-wrap: anywhere; }
+.farbtafel { contain: inline-size; overflow-x: auto; }
+.farbtafel table { width: 100%; border-collapse: separate; border-spacing: 2px; font-variant-numeric: tabular-nums; }
+.farbtafel th { padding: 4px var(--a2); font-size: var(--s-klein); font-weight: 650; text-align: center; white-space: nowrap; }
+.farbtafel tr > th:first-child { position: sticky; left: 0; background: var(--flaeche); text-align: left; }
+.farbtafel td { min-width: 44px; height: 32px; border-radius: 4px; background: var(--flaeche-2); text-align: center; }
+.farbtafel i { display: inline-block; width: 16px; height: 16px; margin-right: var(--a2); border: 1px solid var(--leise); border-radius: 50%; vertical-align: -2px; }
 .vorschau { display: grid; place-items: center; padding: var(--a4); border-radius: var(--r-klein); background: var(--flaeche-2); }
 .vorschau canvas { max-width: 100%; max-height: 220px; box-shadow: var(--schatten); }
 /* Raumplan */
@@ -328,6 +335,7 @@ button.zeile { flex: none; }
   .spalten, .kacheln { grid-template-columns: minmax(0, 1fr); }
   .spalten { flex: none; }
   .inhalt { overflow-y: auto; padding: var(--a4); }
+  .inhalt > *, .inhalt .karte { flex-shrink: 0; } /* die Seite rollt, also darf kein Kasten kürzer werden als sein Inhalt */
   .karte { padding: var(--a4); }
   .fenster > footer { flex-wrap: wrap; }
   .fenster > footer .knopf { flex: 1; }
@@ -413,6 +421,8 @@ button.zeile { flex: none; }
   .blatt th, .blatt td { padding: 1.5mm 2mm; border-bottom: .2mm solid #999; text-align: left; vertical-align: top; }
   .blatt .angaben th { width: 45mm; }
   .blatt .ziffer { text-align: right; }
+  .blatt .eng { font-size: 9pt; }
+  .blatt .eng th, .blatt .eng td { padding: 1mm; }
   .blatt .weit { min-width: 32mm; }
   .blatt .fest { white-space: nowrap; }
   .blatt .summe td { border-top: .5mm solid #000; font-weight: 700; }

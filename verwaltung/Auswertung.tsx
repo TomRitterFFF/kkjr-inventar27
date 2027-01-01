@@ -1,10 +1,10 @@
-/* Statistik, Listen zum Drucken und Mittelgeber */
+/* Nachkaufen, Listen zum Drucken und Mittelgeber. Die Statistik steht in Statistik.tsx */
 import { useEffect, useState } from 'preact/hooks';
 import { orteText, plaetzeVon, woLiegt } from '../abgleich/bestand.ts';
 import { lesen } from '../abgleich/server.ts';
 import { useOffen, type Mittelgeber, type VGegenstand } from '../abgleich/verwaltung.ts';
 import { dateiname, drucken, speichern } from '../bausteine/drucken.ts';
-import { Balken, Chip, Feld, Fenster, Hinweis, Karte, Kennzeichen, Knopf, Leer, Reiter, Rueckfrage, Steckbrief, Zahl, Zeile } from '../bausteine/index.tsx';
+import { Chip, Feld, Fenster, Hinweis, Karte, Kennzeichen, Knopf, Leer, Reiter, Rueckfrage, Steckbrief, Zeile } from '../bausteine/index.tsx';
 import { dosenKurz, istDose, zusammen } from '../kern/farben.ts';
 import { bestellnummer, dosenLaden, linieKurz, MARKEN, type Dose } from '../kern/medien.ts';
 import { gleich } from '../kern/zusammen.ts';
@@ -13,6 +13,7 @@ import { mindestVorschlag, type Verbrauch } from '../kern/vorrat.ts';
 import { tag } from '../kiosk/gemeinsam.tsx';
 import { Auffuellen } from './Auffuellen.tsx';
 import { absender, bezahltVon, gruppe, Inventarblatt, listeDrucken, type Akte } from './Druckblaetter.tsx';
+import { Statistik } from './Statistik.tsx';
 import { bindungEndet, datum, euro, mehrzahl, nachkaufen, nameVon, pruefungen, Tippt, useGemeinsam, useTun, VSeite, type Rahmen } from './gemeinsam.tsx';
 
 type Teil = { r: Rahmen; oben: preact.ComponentChildren };
@@ -20,27 +21,6 @@ export function Auswertung({ r }: { r: Rahmen }) {
   const [reiter, setReiter] = useState(r.ziel?.art === 'reiter' ? String(r.ziel.id) : 'Statistik'); const oben = <Reiter namen={['Statistik', 'Nachkaufen', 'Listen', 'Mittelgeber']} aktiv={reiter} wahl={setReiter} />;
   return reiter === 'Nachkaufen' ? <Nachkaufen r={r} oben={oben} /> : reiter === 'Listen' ? <Listen r={r} oben={oben} /> : reiter === 'Mittelgeber' ? <Geber r={r} oben={oben} /> : <Statistik r={r} oben={oben} />;
 }
-interface Zahlen { zahlen: Record<'ausleihen' | 'stueck' | 'rueckgaben' | 'schaeden' | 'verbraucht', number>; monate: { monat: string; ausleihen: number }[]; beliebt: { id: number | null; name: string; ausleihen: number; stueck: number }[]; nie: { id: number; name: string }[] }
-const monat = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
-/** Alle Monate des Zeitraums, höchstens die letzten zwölf. Ein Monat ohne Ausleihe zählt 0 und fehlt nicht einfach */
-function alleMonate(von: string, bis: string, da: Zahlen['monate']): [string, number][] {
-  const l: [string, number][] = []; let [j, m] = bis.split('-').map(Number) as [number, number];
-  while (l.length < 12) { const k = `${j}-${String(m).padStart(2, '0')}`; if (k < von.slice(0, 7)) break; l.unshift([monat(k), da.find((x) => x.monat === k)?.ausleihen ?? 0]); if (!--m) { m = 12; j--; } }
-  return l;
-}
-function Statistik({ r, oben }: Teil) {
-  const jahr = tag(0).slice(0, 4); const [von, setVon] = useState(`${jahr}-01-01`); const [bis, setBis] = useState(tag(0)); const [d, setD] = useState<Zahlen | null>(null); const tun = useTun(r.sitzung);
-  useEffect(() => { if (von && bis && von <= bis) void tun.los(async () => { setD(await lesen<Zahlen>(`statistik?von=${von}&bis=${bis}`)); }); }, [von, bis]);
-  const zeit = (t: string, a: string, b: string) => <Chip key={t} an={von === a && bis === b} onClick={() => { setVon(a); setBis(b); }}>{t}</Chip>; const vorjahr = String(Number(jahr) - 1);
-  const tabelle = () => speichern(dateiname('Statistik', 'csv'), alsTabelle(['Gegenstand', 'Wie oft ausgeliehen', 'Stück'], d!.beliebt.map((x) => [x.name, x.ausleihen, x.stueck])));
-  return <VSeite r={r} tun={tun} titel="Auswertung" text="Für den Jahresbericht und um zu sehen, was gebraucht wird. Ohne Namen." oben={d && <><Knopf onClick={tabelle}>Tabelle speichern</Knopf><Knopf onClick={() => void drucken(<div class="blatt"><h1>Verleih vom {datum(von)} bis {datum(bis)}</h1><table><tbody>{([['Ausleihen', d.zahlen.ausleihen], ['Ausgeliehene Stück', d.zahlen.stueck], ['Rückgaben', d.zahlen.rueckgaben], ['Gemeldete Schäden', d.zahlen.schaeden], ['Verbraucht', d.zahlen.verbraucht]] as const).map(([k, n]) => <tr key={k}><th>{k}</th><td>{n}</td></tr>)}</tbody></table><h2>Ausleihen im Monat</h2><table><tbody>{d.monate.map((m) => <tr key={m.monat}><th>{monat(m.monat)}</th><td>{m.ausleihen}</td></tr>)}</tbody></table><h2>Am beliebtesten</h2><table><tbody>{d.beliebt.map((x) => <tr key={x.name}><th>{x.name}</th><td>{x.ausleihen}-mal, {x.stueck} Stück</td></tr>)}</tbody></table></div>)}>Drucken</Knopf></>}>{oben}
-    <div class="reihe"><Feld name="Von" art="date" wert={von} setzen={setVon} /><Feld name="Bis" art="date" wert={bis} setzen={setBis} /><div class="umbruch">{zeit('Dieses Jahr', `${jahr}-01-01`, tag(0))}{zeit('Letztes Jahr', `${vorjahr}-01-01`, `${vorjahr}-12-31`)}{zeit('Letzte 30 Tage', tag(-30), tag(0))}</div></div>
-    {d && <div class="liste"><div class="zahlen"><Zahl zahl={d.zahlen.ausleihen} text="Ausleihen" /><Zahl zahl={d.zahlen.stueck} text="Stück ausgeliehen" /><Zahl zahl={d.zahlen.schaeden} text="Schäden gemeldet" /><Zahl zahl={d.zahlen.verbraucht} text="Stück verbraucht" /></div>
-      {d.monate.length ? <><Karte><h2>Ausleihen im Monat</h2><Balken zeilen={alleMonate(von, bis, d.monate)} /></Karte><Karte><h2>Am beliebtesten</h2><Balken zeilen={d.beliebt.slice(0, 10).map((x) => [x.name, x.ausleihen])} /></Karte></> : <Hinweis>In dieser Zeit wurde nichts ausgeliehen.</Hinweis>}
-      {!!d.nie.length && <Karte><h2>In dieser Zeit nie ausgeliehen: {d.nie.length === 200 ? 'mehr als 200' : d.nie.length}</h2><p>{d.nie.slice(0, 40).map((x) => x.name).join(', ')}{d.nie.length > 40 && ' …'}</p></Karte>}</div>}
-  </VSeite>;
-}
-
 
 /** Was unter dem Mindestbestand liegt. Bei Spraydosen mit Farb- und Artikelnummer, damit man sie gleich bestellen kann. Verschickt wird nichts */
 function Nachkaufen({ r, oben }: Teil) {

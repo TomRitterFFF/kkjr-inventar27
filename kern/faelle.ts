@@ -1,4 +1,5 @@
 /* Spielt die gemeinsamen Prüffälle gegen die Regeln der Geräte durch. Das Gegenstück für den Server: server/test/faelle.php */
+import { familie } from './farben.ts';
 import * as R from './regeln.ts';
 import faelle from './prueffaelle/regeln.json' with { type: 'json' };
 
@@ -25,6 +26,7 @@ export const antworten = (): Record<string, Antwort[]> => ({
   platz: faelle.platz.map((f) => antwort(() => { const p = R.platzAusCode(R.codeForm(f.code), f.lager); return p && { platz: p, text: R.platzText(p, f.lager) }; })),
   fachVon: faelle.fachVon.map((f) => antwort(() => R.fachVon(f.platz))),
   platzText: faelle.platzText.map((f) => antwort(() => R.platzText(f.platz, f.lager))),
+  familie: faelle.familie.map((f) => antwort(() => familie(f.hex))),
   pin: faelle.pin.map((f) => antwort(() => R.pin(f.pin))),
   lager: faelle.lager.map((f) => antwort(() => R.lagerAendern(f.alt, f.neu, f.belegt))),
 });
