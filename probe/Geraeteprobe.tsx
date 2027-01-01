@@ -4,7 +4,7 @@
  */
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Feld, Fenster, Hinweis, Karte, Kennzeichen, Knopf, Marke, Rueckfrage, Seite, Steckbrief, Zeile, type SymbolName } from '../bausteine/index.tsx';
+import { Handgriff, Feld, Fenster, Hinweis, Karte, Kennzeichen, Knopf, Marke, Rueckfrage, Seite, Steckbrief, Zeile, type SymbolName } from '../bausteine/index.tsx';
 import { beantworten, beginnen, tage, urteil, vonSelbst, ZIEL_TAGE, type Ausfall, type Grund, type Lauf } from '../geraet/dauerlauf.ts';
 import { drucken, etikett, laden, stand, verbinden } from '../geraet/etikettendrucker.ts';
 import { lebenszeichen } from '../geraet/laufen.ts';
@@ -72,7 +72,7 @@ const useScans = () => { const [s, setS] = useState<Scan[]>([]); useLayoutEffect
 function Scanner({ antwort }: { antwort: Antwort }) {
   const s = useScans();
   return <Rahmen teil="scanner" antwort={antwort} bereit={s.length > 0} tun="Scanne nacheinander drei Etiketten, die schon auf Boxen kleben." frage="Steht hier dasselbe wie auf den Etiketten?">
-    {s.length ? s.map((x, i) => <Hinweis key={`${i}${x.code}`} art={i ? undefined : 'gut'}><b>{x.code.replace(/ß/g, '-')}</b><br />in {x.ms} Millisekunden</Hinweis>) : <Hinweis>Warte auf den ersten Scan …</Hinweis>}
+    {s.length ? s.map((x, i) => <Hinweis key={`${i}${x.code}`} art={i ? undefined : 'gut'}><b>{x.code.replace(/ß/g, '-')}</b><br />in {x.ms} Millisekunden</Hinweis>) : <Handgriff bild="scannen">Warte auf den ersten Scan …</Handgriff>}
     {s.some((x) => x.code.includes('ß')) && <Hinweis art="achtung">Der Scanner ist auf Englisch eingestellt. Das macht nichts, die App gleicht es aus.</Hinweis>}
   </Rahmen>;
 }

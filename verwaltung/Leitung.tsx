@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Rolle, Sitzung } from '../abgleich/ablage.ts';
 import { lesen, senden, zugangSpeichern } from '../abgleich/server.ts';
-import { Chip, Feld, Fenster, Hinweis, Karte, Kennzeichen, Knopf, Rueckfrage, Steckbrief, VerwaltungsSeite, Zeile, type MenuePunkt } from '../bausteine/index.tsx';
+import { Detail, Chip, Feld, Fenster, Hinweis, Karte, Kennzeichen, Knopf, Rueckfrage, Steckbrief, VerwaltungsSeite, Zeile, type MenuePunkt } from '../bausteine/index.tsx';
 import { QrCode } from '../bausteine/QrCode.tsx';
 import { ZIEL_TAGE } from '../geraet/dauerlauf.ts';
 import type { Bericht } from '../geraet/laufen.ts';
@@ -46,8 +46,8 @@ export function Geraete({ rahmen }: { rahmen: Seitenrahmen }) {
       {fehler && <Hinweis art="gefahr">{fehler}</Hinweis>}
       {d && <Hinweis art={d.sicherung ? 'gut' : 'achtung'}>{d.sicherung ? `Letzter Tagesstand auf dem Server: ${new Date(d.sicherung.replace(' ', 'T')).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })} Uhr.` : 'Es gibt noch keinen Tagesstand. Er entsteht mit der ersten Buchung.'}</Hinweis>}
       <div class="spalten"><div class="liste">{d?.geraete.map((x) => <Zeile key={x.id} symbol="geraet" titel={x.ich ? `${x.name} (dieses Gerät)` : x.name} text={`${ROLLEN[x.rolle]} · ${vor(x.gesehen, d.zeit)}`} rechts={kennz(x)} aktiv={x.id === wahl} onClick={() => setWahl(x.id)} />)}</div>
-        <section class="karte">{g && d ? <><h2>{g.name}</h2><Steckbrief zeilen={[['Zugang', g.konto], ['Zuletzt', vor(g.gesehen, d.zeit)], ['Version', g.version || 'unbekannt'], ['Freier Speicher', g.lage.speicherFrei ? `${(g.lage.speicherFrei / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} GB` : 'unbekannt'], ['Wartet noch', g.lage.wartend ? `${g.lage.wartend} Buchungen` : 'nichts'], ...probeZeilen(g.lage.probe)]} />
-          {!g.ich && g.zustand === 'frei' && <div class="reihe unten"><Knopf dehnen onClick={() => setFrage(true)}>Gerät sperren</Knopf></div>}</> : <p class="leise">Tippt in der Liste auf ein Gerät.</p>}</section></div>
+        {g && d ? <Detail zu={() => setWahl(null)}><h2>{g.name}</h2><Steckbrief zeilen={[['Zugang', g.konto], ['Zuletzt', vor(g.gesehen, d.zeit)], ['Version', g.version || 'unbekannt'], ['Freier Speicher', g.lage.speicherFrei ? `${(g.lage.speicherFrei / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} GB` : 'unbekannt'], ['Wartet noch', g.lage.wartend ? `${g.lage.wartend} Buchungen` : 'nichts'], ...probeZeilen(g.lage.probe)]} />
+          {!g.ich && g.zustand === 'frei' && <div class="reihe unten"><Knopf dehnen onClick={() => setFrage(true)}>Gerät sperren</Knopf></div>}</Detail> : <section class="karte nur-breit"><p class="leise">Tippt in der Liste auf ein Gerät.</p></section>}</div>
     </VerwaltungsSeite>
   );
 }

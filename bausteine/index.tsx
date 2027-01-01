@@ -1,5 +1,6 @@
 /* Bausteine für alle Seiten. Aussehen: gestaltung.css. Fehlt etwas, kommt es hierher und in die Muster, nicht nur auf die eine Seite. */
 import { Bewegt, type BewegtName } from './Bewegt.tsx';
+export { Bewegt };
 import type { ComponentChildren } from 'preact';
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { HILFE, HILFE_VERWALTUNG, type HilfeId, type Hilfetext } from './hilfe.ts';
@@ -20,7 +21,18 @@ export const Knopf = ({ art, symbol, symbolRechts, dehnen, aus, onClick, senden,
 export const Kachel = ({ bild, titel, text, bereich, onClick }: { bild: BewegtName; titel: string; text: string; bereich?: Bereich; onClick?: () => void }) => (
   <button type="button" class="kachel" data-bereich={bereich} onClick={onClick}><Bewegt name={bild} /><span class="worte"><b>{titel}</b><span>{text}</span></span><Symbol name="weiter" /></button>
 );
+/** Bewegtes Bild neben dem Satz, der sagt, was zu tun ist */
+export const Handgriff = ({ bild, children }: Kinder & { bild: BewegtName }) => <div class="handgriff"><Bewegt klein name={bild} /><p>{children}</p></div>;
 export const Marke = () => <span class="marke"><img src={`./logos/${THEMA.logoHell}`} alt={THEMA.kurz} /><span>{THEMA.zusatz}</span></span>;
+
+/** Was in der Liste links gewählt ist. Am Laptop steht es daneben. Am Handy steht es allein auf der Seite, die Knöpfe bleiben unten, und zurück geht es an dieselbe Stelle der Liste */
+export const Detail = ({ zu, children }: Kinder & { zu: () => void }) => {
+  const [seite] = useState(() => document.querySelector('.inhalt')); const [stelle] = useState(() => seite?.scrollTop ?? 0); // vor dem Zeichnen gemerkt, da ist die Liste noch zu sehen
+  useLayoutEffect(() => { seite?.scrollTo(0, 0); return () => { requestAnimationFrame(() => seite?.isConnected && seite.scrollTo(0, stelle)); }; }, []);
+  return <section class="karte detail"><div class="zurliste"><Knopf symbol="zurueck" onClick={zu}>Zurück zur Liste</Knopf></div>{children}</section>;
+};
+/** Nur am Handy: bleibt unten stehen, solange die Liste zu sehen ist, und springt zu dem, was darunter kommt */
+export const Weiterunten = ({ children }: Kinder) => { const ich = useRef<HTMLDivElement>(null); return <div class="weiterunten" ref={ich}><Knopf dehnen art="tat" onClick={() => ich.current?.closest('.karte')?.nextElementSibling?.scrollIntoView({ block: 'start' })}>{children}</Knopf></div>; };
 
 /** Das „?“ auf jeder Seite. Der Text steht in hilfe.ts */
 const Fragezeichen = ({ onClick }: { onClick: () => void }) => <button type="button" class="knopf frage" aria-label="Hilfe" onClick={onClick}><Symbol name="frage" /></button>;
@@ -157,14 +169,15 @@ export const Rueckfrage = ({ titel, text, ok, nein = 'Abbrechen', gefahr, ja, zu
 };
 
 export interface MenuePunkt { id: string; name: string; symbol: SymbolName; gruppe?: string; zahl?: number }
-/** Am Handy steckt das Menü hinter einem Knopf. scannen: öffnet dort die Kamera */
-export const VerwaltungsSeite = ({ punkte, aktiv, wahl, titel, text, oben, children, fenster, scannen }: Kinder & { punkte: MenuePunkt[]; aktiv: string; wahl?: (id: string) => void; titel: string; text: string; oben?: ComponentChildren; fenster?: ComponentChildren; scannen?: () => void }) => {
+/** reiter stehen immer auf derselben Höhe, egal wie lang der Text ist, welche Knöpfe es gibt oder ob eine Meldung kommt. Am Handy deshalb gleich unter der Überschrift.
+    Am Handy steckt das Menü hinter einem Knopf. scannen: öffnet dort die Kamera */
+export const VerwaltungsSeite = ({ punkte, aktiv, wahl, titel, text, oben, reiter, children, fenster, scannen }: Kinder & { punkte: MenuePunkt[]; aktiv: string; wahl?: (id: string) => void; titel: string; text: string; oben?: ComponentChildren; reiter?: ComponentChildren; fenster?: ComponentChildren; scannen?: () => void }) => {
   const [offen, setOffen] = useState(false); const [auf, setAuf] = useState(false); const hilfe = HILFE_VERWALTUNG[aktiv]; const zahl = punkte.reduce((n, p) => n + (p.zahl ?? 0), 0);
   const menue = useRef<HTMLElement>(null); useLayoutEffect(() => { menue.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }); }, [aktiv, offen]); // passt das Menü nicht ganz, ist der gewählte Punkt trotzdem zu sehen
   return <div class="verwaltung" data-bereich="verwaltung">
     <nav ref={menue} class={offen ? 'menue offen' : 'menue'} aria-label="Verwaltung"><div class="kopfleiste"><button type="button" aria-expanded={offen} onClick={() => setOffen(!offen)}><Symbol name={offen ? 'x' : 'menue'} /> Menü{!offen && !!zahl && <i aria-hidden="true">{zahl}</i>}</button>{scannen && <button type="button" onClick={() => { setOffen(false); scannen(); }}><Symbol name="kamera" /> Scannen</button>}</div>
       <div class="punkte">{punkte.map((p) => <>{p.gruppe && <small>{p.gruppe}</small>}<button key={p.id} type="button" aria-current={p.id === aktiv ? 'page' : undefined} onClick={() => { setOffen(false); wahl?.(p.id); }}><Symbol name={p.symbol} /> {p.name}{!!p.zahl && <i aria-hidden="true">{p.zahl}</i>}</button></>)}</div></nav>
-    <main class="inhalt"><div class="reihe"><div class="dehnen"><h1>{titel}</h1><p class="leise">{text}</p></div>{oben}{hilfe && <Fragezeichen onClick={() => setAuf(true)} />}</div>{children}</main>
+    <main class={reiter ? 'inhalt mit-reitern' : 'inhalt'}><div class="reihe"><div class="dehnen"><h1>{titel}</h1><p class="leise">{text}</p></div>{reiter ? oben && <div class="reihe oben">{oben}</div> : oben}{hilfe && <Fragezeichen onClick={() => setAuf(true)} />}</div>{reiter}{children}</main>
     {fenster}{hilfe && auf && <HilfeFenster hilfe={hilfe} zu={() => setAuf(false)} />}
   </div>;
 };

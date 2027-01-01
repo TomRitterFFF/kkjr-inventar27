@@ -32,7 +32,7 @@ export function Statistik({ r, oben }: { r: Rahmen; oben: preact.ComponentChildr
   const namen = useOffen<{ name?: string }>((d?.roh.ausleihen ?? []).filter((a) => a.zu && a.geheim).map((a) => ({ zu: a.zu!, geheim: a.geheim })), k); const frueher = useOffen<{ name?: string }>(d?.frueher ?? [], k);
   const wer = d && k ? gruppen(d.roh, new Map([...namen].map(([zu, x]) => [zu, x.name ?? ''])), [...frueher.values()].map((x) => x.name ?? ''), d.von, d.bis) : []; const neue = d?.frueher.length ? wer.filter((g) => g.neu) : [];
   const zeit = (t: string, a: string, b: string) => <Chip key={t} an={von === a && bis === b} onClick={() => { setVon(a); setBis(b); }}>{t}</Chip>;
-  if (!d || !n || !f) return <VSeite r={r} tun={tun} titel="Auswertung" text="Was wird gebraucht? Für den Jahresbericht.">{oben}</VSeite>;
+  if (!d || !n || !f) return <VSeite r={r} reiter={oben} tun={tun} titel="Auswertung" text="Was wird gebraucht? Für den Jahresbericht."></VSeite>;
 
   const { z } = d; const voll = auslastung(n); const spitze = Math.max(...n.wochentage); const beste = TAGE.filter((_, i) => spitze && n.wochentage[i] === spitze); const farbig = Object.keys(d.roh.farben).length > 0 || f.dosen.length > 0; const familien = f.familien.filter((x) => x[feld].some(Boolean));
   const box = (id: number) => v.lage.boxen.get(id)?.name ?? 'Gelöschte Box'; const geber = (id: number) => (id ? v.mittelgeber.find((m) => m.id === id)?.name ?? 'Gelöschter Mittelgeber' : 'Ohne Mittelgeber');
@@ -56,7 +56,7 @@ export function Statistik({ r, oben }: { r: Rahmen; oben: preact.ComponentChildr
     {tabellen(mitNamen).filter((t) => t.zeilen.length && t.kopf.length < 15).map((t) => <><h2>{t.titel}</h2><table class={t.kopf.length > 8 ? 'eng' : undefined}><thead><tr>{t.kopf.map((x, i) => <th key={x} class={i ? 'ziffer' : ''}>{x}</th>)}</tr></thead><tbody>{t.zeilen.map((x, i) => <tr key={i}>{x.map((w, j) => <td key={j} class={j ? 'ziffer' : ''}>{typeof w === 'number' ? dez(w) : w}</td>)}</tr>)}</tbody></table></>)}<p class="stand">Stand {datum(heute)}</p></div>); };
   const nichts = <Hinweis>In dieser Zeit wurde nichts ausgeliehen.</Hinweis>; const letzte = <T,>(l: T[]) => l.slice(-12);
 
-  return <VSeite r={r} tun={tun} titel="Auswertung" text="Was wird gebraucht? Für den Jahresbericht." oben={<><Knopf onClick={tabelle}>Tabelle speichern</Knopf><Knopf symbol="druck" onClick={() => void blatt()}>Bericht drucken</Knopf></>}>{oben}
+  return <VSeite r={r} reiter={oben} tun={tun} titel="Auswertung" text="Was wird gebraucht? Für den Jahresbericht." oben={<><Knopf onClick={tabelle}>Tabelle speichern</Knopf><Knopf symbol="druck" onClick={() => void blatt()}>Bericht drucken</Knopf></>}>
     <div class="reihe zeitraum"><Feld name="Von" art="date" wert={von} setzen={setVon} /><Feld name="Bis" art="date" wert={bis} setzen={setBis} /><Filter>{zeit('Dieses Jahr', `${jahr}-01-01`, heute)}{zeit('Letztes Jahr', `${vorjahr}-01-01`, `${vorjahr}-12-31`)}{zeit('30 Tage', tag(-30), heute)}{z.erste && z.erste < `${jahr}-01-01` && zeit('Alles', z.erste, heute)}</Filter></div>
     <div class="umbruch">{(['Überblick', 'Gegenstände', ...(farbig ? ['Farben'] : []), 'Gruppen und Boxen', 'Zeiten'] as Ansicht[]).map((a) => <Chip key={a} an={ansicht === a} onClick={() => setAnsicht(a)}>{a}</Chip>)}</div>
     <div class="liste" key={ansicht}>

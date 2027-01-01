@@ -35,24 +35,28 @@ let retten: (() => void) | null = null;
 export const beimWeggehen = (): (() => void) | null => retten;
 export function useWeggehen(tun: (() => void) | null): void { const r = useRef(tun); r.current = tun; const an = !!tun; useEffect(() => { if (!an) return; const h = () => r.current?.(); retten = h; return () => { if (retten === h) retten = null; }; }, [an]); }
 
-export interface KioskAngaben { sitzung: Sitzung; lage: Lage; zurStartseite: () => void }
+/** kamera öffnet und schließt die Kamera. Fehlt am Wand-Tablet, dort liegt der Scanner */
+export interface KioskAngaben { sitzung: Sitzung; lage: Lage; zurStartseite: () => void; kamera?: (an: boolean) => void }
+export const KameraKnopf = ({ kamera }: Pick<KioskAngaben, 'kamera'>) => (kamera ? <Knopf symbol="kamera" onClick={() => kamera(true)}>Mit Kamera scannen</Knopf> : null);
 
 // ---------- Scannen: Es gilt immer die Seite, die gerade zu sehen ist ----------
 /** Sagt, ob der Scan geklappt hat, danach richten sich Ton und Aufleuchten. Ohne Antwort zählt, ob die App den Code kennt. null: still, weil gerade nicht gescannt wird */
 type Antwort = boolean | null | void;
 export type Gelesen = (f: Fund, code: string) => Antwort | Promise<Antwort>;
 const hoerer: { tun: Gelesen; farbe: boolean }[] = [];
-const uebergeben = (h: (typeof hoerer)[number] | undefined, f: Fund, code: string): void => {
-  if (!h) return; const a = h.tun(f, code); const melden = (x: Antwort) => { if (x !== null) gleichMelden(x ?? !!f); };
-  if (a instanceof Promise) void a.then(melden); else melden(a);
+/** Was aus einem Scan wurde. gut ist null, wenn die Seite gerade keinen annimmt */
+export interface Ergebnis { fund: Fund; gut: boolean | null }
+const uebergeben = (h: (typeof hoerer)[number] | undefined, f: Fund, code: string): Promise<Ergebnis> => {
+  if (!h) return Promise.resolve({ fund: f, gut: null }); const a = h.tun(f, code); const melden = (x: Antwort): Ergebnis => { const gut = x === null ? null : x ?? !!f; if (gut !== null) gleichMelden(gut); return { fund: f, gut }; };
+  return a instanceof Promise ? a.then(melden) : Promise.resolve(melden(a));
 };
 /** Hilft bei der Fehlersuche, wenn „der Scanner nichts macht“. Bleibt nur bis zum Neuladen */
 let letzter: { code: string; was: string; zeit: Date } | null = null;
 export const zuletztGescannt = () => letzter;
-export function gescannt(code: string, lage: Lage): void {
+export function gescannt(code: string, lage: Lage): Promise<Ergebnis> {
   const f = finden(code, lage); letzter = { code: code.slice(0, 40), was: f?.art === 'platz' ? 'ein Platz' : nameVonFund(f), zeit: new Date() }; const h = hoerer.at(-1);
   if (f || !h?.farbe || !eanGut(code.trim()) || !lage.gegenstaende.some(istDose)) return uebergeben(h, f, code);
-  void dosenLaden().then((alle) => doseImBestand(alle, code, lage.gegenstaende), () => []).then((l) => { const g = l.find((x) => x.ausgeliehen) ?? l.find((x) => x.frei) ?? l[0]; uebergeben(hoerer.includes(h) ? h : hoerer.at(-1), g ? { art: 'gegenstand', gegenstand: g } : null, code); });
+  return dosenLaden().then((alle) => doseImBestand(alle, code, lage.gegenstaende), () => []).then((l) => { const g = l.find((x) => x.ausgeliehen) ?? l.find((x) => x.frei) ?? l[0]; return uebergeben(hoerer.includes(h) ? h : hoerer.at(-1), g ? { art: 'gegenstand', gegenstand: g } : null, code); });
 }
 /** farbe: Auf jeder Spraydose steht der Strichcode des Herstellers. Mit true meint er eine Dose dieser Farbe, egal aus welcher Box */
 export function useScan(tun: Gelesen, farbe = false): void {

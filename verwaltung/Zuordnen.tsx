@@ -1,7 +1,7 @@
 /* Mehrere Boxen oder Gegenstände in der Liste abhaken und ihnen auf einmal einen Mittelgeber geben */
 import { useState } from 'preact/hooks';
 import type { VBox, VGegenstand } from '../abgleich/verwaltung.ts';
-import { Auswahl, Fenster, Hinweis, Karte, Knopf } from '../bausteine/index.tsx';
+import { Auswahl, Fenster, Hinweis, Knopf } from '../bausteine/index.tsx';
 import { mehrzahl, useTun, type Rahmen, type Tun } from './gemeinsam.tsx';
 
 type Art = 'boxen' | 'gegenstaende';
@@ -12,9 +12,9 @@ const AUF_EINMAL = 500; // mehr nimmt der Server in einem Auftrag nicht an
 export function useMehrere(r: Rahmen, art: Art, tun: Tun) {
   const [wahl, setzen] = useState<ReadonlySet<number> | null>(null); const auswahl = wahl ?? new Set<number>();
   const [offen, setOffen] = useState(false); const da: (VBox | VGegenstand)[] = r.v[art].filter((x) => auswahl.has(x.id));
-  const karte = (gezeigt: (VBox | VGegenstand)[]) => { const fehlen = gezeigt.filter((x) => !auswahl.has(x.id)).length; return <Karte><h2>{da.length ? `${mehrzahl(da.length, ...WORT[art])} ausgewählt` : 'Noch nichts ausgewählt'}</h2><div class="liste"><p>Hakt links an, was ihr meint. Suche und Filter könnt ihr dabei wechseln, die Haken bleiben.</p>
-    <Knopf aus={!fehlen} onClick={() => setzen(new Set([...auswahl, ...gezeigt.map((x) => x.id)]))}>{fehlen ? `Alle ${gezeigt.length} aus der Liste anhaken` : 'Alle aus der Liste sind angehakt'}</Knopf><Knopf aus={!da.length} onClick={() => setzen(new Set())}>Auswahl leeren</Knopf></div>
-    <div class="reihe unten"><Knopf dehnen onClick={() => setzen(null)}>Abbrechen</Knopf><Knopf dehnen art="tat" aus={!da.length || !r.v.da} onClick={() => setOffen(true)}>Mittelgeber zuordnen</Knopf></div></Karte>; };
+  const karte = (gezeigt: (VBox | VGegenstand)[]) => { const fehlen = gezeigt.filter((x) => !auswahl.has(x.id)).length; return <section class="karte mehrere"><h2>{da.length ? `${mehrzahl(da.length, ...WORT[art])} ausgewählt` : 'Noch nichts ausgewählt'}</h2><div class="liste"><p>Hakt an, was ihr meint. Suche und Filter könnt ihr dabei wechseln, die Haken bleiben.</p>
+    <Knopf aus={!fehlen} onClick={() => setzen(new Set([...auswahl, ...gezeigt.map((x) => x.id)]))}>{fehlen ? `Alle ${gezeigt.length} anhaken` : 'Alle angehakt'}</Knopf><Knopf aus={!da.length} onClick={() => setzen(new Set())}>Auswahl leeren</Knopf></div>
+    <div class="reihe unten"><Knopf dehnen onClick={() => setzen(null)}>Abbrechen</Knopf><Knopf dehnen art="tat" aus={!da.length || !r.v.da} onClick={() => setOffen(true)}>Mittelgeber zuordnen</Knopf></div></section>; };
   return {
     an: !!wahl, karte, haken: (id: number) => (wahl ? wahl.has(id) : undefined), umschalten: (id: number) => { const y = new Set(auswahl); if (!y.delete(id)) y.add(id); setzen(y); },
     knopf: !wahl && <Knopf onClick={() => setzen(new Set())}>Mehrere auswählen</Knopf>,

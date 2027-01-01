@@ -17,14 +17,14 @@ async function erkenner(): Promise<Erkenner | null> {
 }
 const WEG = 1200; // so lange muss ein Code aus dem Bild sein, bevor er noch einmal zählt
 
-/** gelesen liefert, was dazu angezeigt wird */
-export function Kamera({ gelesen, zu }: { gelesen: (code: string) => string; zu: () => void }) {
-  const video = useRef<HTMLVideoElement>(null); const [text, setText] = useState('Haltet die Kamera auf einen Barcode.'); const [treffer, setTreffer] = useState(false); const tun = useRef(gelesen); tun.current = gelesen;
+/** gelesen liefert, was dazu angezeigt wird. du: an der Ausleihe heißt es „du“, in der Verwaltung „ihr“ */
+export function Kamera({ gelesen, zu, du }: { gelesen: (code: string) => string | Promise<string>; zu: () => void; du?: boolean }) {
+  const video = useRef<HTMLVideoElement>(null); const [text, setText] = useState(du ? 'Halte die Kamera auf einen Code.' : 'Haltet die Kamera auf einen Barcode.'); const [treffer, setTreffer] = useState(false); const tun = useRef(gelesen); tun.current = gelesen;
   useEffect(() => {
     let strom: MediaStream | undefined; let ende = false; let uhr = 0; let blitz = 0; let letzter = ''; let gesehen = 0;
     const melden = (code: string) => {
       const jetzt = Date.now(); const neu = code !== letzter || jetzt - gesehen > WEG; letzter = code; gesehen = jetzt; if (!neu) return;
-      setText(tun.current(code)); setTreffer(true); clearTimeout(blitz); blitz = window.setTimeout(() => setTreffer(false), 600); navigator.vibrate?.(60);
+      void Promise.resolve(tun.current(code)).then((t) => { if (!ende) setText(t); }); setTreffer(true); clearTimeout(blitz); blitz = window.setTimeout(() => setTreffer(false), 600); navigator.vibrate?.(60);
     };
     void (async () => {
       try {
@@ -43,7 +43,7 @@ export function Kamera({ gelesen, zu }: { gelesen: (code: string) => string; zu:
           uhr = window.setTimeout(schauen, 120);
         };
         void schauen();
-      } catch (f) { if (!ende) setText((f as Error).name === 'NotAllowedError' ? 'Die App darf die Kamera nicht benutzen. Erlaubt es in den Einstellungen des Browsers und öffnet sie noch einmal.' : 'Die Kamera lässt sich nicht öffnen. Sucht bitte nach dem Namen.'); }
+      } catch (f) { if (!ende) setText((f as Error).name === 'NotAllowedError' ? `Die App darf die Kamera nicht benutzen. ${du ? 'Erlaube es in den Einstellungen des Browsers und öffne' : 'Erlaubt es in den Einstellungen des Browsers und öffnet'} sie noch einmal.` : `Die Kamera lässt sich nicht öffnen. ${du ? 'Such' : 'Sucht'} bitte nach dem Namen.`); }
     })();
     return () => { ende = true; clearTimeout(uhr); clearTimeout(blitz); strom?.getTracks().forEach((t) => t.stop()); };
   }, []);

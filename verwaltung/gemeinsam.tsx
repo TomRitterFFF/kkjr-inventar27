@@ -5,7 +5,7 @@ import type { Sitzung } from '../abgleich/ablage.ts';
 import { plaetzeVon, platzVon, type Fund, type Gegenstand } from '../abgleich/bestand.ts';
 import { auftragBauen, auftragSenden, hochladen, KeineVerbindung, ServerAbsage, type Auftrag } from '../abgleich/server.ts';
 import { allesNachladen, type Mittelgeber, type Prueftermin, type VBox, type Verwaltungslage, type VGegenstand } from '../abgleich/verwaltung.ts';
-import { Hinweis, Karte, Knopf, VerwaltungsSeite, type MenuePunkt, type Wahl } from '../bausteine/index.tsx';
+import { Hinweis, Knopf, VerwaltungsSeite, type MenuePunkt, type Wahl } from '../bausteine/index.tsx';
 import { gleiche } from '../kern/farben.ts';
 import { codeForm, fachVon, plaetze, platzText, scanFormen } from '../kern/regeln.ts';
 import { verschliessen } from '../kern/schluessel.ts';
@@ -16,8 +16,8 @@ export type Ziel = { art: 'box' | 'gegenstand' | 'packliste' | 'reiter' | 'etike
 /** amTablet: hinter der PIN. Was nur die Leitung darf, geht dort nicht */
 export interface Rahmen { punkte: MenuePunkt[]; aktiv: string; wahl: (id: string, ziel?: Ziel) => void; sitzung: Sitzung; amTablet: boolean; v: Verwaltungslage; ziel?: Ziel; /** öffnet die Kamera, fehlt am Tablet */ scannen?: () => void }
 
-export const VSeite = ({ r, titel, text, oben, fenster, tun, children }: { r: Rahmen; titel: string; text: string; oben?: ComponentChildren; fenster?: ComponentChildren; tun?: Tun; children?: ComponentChildren }) => (
-  <VerwaltungsSeite punkte={r.punkte} aktiv={r.aktiv} wahl={r.wahl} titel={titel} text={text} oben={oben} fenster={fenster} scannen={r.scannen}>
+export const VSeite = ({ r, titel, text, oben, reiter, fenster, tun, children }: { r: Rahmen; titel: string; text: string; oben?: ComponentChildren; reiter?: ComponentChildren; fenster?: ComponentChildren; tun?: Tun; children?: ComponentChildren }) => (
+  <VerwaltungsSeite punkte={r.punkte} aktiv={r.aktiv} wahl={r.wahl} titel={titel} text={text} oben={oben} reiter={reiter} fenster={fenster} scannen={r.scannen}>
     {r.v.lage.verbindung === 'weg' && <Hinweis art="achtung">Der Server antwortet gerade nicht. Was ihr seht, kann veraltet sein, und Ändern geht erst wieder mit Internet.</Hinweis>}
     {tun?.anzeige}{children}
   </VerwaltungsSeite>
@@ -70,7 +70,7 @@ export const zeitpunkt = (d: string) => `${new Date(d.replace(' ', 'T')).toLocal
 export const mehrzahl = (n: number, eins: string, viele: string) => `${n.toLocaleString('de-DE')} ${n === 1 ? eins : viele}`;
 export const euro = (n: number) => n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 export const nameVon = (m: Map<string, { name?: string }>, zu: string, sitzung: Sitzung) => (sitzung.schluessel ? m.get(zu)?.name?.trim() || 'ohne Namen' : 'Name nicht sichtbar');
-export const Tippt = ({ was }: { was: string }) => <Karte><p class="leise">Tippt in der Liste auf {was}.</p></Karte>;
+export const Tippt = ({ was }: { was: string }) => <section class="karte nur-breit"><p class="leise">Tippt in der Liste auf {was}.</p></section>;
 
 export const platzWahl = (v: Verwaltungslage): Wahl[] => plaetze(v.lage.lager).map((p) => ({ wert: p.platz, name: platzText(p.platz, v.lage.lager)!, gruppe: p.platz.startsWith('R:') ? (fachVon(p.platz) ? v.lage.lager.regale.find((x) => x.id === fachVon(p.platz)!.regal)!.name : 'Regale') : 'Sonstige Orte' }));
 export const boxWahl = (v: Verwaltungslage): Wahl[] => v.boxen.map((b) => ({ wert: `B:${b.id}`, name: b.name, gruppe: 'In einer Box' }));

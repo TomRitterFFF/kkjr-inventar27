@@ -7,11 +7,11 @@ import { auftragBauen, auftragSenden, pinSperren } from '../abgleich/server.ts';
 import { VERTRAG, vertragLesen } from '../abgleich/vertrag.ts';
 import { wegZu, Wegweiser } from '../bausteine/Raumbild.tsx';
 import { buchen, uhrzeit } from '../abgleich/warteschlange.ts';
-import { Chip, Feld, Fenster, Geschafft, Hinweis, Karte, Kennzeichen, Knopf, Leer, Rueckfrage, Schritte, Seite, Zaehler, Zeile } from '../bausteine/index.tsx';
+import { Handgriff, Chip, Feld, Fenster, Geschafft, Hinweis, Karte, Kennzeichen, Knopf, Leer, Rueckfrage, Schritte, Seite, Zaehler, Zeile } from '../bausteine/index.tsx';
 import { fachVon, platzText, rueckgabe, type OffenePosition } from '../kern/regeln.ts';
 import { verschliessen } from '../kern/schluessel.ts';
 import { anleitungenZu, pruefpunkte } from './Anleitungen.tsx';
-import { FertigKnopf, foto, kurz, NOCH_NICHT, Notbetrieb, stueck, symbolVon, tag, unbekannt, useFehlteSchon, useNamen, useScan, useWeggehen, type KioskAngaben } from './gemeinsam.tsx';
+import { FertigKnopf, foto, KameraKnopf, kurz, NOCH_NICHT, Notbetrieb, stueck, symbolVon, tag, unbekannt, useFehlteSchon, useNamen, useScan, useWeggehen, type KioskAngaben } from './gemeinsam.tsx';
 import { PinFenster } from './Team.tsx';
 
 const offenVon = (p: Position) => p.menge - p.menge_zurueck;
@@ -25,7 +25,7 @@ interface Station { k: string; box?: number; ding?: Gegenstand; titel: string; t
 const BITTEN: [string, string][] = [['auffuellen', 'Bitte auffüllen'], ['reinigen', 'Bitte reinigen'], ['neu', 'Neues Teil nötig'], ['sonst', 'Etwas anderes']];
 const umschalten = <T,>(s: Set<T>, x: T): Set<T> => { const y = new Set(s); if (!y.delete(x)) y.add(x); return y; };
 
-export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAngaben & { anfang?: Fund }) {
+export function Zurueckgeben({ sitzung, lage, zurStartseite, kamera, anfang }: KioskAngaben & { anfang?: Fund }) {
   const namen = useNamen(lage.ausleihen, sitzung); const fehlteSchon = useFehlteSchon(lage.ausleihen, sitzung);
   const [schritt, setSchritt] = useState(1);
   const [suche, setSuche] = useState('');
@@ -148,6 +148,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
     setSuche(''); setGescannte(ids);
   };
   useScan(scan, true);
+  useEffect(() => { if (fertig) kamera?.(false); }, [!!fertig]);
   useEffect(() => { if (anfang && scan(anfang) === false) dochNicht(); }, []);
   useEffect(() => { if (erneut) gleichMelden(scan(erneut.f, erneut.code, true) !== false); }, [erneut]);
 
@@ -194,12 +195,12 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
       {schritt === 2 ? <Knopf art="haupt" symbolRechts="weiter" aus={!dabei.length} onClick={weiter}>Weiter</Knopf> : <Knopf art="haupt" symbol="ok" aus={laeuft} onClick={abschliessen}>Rückgabe abschließen</Knopf>}</>}>
       {fehler ? <Hinweis art="gefahr">{fehler}</Hinweis> : falschBei ? <Hinweis art="achtung" rechts={(falschBei.ding && !falschBei.box || falschBei.k.startsWith('b')) && lage.verbindung === 'da' && <Knopf aus={laeuft} onClick={() => setPinFuer(falsch)}>Neuen Platz merken</Knopf>}>{falschBei.plaetze.length ? `Das ist „${platzText(falsch!.platz, lage.lager)}“. „${falschBei.titel}“ gehört auf „${orteText(falschBei.plaetze, lage)}“.` : `Für „${falschBei.titel}“ ist noch kein Platz eingetragen.`} Neue Plätze merkt nur das Team.</Hinweis>
         : meldung ? <Hinweis art="gut">{meldung}</Hinweis> : sucht ? <Hinweis>Einen Moment, die App sieht nach …</Hinweis> : schritt === 1 && <Notbetrieb lage={lage} />}
-      {schritt === 1 && <><h1>{gescannte ? 'Wessen Rückgabe ist das?' : 'Was bringst du zurück?'}</h1>
+      {schritt === 1 && <><div class="reihe"><h1 class="dehnen">{gescannte ? 'Wessen Rückgabe ist das?' : 'Was bringst du zurück?'}</h1><KameraKnopf kamera={kamera} /></div>{!gescannte && !!liste.length && !suche && <Handgriff bild="scannen">Scanne etwas, das du zurückbringst. Oder tippe deine Ausleihe an.</Handgriff>}
         <div class="reihe"><Feld name="Suchen" ohneTitel art="search" platzhalter="Dein Name, der Gegenstand oder die Nummer auf dem Etikett" wert={suche} setzen={(x) => { setGescannte(null); setSuche(x); }} />{gescannte && <Knopf onClick={() => setGescannte(null)}>Alle zeigen</Knopf>}</div>
         {liste.length ? <div class="liste">{liste.map((x) => <Zeile key={x.auftrag} symbol="hoch" aktiv={auftraege.includes(x.auftrag)} titel={gescannte || nachName(x) ? mitName(x) : dinge(x)} text={`ausgeliehen am ${kurz(x.datum)}${x.id < 0 ? ' · noch nicht übertragen' : ''}${auftraege.includes(x.auftrag) ? ' · schon ausgewählt' : ''}`} onClick={() => oeffnen(x, gescannte ?? undefined)}
           rechts={x.rueckgabe_geplant && <Kennzeichen art={x.rueckgabe_geplant < tag(0) ? 'gefahr' : undefined}>{x.rueckgabe_geplant < tag(0) ? 'war fällig am' : 'bis'} {kurz(x.rueckgabe_geplant)}</Kennzeichen>} />)}</div>
           : <Leer symbol="ok" titel={lage.verbindung === 'laedt' && !lage.zuletzt ? 'Einen Moment …' : t ? 'Dazu passt nichts' : 'Gerade ist nichts ausgeliehen'}><p>{t ? 'Versuch es mit einem anderen Wort oder scanne den Code.' : 'Alles ist da, wo es hingehört.'}</p></Leer>}</>}
-      {schritt === 2 && <div class="spalten"><Karte><div class="reihe"><h1 class="dehnen">Was ist dabei?</h1><Knopf symbol="ok" onClick={() => { ruhig(); setZurueck(Object.fromEntries(offene.filter((o) => !o.dose && !leer.has(o.k)).map((o) => [o.k, o.n]))); setDosenDa(new Set(auftraege)); }}>Alles dabei</Knopf></div>
+      {schritt === 2 && <div class="spalten"><Karte><div class="reihe"><h1 class="dehnen">Was ist dabei?</h1><KameraKnopf kamera={kamera} /><Knopf symbol="ok" onClick={() => { ruhig(); setZurueck(Object.fromEntries(offene.filter((o) => !o.dose && !leer.has(o.k)).map((o) => [o.k, o.n]))); setDosenDa(new Set(auftraege)); }}>Alles dabei</Knopf></div>
         <div class="liste">{ausleihen.map((a) => <>{ausleihen.length > 1 && <div class="reihe" key={a.auftrag}><b class="dehnen">Ausgeliehen am {kurz(a.datum)}</b><Knopf onClick={() => { ruhig(); setAuftraege((l) => l.filter((x) => x !== a.auftrag)); }}>Weglassen</Knopf></div>}{dosenZeile(a)}
           {offene.filter((o) => o.a === a && !o.dose).map((o) => { const { g, p, k } = o; const x = probleme[k]; const n = gezaehlt(o).menge; return <Zeile key={k} symbol={symbolVon(g ?? { art: null })} foto={foto(g?.foto)} farbe={g?.hex} titel={p.name}
             text={x ? [x.kaputt !== undefined && 'kaputt', x.fehlt !== undefined && 'etwas fehlt'].filter(Boolean).join(', ') + ' – ist notiert' : g?.verbrauch ? `${o.n} mitgenommen. Was leer ist, zählst du nicht mit` : `${stueck(o.n)} ausgeliehen`}
@@ -207,7 +208,7 @@ export function Zurueckgeben({ sitzung, lage, zurStartseite, anfang }: KioskAnga
         <Karte><h2>Ist etwas kaputt oder fehlt etwas?</h2><p class="leise">Tippe beim Gegenstand auf „Melden“. Niemand ist dir böse, so kann das Team es reparieren.</p>{!!fehlen.length && <Hinweis>Darf in der Box fehlen, das musst du nicht suchen: {fehlen.join(', ')}</Hinweis>}
           <h2>Noch etwas fürs Team?</h2><div class="umbruch">{BITTEN.map(([b, x]) => <Chip key={b} an={bitten.has(b)} onClick={() => { ruhig(); setBitten((s) => umschalten(s, b)); }}>{x}</Chip>)}</div>
           {bitten.has('sonst') && <Feld gross mehrzeilig name="Was soll das Team wissen?" wert={text} setzen={(x) => { setFehler(''); setText(x); }} />}</Karte></div>}
-      {schritt === 3 && <><div class="reihe"><h1 class="dehnen">{raeum.length ? 'Bring alles an seinen Platz' : 'Stimmt das so?'}</h1>{dorthin && <Knopf symbol="plan" onClick={() => setWeg(true)}>Wo ist das?</Knopf>}</div>{!!raeum.length && <><p class="leise">Tippe an, was du weggeräumt hast. Oder scanne erst die Sache und dann den Code am Platz.</p>{pruefen.length ? <div class="spalten">{platzkarte}<Karte><h2>Kurz prüfen</h2><div class="umbruch">{pruefen.map((x) => <Chip key={x} an={geprueft.has(x)} onClick={() => { ruhig(); setGeprueft((s) => umschalten(s, x)); }}>{x}</Chip>)}</div></Karte></div> : platzkarte}</>}
+      {schritt === 3 && <><div class="reihe"><h1 class="dehnen">{raeum.length ? 'Bring alles an seinen Platz' : 'Stimmt das so?'}</h1>{!!raeum.length && <KameraKnopf kamera={kamera} />}{dorthin && <Knopf symbol="plan" onClick={() => setWeg(true)}>Wo ist das?</Knopf>}</div>{!!raeum.length && <><Handgriff bild={raeum.some((s) => !weggelegt.has(s.k) && s.box && !s.k.startsWith('b')) ? 'einraeumen' : 'regal'}>Tippe an, was du weggeräumt hast. Oder scanne erst die Sache und dann den Code am Platz.</Handgriff>{pruefen.length ? <div class="spalten">{platzkarte}<Karte><h2>Kurz prüfen</h2><div class="umbruch">{pruefen.map((x) => <Chip key={x} an={geprueft.has(x)} onClick={() => { ruhig(); setGeprueft((s) => umschalten(s, x)); }}>{x}</Chip>)}</div></Karte></div> : platzkarte}</>}
         {!!ab.verbraucht.length && <Hinweis>Aufgebraucht: {ab.verbraucht.length > 4 ? `${ab.verbraucht.slice(0, 4).join(', ')} und ${ab.verbraucht.length - 4} mehr` : ab.verbraucht.join(', ')}</Hinweis>}
         {!!meldetext() && <Hinweis art="achtung">Fürs Team: {meldetext().split('\n').slice(0, 2).join(' · ')}{meldetext().split('\n').length > 2 && ` und ${meldetext().split('\n').length - 2} mehr`}</Hinweis>}{!!ab.rest && <Hinweis>{stueck(ab.rest)} {ab.rest === 1 ? 'fehlt' : 'fehlen'} noch und {ab.rest === 1 ? 'bleibt' : 'bleiben'} auf deinen Namen ausgeliehen.</Hinweis>}</>}
       {melden && <Melden o={melden} alt={probleme[melden.k]} zu={() => setMelden(null)} merken={(x) => { setProbleme(({ [melden.k]: _, ...rest }) => (x ? { ...rest, [melden.k]: x } : rest)); setMelden(null); }} />}
