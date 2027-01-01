@@ -66,7 +66,7 @@ async function holen(): Promise<void> {
     const ausleihen = alsTablet && (neu || !roh.ausleihen) ? (await lesen<{ ausleihen: Ausleihe[] }>('ausleihen')).ausleihen : roh.ausleihen; // erst wenn beides da ist, gilt der neue Stand
     if (neu) roh = {
       ...roh, stand: a.stand, gegenstaende: einordnen(roh.gegenstaende, a.gegenstaende, a.alles, (x) => x.id), boxen: einordnen(roh.boxen, a.boxen, a.alles, (x) => x.id), eintraege: einordnen(roh.eintraege, a.eintraege, a.alles, (x) => `${x.art}:${x.id}`),
-      bilder: a.alles ? a.bilder : { ...roh.bilder, ...a.bilder }, vertrag: a.vertrag === undefined ? roh.vertrag : a.vertrag, ...(a.lager ? { lager: a.lager } : {}), ...(a.raumplan !== undefined ? { raumplan: a.raumplan } : {}), ...(a.wartezeiten !== undefined ? { wartezeiten: a.wartezeiten } : {}),
+      bilder: Object.fromEntries(Object.entries(a.alles ? a.bilder : { ...roh.bilder, ...a.bilder }).filter((x): x is [string, string] => !!x[1])), vertrag: a.vertrag === undefined ? roh.vertrag : a.vertrag, ...(a.lager ? { lager: a.lager } : {}), ...(a.raumplan !== undefined ? { raumplan: a.raumplan } : {}), ...(a.wartezeiten !== undefined ? { wartezeiten: a.wartezeiten } : {}),
     };
     roh = { ...roh, ausleihen, zuletzt: Date.now() }; uebernommen(fertig);
     if (neu || fertig.length || Date.now() - gemerkt > 60000) { gemerkt = Date.now(); merken(fertig); }

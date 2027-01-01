@@ -226,6 +226,8 @@ button.zeile { flex: none; }
 .fenster > h2 { padding: var(--a5) var(--a5) var(--a2); }
 .fenster > div { padding: 0 var(--a5) var(--a5); overflow-y: auto; }
 .fenster .felder { display: flex; flex-direction: column; gap: var(--a4); }
+.fenster > div:has(> .felder) { display: flex; flex-direction: column; gap: var(--a4); }
+.fenster > div > .felder.liste { flex: 0 1 auto; }
 .fenster > footer { display: flex; justify-content: flex-end; gap: var(--a3); padding: var(--a4) var(--a5); border-top: 1px solid var(--linie); }
 @keyframes herein { from { opacity: 0; transform: translateY(12px); } }
 
@@ -288,6 +290,27 @@ button.zeile { flex: none; }
 .anleitung h3 { margin: var(--a2) 0 0; color: var(--blatt, var(--ausleihen)); }
 .anleitung img { display: block; max-width: 100%; max-height: 260px; margin-top: var(--a2); border-radius: var(--r-klein); }
 .anleitung ul.haken-liste { list-style: "☐  "; }
+.kabelplan { contain: inline-size; padding: var(--a2); overflow-x: auto; border: 1px solid var(--linie); border-radius: var(--r-klein); background: #fff; color: #111; }
+.kabelplan svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+.kabelplan text { font-family: inherit; }
+.kabelplan text:not([fill]) { fill: #111; }
+.kabelplan .geraet { fill: #f3f6fa; stroke: #1b2433; stroke-width: 1.6; }
+.kabelplan .quelle { fill: #fdecea; stroke: #b02a1b; stroke-width: 1.6; }
+.kabelplan .halo { paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+/* Baukasten für Anleitungen: je Baustein eine Zeile mit Art, Text und Knöpfen */
+.bausteine { display: flex; flex-direction: column; gap: var(--a3); }
+.baustein { display: grid; grid-template-columns: 190px minmax(0, 1fr) auto; gap: var(--a2) var(--a3); align-items: start; padding: var(--a2) var(--a3); border: 1px solid var(--linie); border-left: 6px solid var(--linie); border-radius: var(--r-klein); background: var(--flaeche); }
+.baustein.schritt { border-left-color: var(--ausleihen); }
+.baustein.achtung { border-left-color: var(--achtung); }
+.baustein.titel { border-left-color: var(--text); }
+.baustein > .reihe { gap: var(--a1); }
+.baustein > .reihe:not(.darunter) .knopf { min-width: 48px; min-height: 48px; padding: 0; }
+.baustein img { display: block; max-height: 110px; border-radius: 8px; }
+.baustein > .darunter { grid-column: 2 / -1; min-width: 0; }
+.paar.drei { grid-template-columns: 1fr 1fr 1fr; }
+.fotoknopf { position: relative; }
+.fotoknopf input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.fotoknopf:focus-within { outline: 3px solid var(--akzent); outline-offset: 2px; }
 .anleitung hr { width: 100%; border: 0; border-top: 2px solid var(--linie); }
 
 /* Mit Adresszeile von Chrome bleiben nur etwa 650 von 800 Punkten: Dann darf auch eine Karte rollen, sonst fehlen ihre Knöpfe */
@@ -331,7 +354,9 @@ button.zeile { flex: none; }
   .verwaltung .inhalt > .reihe:first-child > .frage { position: absolute; top: 0; right: 0; }
   .leiste > .schritte li:not(.aktiv) { display: none; }
   .leiste > span:empty { display: none; }
-  .paar { grid-template-columns: minmax(0, 1fr); }
+  .paar, .paar.drei, .baustein { grid-template-columns: minmax(0, 1fr); }
+  .baustein > .darunter { grid-column: auto; }
+  .fenster > div > .felder.liste { flex: none; }
   .zahlen { grid-template-columns: 1fr 1fr; }
   .plan-flaeche { min-height: 320px; }
   .wegweiser { grid-auto-flow: row; height: auto; }
@@ -399,7 +424,25 @@ button.zeile { flex: none; }
   .blatt .unterschriften > div { display: flex; flex-direction: column; justify-content: flex-end; min-height: 22mm; border-bottom: .3mm solid #000; }
   .blatt .unterschriften svg { height: 20mm; fill: none; stroke: #000; stroke-width: 3; }
   .blatt .anleitung img { max-height: 70mm; }
-  .blatt .hinweis { border: .5mm solid #000; background: none; }
+  .blatt .hinweis { border: .5mm solid #000; background: none; break-inside: avoid; }
+  .blatt + .blatt { break-before: page; }
+  .blatt .kopf .logo { height: 9mm; }
+  .blatt .kopf .worum { flex: none; height: 26mm; max-width: 40mm; object-fit: cover; }
+  .blatt .strichcode { flex: none; text-align: center; }
+  .blatt .strichcode svg { display: block; width: 50mm; height: 13mm; }
+  .blatt .kabelplan { padding: 2mm; break-inside: avoid; }
+  .blatt .kabelplan svg { min-width: 0 !important; max-height: 150mm; }
+  .blatt .anleitung h3 { break-after: avoid; }
+  .blatt .papier { margin: 0; text-align: center; }
+  .blatt .papier.neu { break-before: page; }
+  .blatt .papier img { max-width: 100%; max-height: 235mm; object-fit: contain; }
+  .blatt.anl.bilder .anleitung ol { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; padding: 0; list-style-position: inside; }
+  .blatt.anl.bilder .anleitung ol > li { padding: 2mm; border: .3mm solid #999; border-radius: 2mm; }
+  .blatt.anl.bilder .anleitung img { width: 100%; height: 48mm; max-height: none; object-fit: contain; }
+  .blatt.anl.kompakt .anleitung { display: block; columns: 2; column-gap: 8mm; font-size: 10pt; }
+  .blatt.anl.kompakt .anleitung > * { margin: 0 0 2.5mm; }
+  .blatt.anl.kompakt .anleitung img { max-height: 32mm; }
+  .blatt.anl.kompakt .kabelplan { column-span: all; }
 }
 .wegweiser { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--a5); height: min(460px, 55vh); }
 .wegweiser > div:not(.regalbild) { display: flex; flex-direction: column; gap: var(--a2); min-height: 0; }

@@ -1,5 +1,7 @@
 /* Text einer Anleitung, am Kiosk, in der Verwaltung und auf Papier gleich */
-import { fett, zerlegen, type Teil } from '../kern/anleitung.ts';
+import { fett, THEMEN, zerlegen, type Teil } from '../kern/anleitung.ts';
+import { Kabelplan } from './Kabelplan.tsx';
+import { Strichcode } from './Strichcode.tsx';
 import { Hinweis, Kennzeichen, Zeile } from './index.tsx';
 import { THEMA } from './themen.ts';
 
@@ -23,6 +25,7 @@ export function Anleitungstext({ text = '', teile, bild, gross, farbe, haken, ab
       case 'achtung': return <Hinweis key={i} art="achtung"><Zeichen t={t.text} /></Hinweis>;
       case 'tipp': return <Hinweis key={i}><Zeichen t={t.text} /></Hinweis>;
       case 'absatz': return <p key={i}><Zeichen t={t.text} /></p>;
+      case 'kabel': return <Kabelplan key={i} zeilen={t.punkte.map((p) => p.text)} />;
       case 'linie': return <hr key={i} />;
       case 'bild': return foto(t.bild);
       case 'schritte': return <ol key={i} start={t.ab}>{t.punkte.map((p, j) => <li key={j}><Zeichen t={p.text} />{foto(p.bild)}</li>)}</ol>;
@@ -30,10 +33,15 @@ export function Anleitungstext({ text = '', teile, bild, gross, farbe, haken, ab
     }
   })}</div>;
 }
-/** So kommt sie aufs Papier. anhaenge: Fotos, die nicht im Text stehen */
-export function Anleitungsblatt({ a, zu, bild, anhaenge }: { a: { titel: string; text?: string; stil?: { farbe?: string; gross?: boolean } & NonNullable<Angaben> }; zu: string[]; bild: (kennung: string) => string | null; anhaenge: string[] }) {
-  const s = a.stil ?? {}; const { info, achtung } = anleitungsangaben(s);
-  return <div class="blatt" style={{ '--blatt': (BLATTFARBEN[s.farbe ?? ''] ?? BLATTFARBEN.tuerkis!)[1] } as never}><div class="kopf"><h1>{a.titel}</h1><img src={`./logos/${THEMA.logoDunkel}`} alt="" /></div>
-    {!!zu.length && <p>Gehört zu: {zu.join(', ')}</p>}{!!(info.length + achtung.length) && <p><b>{[...info, ...achtung].join(' · ')}</b></p>}
-    <Anleitungstext text={a.text ?? ''} bild={bild} gross={s.gross} farbe={s.farbe} />{anhaenge.map((f) => <img key={f} src={f} alt="" crossOrigin="anonymous" height={260} />)}</div>;
+/** Aufteilung auf dem Papier. Kompakt passt als Karte in den Deckel einer Box */
+export const AUFTEILUNG: Record<string, string> = { liste: 'Liste', bilder: 'Bildkarten', kompakt: 'Kompakt' };
+/** So kommt sie aufs Papier. anhaenge: Fotos der Papier-Anleitung, jedes bekommt eine eigene Seite. code: zum Scannen am Tablet. kopffoto: So erkennt man gleich, worum es geht */
+export function Anleitungsblatt({ a, zu, bild, anhaenge, code, kopffoto, stand }: { a: { titel: string; text?: string; stil?: { farbe?: string; gross?: boolean; layout?: string; thema?: string; strichcode?: boolean; foto?: boolean } & NonNullable<Angaben> }; zu: string[]; bild: (kennung: string) => string | null; anhaenge: string[]; code?: string | null; kopffoto?: string | null; stand?: string }) {
+  const s = a.stil ?? {}; const { info, achtung } = anleitungsangaben(s); const thema = s.thema && THEMEN[s.thema]?.name;
+  return <div class={`blatt anl ${AUFTEILUNG[s.layout ?? ''] ? s.layout : 'liste'}`} style={{ '--blatt': (BLATTFARBEN[s.farbe ?? ''] ?? BLATTFARBEN.tuerkis!)[1] } as never}>
+    <div class="kopf"><div class="dehnen"><img class="logo" src={`./logos/${THEMA.logoDunkel}`} alt="" />{thema && <p>{thema}</p>}<h1>{a.titel}</h1>{!!zu.length && <p>Gehört zu: {zu.join(', ')}</p>}</div>{s.foto && kopffoto && <img class="worum" src={kopffoto} alt="" crossOrigin="anonymous" />}{s.strichcode !== false && code && <Strichcode code={code} />}</div>
+    {!!(info.length + achtung.length) && <p><b>{[...info, ...achtung].join(' · ')}</b></p>}
+    {a.text && <Anleitungstext text={a.text} bild={bild} gross={s.gross} farbe={s.farbe} />}
+    {anhaenge.map((f, i) => <figure class={a.text || i ? 'papier neu' : 'papier'} key={f}><img src={f} alt="" crossOrigin="anonymous" />{anhaenge.length > 1 && <figcaption>{a.titel} · Seite {i + 1} von {anhaenge.length}</figcaption>}</figure>)}
+    <p class="stand">{THEMA.organisation}{stand && ` · Stand ${stand}`} · Bitte nach Gebrauch wieder in die Box legen.</p></div>;
 }

@@ -123,6 +123,10 @@ export const DateiFeld = ({ name, endungen, hilfe, setzen }: { name: string; end
   const id = useId();
   return <label class="feld">{name}<input type="file" accept={endungen} aria-describedby={hilfe ? id : undefined} onChange={(e) => setzen?.(e.currentTarget.files?.[0] ?? null)} />{hilfe && <span class="hilfe" id={id}>{hilfe}</span>}</label>;
 };
+/** Knopf, der Fotos auswählt oder am Handy die Kamera öffnet. Ohne Text nur das Symbol, dann mit name */
+export const FotoKnopf = ({ name, mehrere, aus, setzen, children }: Kinder & { name?: string; mehrere?: boolean; aus?: boolean; setzen?: (l: File[]) => void }) => (
+  <label class="knopf fotoknopf"><Symbol name="kamera" />{children}<input type="file" accept="image/*" multiple={mehrere} disabled={aus} aria-label={name} onChange={(e) => { const l = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (l.length) setzen?.(l); }} /></label>
+);
 export const Hinweis = ({ art, rechts, children }: Kinder & { art?: 'gut' | 'achtung' | 'gefahr'; rechts?: ComponentChildren }) => (
   <div class={`hinweis ${art ?? ''}`} role={art === 'gefahr' ? 'alert' : 'status'}><Symbol name={art === 'gut' ? 'ok' : 'info'} /><span class="dehnen">{children}</span>{rechts}</div>
 );

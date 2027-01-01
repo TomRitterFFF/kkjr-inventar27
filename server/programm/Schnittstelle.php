@@ -61,7 +61,7 @@ final class Schnittstelle {
     $w = fn (): Schluesselwechsel => new Schluesselwechsel($z);
     $gegenstand = ['mehr', 'geheim', 'auftrag', 'fassung', 'name', 'code', 'gesamtzahl', 'box', 'platz', 'status', 'beschreibung', 'foto', 'unterwegs', 'gezaehlt'];
     $box = ['auftrag', 'fassung', 'name', 'code', 'platz', 'foto', 'mehr', 'geheim'];
-    $eintrag = ['auftrag', 'fassung', 'art', 'inhalt', 'geheim', 'code'];
+    $eintrag = ['auftrag', 'fassung', 'art', 'inhalt', 'geheim', 'code', 'fotos'];
     $post = new Post($z, $einst);
     $buchung = ['auftrag', 'zeit', 'positionen', 'rueckgabeGeplant', 'geheim', 'unterschrift', 'boxen', 'packlisten', 'vormerkung', 'fsk'];
 
