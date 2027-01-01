@@ -48,9 +48,10 @@ export const Bild = ({ symbol, foto, farbe }: { symbol: SymbolName; foto?: strin
   const [weg, setWeg] = useState(false);
   return <span class="bild" style={farbe ? { background: farbe } : undefined}>{foto && !weg ? <img src={foto} alt="" loading="lazy" crossOrigin="anonymous" onError={() => setWeg(true)} /> : !farbe && <Symbol name={symbol} />}</span>;
 };
-/** haken: Zeile zum Abhaken */
-export const Zeile = ({ symbol, foto, farbe, titel, text, rechts, aktiv, haken, onClick }: { symbol: SymbolName; foto?: string | null; farbe?: string | null; titel: string; text?: string; rechts?: ComponentChildren; aktiv?: boolean; haken?: boolean; onClick?: () => void }) => {
-  const innen = <><Bild symbol={symbol} foto={foto} farbe={farbe} /><span class="dehnen"><b>{titel}</b>{text && <small>{text}</small>}</span>{rechts}{haken !== undefined && <span class="kaestchen">{haken && <Symbol name="ok" />}</span>}</>;
+/** haken: Zeile zum Abhaken. onBild: Das Foto lässt sich antippen, geht nur ohne onClick */
+export const Zeile = ({ symbol, foto, farbe, titel, text, rechts, aktiv, haken, onBild, onClick }: { onBild?: () => void; symbol: SymbolName; foto?: string | null; farbe?: string | null; titel: string; text?: string; rechts?: ComponentChildren; aktiv?: boolean; haken?: boolean; onClick?: () => void }) => {
+  const bild = <Bild symbol={symbol} foto={foto} farbe={farbe} />;
+  const innen = <>{onBild && !onClick ? <button type="button" class="bildknopf" aria-label={`${titel}: Foto ansehen`} onClick={onBild}>{bild}</button> : bild}<span class="dehnen"><b>{titel}</b>{text && <small>{text}</small>}</span>{rechts}{haken !== undefined && <span class="kaestchen">{haken && <Symbol name="ok" />}</span>}</>;
   return onClick ? <button type="button" aria-pressed={haken} class={aktiv ? 'zeile aktiv' : 'zeile'} onClick={onClick}>{innen}</button> : <div class={aktiv ? 'zeile aktiv' : 'zeile'}>{innen}</div>;
 };
 export const Kennzeichen = ({ art, children }: Kinder & { art?: 'gut' | 'achtung' | 'gefahr' }) => <span class={`marke-klein ${art ?? ''}`}>{children}</span>;

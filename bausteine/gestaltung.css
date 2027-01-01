@@ -115,6 +115,7 @@ button.zeile { cursor: pointer; }
 .zeile.aktiv small { color: var(--text); }
 .bild { width: 48px; height: 48px; display: grid; place-items: center; flex: none; border-radius: 12px; background: var(--akzent-zart); color: var(--akzent); }
 button.zeile { flex: none; }
+.bildknopf { flex: none; padding: 0; border: 0; border-radius: 12px; background: none; cursor: pointer; }
 .bild img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .kaestchen { width: 40px; height: 40px; display: grid; place-items: center; flex: none; border: 3px solid var(--linie); border-radius: 12px; color: #fff; }
 [aria-pressed="true"] > .kaestchen { background: var(--gut); border-color: var(--gut); }
@@ -130,16 +131,18 @@ button.zeile { flex: none; }
 .stueck small { color: var(--leise); font-size: var(--s-klein); }
 .grossbild .bild { width: 100%; height: 200px; grid-template-rows: 100%; }
 .grossbild .bild img { object-fit: contain; }
+.grossbild.ganz .bild { height: 460px; }
 .grossbild .bild .ic { width: 88px; height: 88px; }
 .absatz { white-space: pre-line; overflow-wrap: anywhere; }
 /* Kalender: Gegenstand links, 14 Tage rechts */
-.tage { width: 100%; border-spacing: 4px; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.tage { isolation: isolate; width: 100%; border-spacing: 4px; table-layout: fixed; font-variant-numeric: tabular-nums; }
 .tage th { position: sticky; top: 0; z-index: 1; background: var(--flaeche); font-size: var(--s-klein); font-weight: 650; }
 .tage th:first-child { width: 24%; text-align: left; }
 .tage td { height: 48px; padding: 0; text-align: center; border-radius: 10px; background: var(--gut-zart); color: var(--gut); font-weight: 700; }
 .tage td.wenig { background: var(--achtung-zart); color: var(--achtung); }
 .tage td.weg { background: var(--gefahr-zart); color: var(--gefahr); }
 .tage tbody th { position: static; }
+.tage td button { width: 100%; height: 48px; padding: 0; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; cursor: pointer; }
 /* Kalenderblatt: ein Monat, je Tag wie viele frei sind */
 .monat { width: 100%; flex: none; border-spacing: 4px; table-layout: fixed; font-variant-numeric: tabular-nums; }
 .monat th { font-size: var(--s-klein); font-weight: 650; }
@@ -210,6 +213,12 @@ button.zeile { flex: none; }
 .haken.klein .ic { width: 48px; height: 48px; }
 .haken .ic { width: 76px; height: 76px; }
 .mitte { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--a4); text-align: center; }
+
+/* Ruhebildschirm */
+.ruhe { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; padding: 0; border: 0; background: var(--leiste); color: #fff; font: inherit; cursor: pointer; }
+.ruhe > span { display: flex; flex-direction: column; align-items: center; gap: var(--a2); font-size: var(--s-gross); }
+.ruhe img { height: 72px; margin-bottom: var(--a3); }
+.ruhe b { font-size: 88px; line-height: 1; font-variant-numeric: tabular-nums; }
 
 /* Fenster */
 .schleier { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--a4); background: rgba(20, 32, 51, .55); }

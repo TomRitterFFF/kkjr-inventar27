@@ -26,6 +26,13 @@ beforeAll(async () => {
 afterAll(() => { const p = php?.probleme(); php?.ende(); expect(p).toEqual([]); });
 
 describe('Bestand verwalten', () => {
+  test('Wartezeiten: Grenzen, und jedes Tablet erfährt es', async () => {
+    const { stand } = await bestand(); expect((await bestand()).wartezeiten).toBe(null); const setzen = (inhalt: object, fassung = 0) => tu(team, 'PUT v1/einstellungen', { name: 'wartezeiten', fassung, inhalt });
+    for (const falsch of [{ nachfrage: 0, ruhe: 5 }, { nachfrage: 31, ruhe: 5 }, { nachfrage: 5, ruhe: 121 }, { nachfrage: 5 }, { nachfrage: 5, ruhe: 5, notiz: 'x' }]) expect((await setzen(falsch)).s).toBe(400);
+    expect((await tu(tablet, 'PUT v1/einstellungen', { name: 'wartezeiten', fassung: 0, inhalt: { nachfrage: 3, ruhe: 0 } })).s).toBe(403);
+    expect(await setzen({ nachfrage: 3, ruhe: 0 })).toMatchObject({ s: 200, o: { fassung: 1 } }); expect((await tablet.ruf(`GET v1/bestand?seit=${stand}`)).o.wartezeiten).toEqual({ nachfrage: 3, ruhe: 0 });
+    expect((await setzen({ nachfrage: 4, ruhe: 0 })).s).toBe(409);
+  });
   test('Box mit Prüftermin sperrt ihren Inhalt, volle Box lässt sich nicht löschen', async () => {
     const b = await tu(team, 'POST v1/boxen', { name: 'Kletterkiste', platz: 'R:A:2', mehr: { pruefungen: [{ id: 'p1', bezeichnung: 'Sichtprüfung', faellig: '2020-01-01', sperren: true }] } });
     expect(b).toMatchObject({ s: 201, o: { box: { code: 'BOX-0001' } } });

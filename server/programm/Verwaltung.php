@@ -20,7 +20,7 @@ final class Verwaltung {
         'gegenstaende' => $alle("SELECT id, mehr, geheim, COALESCE(zu, 'gegenstand:' || id) AS zu, fassung FROM gegenstaende WHERE geloescht = 0"),
         'boxen' => $alle("SELECT id, mehr, geheim, COALESCE(zu, 'box:' || id) AS zu, fassung FROM boxen WHERE geloescht = 0"),
         'eintraege' => $alle("SELECT art, id, CASE art WHEN 'inventur' THEN json_remove(inhalt, '$.bericht') ELSE inhalt END AS inhalt, geheim, zu, fassung FROM eintraege WHERE geloescht = 0 AND art NOT IN ('klaerung', 'rest', 'vormerkung', 'verlauf') ORDER BY art, id"),
-        'einstellungen' => $alle("SELECT name, inhalt, geheim, fassung FROM einstellungen WHERE name IN ('lager', 'raumplan', 'etiketten', 'vertrag')"),
+        'einstellungen' => $alle("SELECT name, inhalt, geheim, fassung FROM einstellungen WHERE name IN ('lager', 'raumplan', 'etiketten', 'vertrag', 'wartezeiten')"),
         'meldungen' => $this->vorgaenge("v.status = 'meldung_offen'", [], 500),
         'ausleihen' => $this->b->offene(),
       ];
@@ -393,7 +393,7 @@ final class Verwaltung {
   // ---------- Einstellungen, die zum Bestand gehören ----------
   public function einstellungSpeichern(array $d, array $ich): array {
     $name = text($d, 'name');
-    if (!in_array($name, ['lager', 'raumplan', 'etiketten', 'vertrag'], true)) nein(400, 'art', 'Diese Einstellung gibt es nicht.');
+    if (!in_array($name, ['lager', 'raumplan', 'etiketten', 'vertrag', 'wartezeiten'], true)) nein(400, 'art', 'Diese Einstellung gibt es nicht.');
     return $this->b->auftrag($d, $ich, function (string $nr, int $stand) use ($d, $name) {
       $alt = frage($this->db, 'SELECT * FROM einstellungen WHERE name = ?', [$name])->fetch();
       $this->fassung($d, $alt['fassung'] ?? 0);
@@ -404,7 +404,11 @@ final class Verwaltung {
         $neu = Regeln::lager($this->b->lager(), is_array($d['inhalt'] ?? null) ? $d['inhalt'] : [], $belegt);
         if (in_array($d['inhalt']['ebene1'] ?? null, ['oben', 'unten'], true)) $neu['ebene1'] = $d['inhalt']['ebene1'];
         $inhalt = self::ergaenzt($alt['inhalt'] ?? null, $neu);
-      } else $inhalt = self::ergaenzt(null, Angaben::pruefen($name, $d['inhalt'] ?? null));
+      } else {
+        $neu = Angaben::pruefen($name, $d['inhalt'] ?? null);
+        if ($name === 'wartezeiten' && (($neu['nachfrage'] ?? 0) < 1 || $neu['nachfrage'] > 30 || ($neu['ruhe'] ?? -1) < 0 || $neu['ruhe'] > 120)) nein(400, 'angabe', 'Die Nachfrage geht von 1 bis 30 Minuten, der Ruhebildschirm von 0 bis 120.');
+        $inhalt = self::ergaenzt(null, $neu);
+      }
       frage($this->db, 'INSERT INTO einstellungen (name, inhalt, geheim, stand) VALUES (?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET inhalt = excluded.inhalt, geheim = excluded.geheim, stand = excluded.stand, fassung = fassung + 1', [$name, $inhalt, $geheim, $stand]);
       return ['fassung' => ($alt['fassung'] ?? 0) + 1];
     });

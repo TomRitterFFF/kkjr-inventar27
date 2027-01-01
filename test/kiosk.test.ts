@@ -139,10 +139,10 @@ test('Eigene Tastatur: geht nur nach dem Antippen auf und verdeckt das Feld nie'
   for (const z of ['P', 'f', 'a', 'd', 'x', 'Löschen', 'Leerzeichen', 'Ö', 'ß']) await taste(z);
   expect(await t2.getByLabel(/Dein Name/).inputValue()).toBe('Pfad Öß');
   for (let i = 0; i < 3; i++) await taste('Löschen'); // „pfad“ schlägt frühere Namen vor
-  await knopf(t2, 'Pfadfinder Süd').waitFor(); if (bilder) await t2.screenshot({ path: path.join(bilder, 'k-tastatur.png') }); // bei offener Tastatur darf die Seite rollen, wichtig ist nur das Feld
+  await knopf(t2, /^Pfadfinder Süd/).waitFor(); if (bilder) await t2.screenshot({ path: path.join(bilder, 'k-tastatur.png') }); // bei offener Tastatur darf die Seite rollen, wichtig ist nur das Feld
   const lage = await t2.evaluate(() => { const f = document.activeElement!.getBoundingClientRect(); const t = document.querySelector('.tastatur')!; return { feldUnten: f.bottom, feldOben: f.top, tastatur: t.getBoundingClientRect().top, klein: [...t.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().height < 48 || b.getBoundingClientRect().width < 48).length }; });
   expect(lage.feldUnten).toBeLessThanOrEqual(lage.tastatur); expect(lage.feldOben).toBeGreaterThan(0); expect(lage.klein).toBe(0);
-  await knopf(t2, 'Pfadfinder Süd').tap(); expect(await t2.getByLabel(/Dein Name/).inputValue()).toBe('Pfadfinder Süd');
+  await knopf(t2, /^Pfadfinder Süd/).tap(); expect(await t2.getByLabel(/Dein Name/).inputValue()).toBe('Pfadfinder Süd');
   await t2.getByLabel(/Dein Name/).tap(); await taste('Fertig'); await t2.locator('.tastatur').waitFor({ state: 'detached' });
   await knopf(t2, 'Abbrechen').tap(); await knopf(t2, 'Verwerfen').tap();
 });

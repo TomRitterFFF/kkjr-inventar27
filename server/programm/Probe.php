@@ -61,7 +61,7 @@ final class Probe {
       }
       foreach ([
         ['packliste', 1, ['name' => 'Sommerfest', 'barcode' => 'PAKET-0001', 'beschreibung' => 'Alles für ein Fest im Freien', 'eintraege' => [['typ' => 'box', 'id' => 1], ['typ' => 'artikel', 'id' => 6, 'menge' => 1], ['typ' => 'artikel', 'id' => 7, 'menge' => 4]]]],
-        ['anleitung', 1, ['stil' => ['personen' => '2', 'dauer' => '10 Minuten', 'zeichen' => ['wind']], 'titel' => 'Pavillon aufbauen', 'text' => "1. **Gestänge** auslegen\n2. Dach auflegen\n3. Zu zweit hochheben\n4. Heringe einschlagen\n! Bei starkem Wind sofort abbauen\nTipp: Ein Foto vom fertigen Aufbau hilft beim nächsten Mal", 'zu' => [['typ' => 'artikel', 'id' => 6]]]],
+        ['anleitung', 1, ['stil' => ['personen' => '2', 'dauer' => '10 Minuten', 'zeichen' => ['wind']], 'titel' => 'Pavillon aufbauen', 'text' => "1. **Gestänge** auslegen\n2. Dach auflegen\n3. Zu zweit hochheben\n4. Heringe einschlagen\n! Bei starkem Wind sofort abbauen\nTipp: Ein Foto vom fertigen Aufbau hilft beim nächsten Mal\n# Vor dem Zurückbringen\n[ ] Alle Heringe sind im Beutel\n[ ] Das Dach ist trocken", 'zu' => [['typ' => 'artikel', 'id' => 6]]]],
         ['mittelgeber', 1, ['name' => 'Beispiel-Stiftung', 'jahr' => '2023', 'zweckbindung_bis' => $tag(700)]],
         ['vormerkung', 1, ['von' => $tag(5), 'bis' => $tag(7), 'status' => 'aktiv', 'positionen' => [['artikel_id' => 6, 'artikel_name' => 'Pavillon 3×3 m', 'menge' => 1], ['artikel_id' => 7, 'artikel_name' => 'Bierzeltgarnitur', 'menge' => 6]]]],
       ] as [$art, $id, $inhalt]) frage($db, 'INSERT INTO eintraege (art, id, inhalt, stand) VALUES (?, ?, ?, 1)', [$art, $id, json_encode($inhalt, JSON_UNESCAPED_UNICODE)]);
