@@ -28,7 +28,7 @@ function Waehlen({ children }: { children?: ComponentChildren }) {
 }
 export const MUSTER: Record<string, { name: string; verwaltung?: true; bild: () => ComponentChildren }> = {
   start: { name: 'Startseite', bild: () => <Seite hilfe="start" start rechts={<Knopf symbol="team">Team</Knopf>}><div class="reihe"><h1 class="dehnen">Was möchtest du tun?</h1><span class="leise">Oder einfach einen Code scannen</span></div>
-    <div class="kacheln"><Kachel symbol="hoch" titel="Etwas ausleihen" text="Box oder Gegenstand mitnehmen" /><Kachel symbol="runter" bereich="zurueck" titel="Etwas zurückgeben" text="Ausgeliehenes zurückgeben" /></div>
+    <div class="kacheln"><Kachel bild="scannen" titel="Etwas ausleihen" text="Box oder Gegenstand mitnehmen" /><Kachel bild="einraeumen" bereich="zurueck" titel="Etwas zurückgeben" text="Ausgeliehenes zurückgeben" /></div>
     <div class="reihe" data-bereich="stoebern"><Knopf dehnen symbol="kalender">Was ist gerade frei?</Knopf><Knopf dehnen symbol="buch">Katalog</Knopf></div></Seite> },
   waehlen: { name: '1 Wählen', bild: () => <Waehlen /> },
   angeben: { name: '2 Angeben', bild: () => <Seite hilfe="start" links={abbrechen} mitte={<Schritte aktiv={2} />} fuss={<>{zurueck}<span /><Knopf art="haupt" symbolRechts="weiter">Weiter</Knopf></>}><Karte schmal><h1>Wer leiht aus?</h1><Feld name="Dein Name oder deine Gruppe" wert="" platzhalter="z. B. Jugendclub Nord" /><Feld name="Wann bringst du es zurück?" wert="12.03.2020" falsch="Dieser Tag ist schon vorbei. Nimm bitte einen späteren." /><div class="reihe"><Chip an={false}>Morgen</Chip><Chip an={false}>In einer Woche</Chip><Chip an={false}>In zwei Wochen</Chip></div></Karte></Seite> },

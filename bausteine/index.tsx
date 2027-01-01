@@ -1,4 +1,5 @@
 /* Bausteine für alle Seiten. Aussehen: gestaltung.css. Fehlt etwas, kommt es hierher und in die Muster, nicht nur auf die eine Seite. */
+import { Bewegt, type BewegtName } from './Bewegt.tsx';
 import type { ComponentChildren } from 'preact';
 import { useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { HILFE, HILFE_VERWALTUNG, type HilfeId, type Hilfetext } from './hilfe.ts';
@@ -16,8 +17,8 @@ export const Knopf = ({ art, symbol, symbolRechts, dehnen, aus, onClick, senden,
     {symbol && <Symbol name={symbol} />}{children}{symbolRechts && <Symbol name={symbolRechts} />}
   </button>
 );
-export const Kachel = ({ symbol, titel, text, bereich, onClick }: { symbol: SymbolName; titel: string; text: string; bereich?: Bereich; onClick?: () => void }) => (
-  <button type="button" class="kachel" data-bereich={bereich} onClick={onClick}><Symbol name={symbol} /><b>{titel}</b><span>{text}</span></button>
+export const Kachel = ({ bild, titel, text, bereich, onClick }: { bild: BewegtName; titel: string; text: string; bereich?: Bereich; onClick?: () => void }) => (
+  <button type="button" class="kachel" data-bereich={bereich} onClick={onClick}><Bewegt name={bild} /><span class="worte"><b>{titel}</b><span>{text}</span></span><Symbol name="weiter" /></button>
 );
 export const Marke = () => <span class="marke"><img src={`./logos/${THEMA.logoHell}`} alt={THEMA.kurz} /><span>{THEMA.zusatz}</span></span>;
 

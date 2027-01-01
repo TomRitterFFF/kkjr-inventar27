@@ -12,7 +12,7 @@
   --stoebern: #8121c0; --stoebern-d: #6a1ba0; --stoebern-zart: #f1e6fa;
   --leiste: #131200;
   /* Bedeutung: gleich in jedem Thema */
-  --gut: #117a42; --gut-zart: #e1f4ea; --achtung: #a84b06; --achtung-zart: #fdeedf; --gefahr: #c62828; --gefahr-zart: #fde6e6;
+  --gut: #117a42; --gut-zart: #e1f4ea; --achtung: #a84b06; --achtung-zart: #fdeedf; --gefahr: #c62828; --gefahr-zart: #fde6e6; --bunt: #e0a100;
   /* Farbe des Bereichs, in dem man gerade ist */
   --akzent: var(--ausleihen); --akzent-d: var(--ausleihen-d); --akzent-zart: var(--ausleihen-zart);
   /* Schrift: sechs Stufen */
@@ -108,8 +108,26 @@ html, body { height: 100%; overscroll-behavior: none; } /* Nach unten wischen l�
 /* Große Kacheln der Startseite */
 .kacheln { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--a5); }
 .kachel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--a3); padding: var(--a5); border: 0; border-radius: var(--r-kachel); background: var(--akzent); color: #fff; font: inherit; cursor: pointer; transition: transform var(--druck) var(--kurve); }
+.kachel .worte { display: flex; flex-direction: column; gap: var(--a1); }
 .kachel b { font-size: var(--s-riesig); line-height: 1.1; }
-.kachel .ic { width: 88px; height: 88px; }
+.kachel > .ic { width: 36px; height: 36px; }
+/* Bewegte Bilder auf den Kacheln (bausteine/Bewegt.tsx) */
+.bewegt { display: grid; place-items: center; width: 300px; height: 220px; flex-shrink: 0; border-radius: var(--r-karte); background: var(--flaeche); color: var(--akzent); }
+.bewegt svg { width: 83%; overflow: visible; }
+.bewegt * { transform-box: view-box; }
+.b-scanner { animation: b-scanner 3.2s ease-in-out infinite; }
+.b-strahl { opacity: .2; animation: b-strahl 3.2s linear infinite; }
+.b-laser { animation: b-laser 3.2s ease-in-out infinite; }
+.b-ok { transform-origin: 146px 30px; animation: b-ok 3.2s ease-out infinite; }
+.b-teil { animation: b-teil 2.6s cubic-bezier(.5, 0, .75, 0) infinite; }
+.b-kiste { animation: b-kiste 2.6s ease-out infinite; }
+@keyframes b-scanner { 0%, 100% { transform: translate(-16px, 6px) rotate(-8deg); } 25%, 72% { transform: none; } }
+@keyframes b-strahl { 0%, 28%, 66%, 100% { opacity: 0; } 32%, 62% { opacity: .2; } }
+@keyframes b-laser { 0%, 28% { opacity: 0; transform: translateY(-14px); } 32% { opacity: 1; transform: translateY(-14px); } 62% { opacity: 1; transform: translateY(14px); } 66%, 100% { opacity: 0; transform: translateY(14px); } }
+@keyframes b-ok { 0%, 64% { opacity: 0; transform: scale(.3); } 72% { opacity: 1; transform: scale(1.15); } 78%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes b-teil { 0% { opacity: 0; transform: translateY(-6px); } 12% { opacity: 1; transform: none; } 55% { opacity: 1; transform: translateY(62px); } 58%, 100% { opacity: 0; transform: translateY(66px); } }
+@keyframes b-kiste { 0%, 52%, 66%, 100% { transform: none; } 58% { transform: translateY(3px); } }
+.seite:has(~ .ruhe) .bewegt * { animation: none; }
 
 /* Zeile, Kennzeichen, Chips, Reiter */
 .zeile { display: flex; align-items: center; gap: var(--a3); width: 100%; min-height: 64px; padding: var(--a2) var(--a3); border: 2px solid transparent; border-radius: var(--r-klein); background: var(--flaeche); box-shadow: var(--schatten); color: var(--text); font: inherit; text-align: left; }
@@ -345,9 +363,11 @@ button.zeile { flex: none; }
   :root { font-size: 16px; }
   .spalten, .kacheln { grid-template-columns: minmax(0, 1fr); }
   .kacheln { flex: none; gap: var(--a4); }
-  .kachel { min-height: 150px; gap: var(--a2); }
-  .kachel .ic { width: 48px; height: 48px; }
+  .kachel { flex-direction: row; justify-content: flex-start; padding: var(--a4); text-align: left; }
+  .kachel .worte { flex: 1; min-width: 0; }
   .kachel b { font-size: var(--s-h1); }
+  .kachel > .ic { width: 28px; height: 28px; flex-shrink: 0; }
+  .bewegt { width: 104px; height: 88px; }
   .spalten { flex: none; }
   .inhalt { overflow-y: auto; padding: var(--a4); }
   .inhalt > *, .inhalt .karte { flex-shrink: 0; } /* die Seite rollt, also darf kein Kasten kürzer werden als sein Inhalt */
