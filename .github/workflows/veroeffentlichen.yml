@@ -64,6 +64,8 @@ jobs:
           THEMA: ${{ vars.THEMA }}
           SCHLOSS: ${{ vars.SCHLOSS }}
           BEREICH: ${{ vars.BEREICH }}
+      - run: werkzeuge/starter-bauen.sh "$APP_ADRESSE" ausgabe/starter.apk
+        env: { APP_ADRESSE: '${{ vars.APP_ADRESSE }}' }
       - run: node werkzeuge/geheimnisse-suchen.js ausgabe
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with: { path: ausgabe }

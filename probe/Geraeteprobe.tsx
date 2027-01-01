@@ -11,6 +11,9 @@ import { lebenszeichen } from '../geraet/laufen.ts';
 import { probeAendern, probeHoeren, probeLesen, setzen, TEIL_NAMEN, TEILE, type Teil } from '../geraet/merken.ts';
 import { entzerren, scannerHoeren, type Scan } from '../geraet/scanner.ts';
 
+/** Entsteht beim Veröffentlichen, siehe werkzeuge/starter-bauen.sh */
+const starterLaden = () => { const a = document.createElement('a'); a.href = 'starter.apk'; a.download = 'verleih-starter.apk'; a.click(); };
+
 const TESTCODE = 'TEST-YZ-0123'; // enthält genau die Zeichen, die ein falsch eingestellter Scanner vertauscht
 const SYMBOLE: Record<Teil, SymbolName> = { geraet: 'geraet', scanner: 'code', tastatur: 'tasten', etiketten: 'teil', papier: 'druck', kamera: 'kamera', neustart: 'neu' };
 const zeit = (t: number) => new Date(t).toLocaleString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -126,7 +129,7 @@ function Neustart() {
   const nein = () => probeAendern(({ neustartSeit: _, ...q }) => ({ ...q, teile: { ...q.teile, neustart: 'schlecht' } }));
   if (p.neustartSeit && p.neustartSeit < performance.timeOrigin) return <Karte><h2>Willkommen zurück</h2><p>Der Neustart hat {dauer(Date.now() - p.neustartSeit)} gedauert. Alles Gespeicherte ist noch da.</p><b class="unten">Wie ging die App wieder auf?</b><Knopf onClick={() => antworten('selbst')}>Ganz von selbst</Knopf><Knopf onClick={() => antworten('getippt')}>Ich habe sie angetippt</Knopf><Knopf onClick={nein}>Es gab Probleme</Knopf></Karte>;
   if (p.neustartSeit) return <Karte><h2>Jetzt neu starten</h2><p>Halte die Ein-Taste gedrückt und wähle „Neu starten“. Warte, bis das Tablet wieder an ist.</p><p>Geht die App nicht von selbst auf, tippe auf ihr Symbol. Hier geht es dann weiter.</p><div class="unten reihe"><Knopf dehnen onClick={() => probeAendern(({ neustartSeit: _, ...q }) => q)}>Abbrechen</Knopf></div></Karte>;
-  return <Karte><h2>Neustart</h2><p>Nach einem Stromausfall soll die App schnell wieder da sein. Das probieren wir jetzt aus.</p>{p.neustart && <Hinweis art="gut">{p.neustart === 'selbst' ? 'Die App ging von selbst wieder auf.' : 'Die App musste angetippt werden.'}</Hinweis>}<div class="unten reihe"><Knopf dehnen art="tat" onClick={() => probeAendern((q) => ({ ...q, neustartSeit: Date.now() }))}>Neustart ausprobieren</Knopf></div></Karte>;
+  return <Karte><h2>Neustart</h2><p>Nach einem Stromausfall soll die App schnell wieder da sein. Das probieren wir jetzt aus.</p>{p.neustart && <Hinweis art="gut">{p.neustart === 'selbst' ? 'Die App ging von selbst wieder auf.' : 'Die App musste angetippt werden.'}</Hinweis>}{p.neustart === 'getippt' && <><p>Der <b>Verleih-Starter</b> öffnet sie nach dem Einschalten von selbst. Lade ihn hier am Tablet, installiere ihn und wähle ihn in den Android-Einstellungen unter „Apps“, „Standard-Apps“, „Startbildschirm“ aus.</p><Knopf onClick={() => starterLaden()}>Starter herunterladen</Knopf></>}<div class="unten reihe"><Knopf dehnen art="tat" onClick={() => probeAendern((q) => ({ ...q, neustartSeit: Date.now() }))}>Neustart ausprobieren</Knopf></div></Karte>;
 }
 const PRUEFUNGEN = { geraet: Geraet, scanner: Scanner, tastatur: Tastatur, etiketten: Etiketten, papier: Papier, kamera: Kamera, neustart: Neustart };
 

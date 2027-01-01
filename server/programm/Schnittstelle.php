@@ -62,7 +62,7 @@ final class Schnittstelle {
     $gegenstand = ['mehr', 'geheim', 'auftrag', 'fassung', 'name', 'code', 'gesamtzahl', 'box', 'platz', 'status', 'beschreibung', 'foto', 'unterwegs', 'gezaehlt'];
     $box = ['auftrag', 'fassung', 'name', 'code', 'platz', 'foto', 'mehr', 'geheim'];
     $eintrag = ['auftrag', 'fassung', 'art', 'inhalt', 'geheim', 'code', 'fotos'];
-    $post = new Post($z, $einst);
+    $post = new Post($z, $einst); $m = new Mitglieder($ordner, $post);
     $buchung = ['auftrag', 'zeit', 'positionen', 'rueckgabeGeplant', 'geheim', 'unterschrift', 'boxen', 'packlisten', 'vormerkung', 'fsk'];
 
     switch ($weg) {
@@ -73,15 +73,17 @@ final class Schnittstelle {
       case 'POST v1/reservierung-absagen': json(200, $u()->absagen(angaben(['auftrag', 'zeichen'])));
       case 'GET v1/fotos/*': $b()->fotoZeigen($ziel);
       // Angemeldete Geräte
-      case 'GET v1/bestand': $z->ich('tablet'); json(200, $b()->lesen($seit));
+      case 'GET v1/bestand': $z->ich('tablet'); json(200, $b()->lesen($seit) + ['mails' => $post->einstellung()['mitglieder']]);
       case 'GET v1/ausleihen': $z->ich('tablet'); json(200, $b()->offeneAusleihen($seit));
       case 'GET v1/namen': $z->ich('tablet'); if (isset($_GET['vor'])) $z->ich('team'); json(200, $b()->namen(datum($_GET['vor'] ?? null)));
       case 'POST v1/ausleihen': $ich = $z->ich('tablet'); json(201, $b()->ausleihen(angaben($buchung), $ich));
-      case 'POST v1/rueckgaben': $ich = $z->ich('tablet'); json(201, $b()->zurueckgeben(angaben(['auftrag', 'zeit', 'positionen', 'geheim', 'kaputt', 'gemeldet', 'bitten']), $ich));
+      case 'POST v1/rueckgaben': $ich = $z->ich('tablet'); $o = $b()->zurueckgeben(angaben(['auftrag', 'zeit', 'positionen', 'geheim', 'kaputt', 'gemeldet', 'bitten']), $ich); try { $m->aufraeumen($b()); } catch (Throwable $e) { error_log('Verleih: Erinnerung: ' . $e->getMessage()); } json(201, $o);
       case 'POST v1/vormerkungen': $ich = $z->ich('tablet'); json(201, $b()->vormerken(angaben(['auftrag', 'von', 'bis', 'box', 'positionen', 'geheim']), $ich));
       case 'POST v1/wuensche': $ich = $z->ich('tablet'); json(201, $b()->wuenschen(angaben(['auftrag', 'geheim', 'art', 'hex']), $ich));
+      case 'POST v1/erinnerung': $z->ich('tablet'); json(201, $m->erinnern($b(), angaben(['auftrag', 'ausleihe', 'an'])));
+      case 'POST v1/katalogmail': $z->ich('tablet'); json(201, $m->katalog($b(), angaben(['auftrag', 'an'])));
       case 'POST v1/nachschlagen': $z->ich('tablet'); json(200, ['treffer' => $b()->nachschlagen(angaben(['codes'])['codes'] ?? null)]);
-      case 'POST v1/melden': $z->melden($z->ich('tablet'), angaben(['version', 'speicherFrei', 'wartend', 'probe', 'kopie'])); $b()->monatMerken(); $post->anstossen($b(), $z->kopieZuletzt()); $u()->aufraeumen(); json(200, ['ok' => true]);
+      case 'POST v1/melden': $z->melden($z->ich('tablet'), angaben(['version', 'speicherFrei', 'wartend', 'probe', 'kopie'])); $b()->monatMerken(); $post->anstossen($b(), $z->kopieZuletzt()); $m->anstossen($b()); $u()->aufraeumen(); json(200, ['ok' => true]);
       case 'GET v1/sicherung': $z->ich('tablet'); json(200, (new Sicherung($b()))->holen((string) merker($z->db, 'schloss'), merker($z->db, 'notTresor')));
       case 'GET v1/schluessel': $z->ich('tablet'); json(200, $w()->auskunft());
       case 'POST v1/freigabe': json(200, $z->pinEingeben($z->ich('tablet'), angaben(['pin'])));
@@ -139,7 +141,7 @@ final class Schnittstelle {
       case 'POST v1/tresor': $ich = $z->ich('leitung'); json(200, ['tresor' => $z->tresor($ich, angaben(['eigenerBeweis']))]);
       case 'POST v1/pin': $z->ich('leitung'); $z->pinSetzen(angaben(['pin'])); json(200, ['ok' => true]);
       case 'GET v1/benachrichtigung': $z->ich('leitung'); json(200, $post->einstellung() + ['protokoll' => $post->protokoll()]);
-      case 'POST v1/benachrichtigung': $z->ich('leitung'); json(200, $post->speichern(angaben(['an', 'was', 'zeit'])));
+      case 'POST v1/benachrichtigung': $z->ich('leitung'); json(200, $post->speichern(angaben(['an', 'was', 'zeit', 'mitglieder'])));
       case 'GET v1/benachrichtigung-vorschau': $z->ich('leitung'); json(200, $post->vorschau($b(), is_string($_GET['art'] ?? null) ? $_GET['art'] : ''));
       case 'POST v1/benachrichtigung-probe': $z->ich('leitung'); $post->probe(); json(200, ['ok' => true]);
       case 'GET v1/staende': $z->ich('leitung'); json(200, (new Sicherung($b()))->liste() + ['fremd' => $w()->fremd($b())]);

@@ -56,13 +56,14 @@ def schritt(titel, tun):
     except Exception as e: print('Bild fehlt', e)
     ergebnis.append((ok, titel, r)); print(f'{"OK    " if ok else "FEHLER"} {titel}: {r}', flush=True)
 
-def hochfahren(warten=420):
+def hochfahren(warten=420, menuetaste=True):
     subprocess.run(['adb', 'wait-for-device'], timeout=warten)
     ende = time.time() + warten
     while sh('getprop sys.boot_completed') != '1':
         if time.time() > ende: raise TimeoutError('Android startet nicht')
         time.sleep(2)
-    time.sleep(8); sh('input keyevent 82'); sh('wm dismiss-keyguard')
+    time.sleep(8); sh('wm dismiss-keyguard')
+    if menuetaste: sh('input keyevent 82') # nicht, wenn die App schon von selbst vorn ist: Dort öffnet die Taste das Menü von Chrome
 def verbindung(): # „adb root“ und jeder Neustart trennen sie
     for t in ('tcp:5173', 'tcp:8787'): adb('reverse', t, t)
 def oeffnen(weg=''):
@@ -93,9 +94,14 @@ def laden():
     tippen('^Geräteprobe$'); finden('Geöffnet als')
     return ' | '.join(filter(None, map(name, baum())))[-420:]
 def startbildschirm():
-    tippen(r'^(Weitere Optionen|More options|Google Chrome anpassen.*|Customize and control.*)$')
-    n = finden('Startbildschirm|App installieren|Home screen|Install app', 6, False)
-    if not n: sh('input swipe 1100 600 1100 200'); n = finden('Startbildschirm|App installieren|Home screen|Install app')
+    eintrag = '^(App installieren|Zum Startbildschirm.*|Install app|Add to Home screen)$' # nicht nur „Startbildschirm“: So heißt auch der von Android selbst
+    for versuch in range(3):
+        if CHROME not in vorn(): # kam in der Nachbildung vor: Chrome ist weg, ohne Absturz
+            print('  Chrome war nicht vorn, sondern', vorn(), '| wird wieder geöffnet', flush=True); oeffnen('#/geraeteprobe'); finden('Geöffnet als', 60)
+        tippen(r'^(Weitere Optionen|More options|Google Chrome anpassen.*|Customize and control.*|Update verfügbar.*)$')
+        n = finden(eintrag, 6, False)
+        if not n: sh('input swipe 1100 600 1100 200'); n = finden(eintrag, 20, versuch == 2)
+        if n: break
     menue = name(n); tippen(re.escape(menue)); time.sleep(2); bild('startbildschirm-fenster')
     wege = [menue]
     for _ in range(4):
@@ -163,7 +169,21 @@ def dauerlauf():
     assert wach, 'Der Bildschirm ging im Dauerlauf aus'
     return 'Ausfall erkannt, Bildschirm blieb von selbst an · ' + ' | '.join(filter(None, map(name, baum())))[-330:]
 
-for titel, f in (('Tablet starten', start), ('App laden', laden), ('Auf den Startbildschirm', startbildschirm), ('Als App öffnen', als_app), ('Scanner', scanner), ('Bildschirmtastatur', tastatur), ('Etikettendrucker', etiketten), ('Papierdrucker', papier), ('Kamera', kamera), ('Neustart', neustart), ('Dauerlauf', dauerlauf)):
+def starter():
+    # Verleih-Starter als Startbildschirm: Nach dem Einschalten muss die App ohne Antippen da sein, und die Home-Taste darf nichts neu laden
+    r = adb('install', 'starter.apk'); assert 'Success' in r, r
+    sh('cmd package set-home-activity de.verleih.starter/.Starter'); verbindung()
+    sh('input keyevent 3'); finden('Geräteprobe|Geöffnet als', 60); bild('starter-home')
+    if finden('Nur die App war zu', 8, False): tippen('Nur die App war zu') # der Dauerlauf fragt nach
+    tippen('^Papierdrucker'); finden('Testblatt drucken'); sh('input keyevent 3'); time.sleep(5)
+    bild('starter-home-2'); assert finden('Testblatt drucken', 15, False), 'Die Home-Taste hat die Seite neu geladen'
+    adb('reboot'); time.sleep(15); hochfahren(menuetaste=False); verbindung()
+    finden('Willkommen zurück|Geräteprobe|Geöffnet als|Dieses Gerät anmelden|Eine Woche Dauerlauf', 90); bild('starter-neustart'); v = vorn()
+    assert 'webapk' in v or 'chrome' in v, f'vorn ist {v}'
+    voll = not finden('Weitere Optionen|More options', 2, False)
+    return f'nach dem Einschalten von selbst da, ohne Adresszeile: {voll}, Home-Taste lädt nicht neu, vorn: {v}'
+
+for titel, f in (('Tablet starten', start), ('App laden', laden), ('Auf den Startbildschirm', startbildschirm), ('Als App öffnen', als_app), ('Scanner', scanner), ('Bildschirmtastatur', tastatur), ('Etikettendrucker', etiketten), ('Papierdrucker', papier), ('Kamera', kamera), ('Neustart', neustart), ('Dauerlauf', dauerlauf), ('Verleih-Starter', starter)):
     schritt(titel, f)
     if titel in ('Tablet starten', 'App laden') and not ergebnis[-1][0]: break
 with open(f'{ORDNER}/chrome.txt', 'w') as f: f.write(adb('logcat', '-d', '-s', 'chromium:*', 'AndroidRuntime:E'))

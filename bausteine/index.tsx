@@ -93,7 +93,7 @@ export const Unterschrift = ({ striche, setzen }: { striche: Strich[]; setzen?: 
     {!striche.length && <span class="leise">Hier mit dem Finger unterschreiben</span>}</div>;
 };
 
-interface FeldAngaben { reihen?: number; gross?: boolean; mehrzeilig?: boolean; name: string; wert: string; setzen?: (t: string) => void; art?: 'text' | 'password' | 'date' | 'number' | 'search'; hilfe?: string; falsch?: string; platzhalter?: string; ab?: string; ausfuellen?: string; aus?: boolean; ohneTitel?: boolean }
+interface FeldAngaben { reihen?: number; gross?: boolean; mehrzeilig?: boolean; name: string; wert: string; setzen?: (t: string) => void; art?: 'text' | 'password' | 'date' | 'number' | 'search' | 'email'; hilfe?: string; falsch?: string; platzhalter?: string; ab?: string; ausfuellen?: string; aus?: boolean; ohneTitel?: boolean }
 /** Bekommt nie von selbst den Fokus: Am Tablet ginge sonst ungefragt die Tastatur auf */
 export const Feld = ({ name, wert, setzen, art = 'text', hilfe, falsch, platzhalter, ab, ausfuellen = 'off', aus, ohneTitel, gross, mehrzeilig, reihen = 3 }: FeldAngaben) => {
   const id = useId();

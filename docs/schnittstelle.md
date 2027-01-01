@@ -46,6 +46,8 @@ Clients sprechen nur hierüber mit dem Server. Alles liegt unter `https://<Serve
 | `POST loeschen` | team | `art, id, fassung`. Geht nur, wenn nichts mehr daran hängt |
 | `POST zurueckraeumen` | team | `teile`: genau das, was `umraeumen` als `vorher` geantwortet hat. Geht nur, solange niemand etwas daran geändert hat, sonst 409 `veraltet` |
 | `POST umraeumen`, `POST etikettiert` | team | `boxen, gegenstaende` und `platz` oder `box` · `boxen, gegenstaende, packlisten` |
+| `POST erinnerung` | tablet | `ausleihe` (Auftragsnummer der Ausleihe, höchstens eine Stunde alt), `an`. Nur auf eigenen Wunsch. Die Adresse liegt in einer eigenen Datei, nie in Tagesständen oder Kopien. Gelöscht wird sie vor dem Versand, bei Rückgabe und wenn es die Ausleihe nicht mehr gibt. Keine Antwort nennt sie |
+| `POST katalogmail` | tablet | `an`. Wird nicht gespeichert. Zusammen höchstens 20 Mails in der Stunde |
 | `POST druckauftraege` | team | Etiketten ans Tablet schicken: `format, kopfzeile, praefix, name, je, stuecke` (je `key, code`, dazu `titel, foerderung, inhalt`). `key` ist `b3`, `g7`, `p2` oder ein Platz. Höchstens 500 Etiketten und 20 wartende Aufträge. Keine Namen |
 | `POST gedruckt` | tablet | `id, stuecke`: diese sind gedruckt und fallen aus dem Auftrag. Mit `verworfen: true` fallen sie heraus, ohne als gedruckt zu gelten. Ist der Auftrag leer, verschwindet er |
 | `POST verlaengern`, `POST absagen`, `POST erledigt` | team | `vorgang, bis` · `vormerkung`, dazu `grund` (gebraucht, kaputt, melden) · `art, id, offen`, bei Wünschen auch `status` (offen, geplant, erledigt, abgelehnt) und mit Notiz `fassung, geheim`, bei Meldungen dazu `ziele, geheim: {text}` für „Was wurde gemacht?“ |

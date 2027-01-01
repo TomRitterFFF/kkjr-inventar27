@@ -18,6 +18,7 @@ import { verschliessen } from '../kern/schluessel.ts';
 import { AnleitungenFenster, anleitungenZu } from './Anleitungen.tsx';
 import { FertigKnopf, foto, kaputt, NOCH_NICHT, kurz, Notbetrieb, schoen, stueck, symbolVon, tag, unbekannt, useNamen, useScan, ZEITEN, type KioskAngaben } from './gemeinsam.tsx';
 import { vorgemerktes } from './Stoebern.tsx';
+import { MailFenster } from './Mail.tsx';
 import { PinFenster } from './Team.tsx';
 
 export interface Anfang { fund?: Fund; vormerkung?: number; /** beim Vormerken: erster Tag */ von?: string }
@@ -50,7 +51,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
   const [offen, setOffen] = useState<Auftrag | null>(null); // Vormerkung gesendet, aber ohne Antwort: nur noch dieselbe wiederholen
   const [weg, setWeg] = useState(false);
   const [verwerfen, setVerwerfen] = useState(false);
-  const [fertig, setFertig] = useState<{ gebucht: boolean; termin: string; papier?: Blattangaben } | null>(null);
+  const [fertig, setFertig] = useState<{ gebucht: boolean; termin: string; papier?: Blattangaben; nummer?: string } | null>(null); const [mail, setMail] = useState<'' | 'offen' | 'bestellt'>('');
 
   const liste = gegenstaende.filter((g) => wahl[g.id]);
   const gesamt = liste.reduce((n, g) => n + wahl[g.id]!, 0);
@@ -145,7 +146,7 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
     const nackt = positionen.map(({ gegenstand, menge }) => ({ gegenstand, menge }));
     let a = offen;
     try {
-      let gebucht = true; let papier: Blattangaben | undefined;
+      let gebucht = true; let papier: Blattangaben | undefined; let nummer: string | undefined;
       if (vormerken) {
         a ??= await auftragBauen('POST vormerkungen', async (nr) => ({ von, bis, positionen: nackt, geheim: await geheim(nr) }));
         await auftragSenden(a, 8000, [500, 1500]);
@@ -156,9 +157,9 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
           zeit, positionen: nackt, rueckgabeGeplant: bis, geheim: g = await geheim(nr), boxen: ganzeBoxen, packlisten: ganze.packlisten, ...(vormerkung ? { vormerkung } : {}), ...(fsk >= 12 ? { fsk } : {}),
           ...(unterschreiben && striche.length ? { unterschrift: await verschliessen({ striche }, schloss, `bild:unterschrift:${nr}`) } : {}),
         }));
-        gebucht = (await buchen(auftrag, zeit, { art: 'ausleihe', bis, geheim: g, boxen: ganzeBoxen, nicht_dabei: fehlt, positionen }, lage.verbindung !== 'da')).gebucht;
+        gebucht = (await buchen(auftrag, zeit, { art: 'ausleihe', bis, geheim: g, boxen: ganzeBoxen, nicht_dabei: fehlt, positionen }, lage.verbindung !== 'da')).gebucht; if (gebucht) nummer = auftrag.nummer;
       }
-      setOffen(null); setName(''); setBemerkung(null); setStriche([]); setFertig({ gebucht, termin: termin(bis, positionen), papier }); if (papier && vertrag.automatisch) void drucken(<Vertragsblatt {...papier} />); void nachladen();
+      setOffen(null); setName(''); setBemerkung(null); setStriche([]); setFertig({ gebucht, termin: termin(bis, positionen), papier, nummer }); if (papier && vertrag.automatisch) void drucken(<Vertragsblatt {...papier} />); void nachladen();
     } catch (e) {
       if (vormerken && e instanceof KeineVerbindung) { setOffen(a); setFehler('Keine Antwort vom Server. Es ist noch nicht sicher, ob du vorgemerkt bist. Tippe bitte auf „Noch einmal versuchen“, es zählt nur einmal.'); }
       else {
@@ -189,7 +190,9 @@ export function Ausleihen({ sitzung, lage, zurStartseite, vormerken, anfang }: K
     <Seite hilfe={null} bereich={vormerken ? 'stoebern' : undefined} mitte={<Schritte aktiv={4} />}><Geschafft titel={vormerken ? 'Ist vorgemerkt!' : 'Viel Spaß damit!'} text={vormerken ? `Hol es ${von === bis ? `am ${schoen(von)}` : `ab ${schoen(von)}`} hier ab.` : `${stueck(gesamt)} ausgeliehen. Bring ${gesamt === 1 ? 'es' : 'alles'} bitte bis ${schoen(bis)} zurück.`}>
       {fertig.papier && <Hinweis rechts={<Knopf symbol="druck" onClick={() => void drucken(<Vertragsblatt {...fertig.papier!} />)}>{vertrag.automatisch ? 'Noch einmal drucken' : 'Leihvertrag drucken'}</Knopf>}>{vertrag.automatisch ? 'Unterschreib bitte noch den Leihvertrag aus dem Drucker' : 'Druck bitte noch den Leihvertrag und unterschreib ihn'}. {vertrag.fach ? <>Leg ihn dann hierhin: <b>{vertrag.fach}</b></> : 'Gib ihn dann dem Team.'}</Hinweis>}
       {!fertig.gebucht && <Hinweis art="achtung">{NOCH_NICHT}</Hinweis>}
-      <FertigKnopf zurStartseite={zurStartseite} sekunden={vormerken ? ZEITEN.fertig : ZEITEN.fertigMitCode}>{!vormerken && <><QrCode name="Code für deinen Kalender" text={fertig.termin} /><p>Mit dem Handy abfotografieren: Der Rückgabetag kommt in deinen Kalender.</p></>}</FertigKnopf></Geschafft></Seite>
+      {fertig.nummer && lage.mails.includes('erinnerung') && bis > tag(1) && (mail === 'bestellt' ? <p><b>Wir erinnern dich per Mail.</b></p> : <Knopf onClick={() => setMail('offen')}>Per Mail erinnern</Knopf>)}
+      {mail === 'offen' && <MailFenster ausleihe={fertig.nummer} zu={(ja) => setMail(ja ? 'bestellt' : '')} />}
+      {mail !== 'offen' && <FertigKnopf zurStartseite={zurStartseite} sekunden={vormerken ? ZEITEN.fertig : ZEITEN.fertigMitCode}>{!vormerken && <><QrCode name="Code für deinen Kalender" text={fertig.termin} /><p>Mit dem Handy abfotografieren: Der Rückgabetag kommt in deinen Kalender.</p></>}</FertigKnopf>}</Geschafft></Seite>
   );
   const t = suche.trim(); const passt = (...x: (string | null | undefined)[]) => enthaelt(t, ...x); const findet = (g: Gegenstand) => passt(g.name, g.code, g.box ? boxen.get(g.box)?.name : null, farbworte(g));
   const dosen = gegenstaende.filter(istDose); const farbig = zusammen(dosen).length > 1; const inBoxen = (l: Gegenstand[]) => [...new Set(l.map((g) => g.box && boxen.get(g.box)?.name).filter(Boolean))].join(', ');

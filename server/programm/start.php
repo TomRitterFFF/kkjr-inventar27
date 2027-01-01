@@ -13,7 +13,7 @@ if ($fehlt) {
   exit;
 }
 date_default_timezone_set('Europe/Berlin');
-foreach (['Werkzeug', 'Datenbank', 'Regeln', 'Zugang', 'Schluesselwechsel', 'Bestand', 'Angaben', 'Verwaltung', 'Unterwegs', 'Uebernahme', 'Sicherung', 'Post', 'Probe', 'Generalprobe', 'Schnittstelle'] as $teil) require_once __DIR__ . "/$teil.php";
+foreach (['Werkzeug', 'Datenbank', 'Regeln', 'Zugang', 'Schluesselwechsel', 'Bestand', 'Angaben', 'Verwaltung', 'Unterwegs', 'Uebernahme', 'Sicherung', 'Post', 'Mitglieder', 'Probe', 'Generalprobe', 'Schnittstelle'] as $teil) require_once __DIR__ . "/$teil.php";
 
 $einstellungen = array_merge(['app_adressen' => [], 'adresse' => ''], is_file(__DIR__ . '/einstellungen.php') ? (array) require __DIR__ . '/einstellungen.php' : []);
 $ordner = getenv('VERLEIH_ORDNER') ?: dirname(__DIR__, 2) . '/daten';

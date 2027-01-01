@@ -9,6 +9,18 @@ import { phpStarten } from '../werkzeuge/php-starten.js';
 import { APP } from '../server/test/hilfe.ts';
 
 const ARTEN: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+/**
+ * Ein Code mit Enter am Ende kommt wie vom echten Scanner am Stück. Playwright wartet sonst nach jedem Zeichen auf die Seite:
+ * Hakt sie kurz, entsteht eine Pause, die kein Scanner macht, und der Code zerfällt.
+ */
+function amStueck(p: Page): void {
+  const tippen = p.keyboard.type.bind(p.keyboard); let leitung: ReturnType<ReturnType<Page['context']>['newCDPSession']> | undefined;
+  p.keyboard.type = async (text, wie) => {
+    if (!/^.{3,}\n$/.test(text)) return tippen(text, wie);
+    const c = await (leitung ??= p.context().newCDPSession(p)); const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' };
+    await Promise.all([...[...text.slice(0, -1)].map((x) => ({ key: x, text: x })), enter].flatMap((t) => [c.send('Input.dispatchKeyEvent', { type: 'keyDown', ...t }), c.send('Input.dispatchKeyEvent', { type: 'keyUp', key: t.key })]));
+  };
+}
 export async function umgebung(portApp: number, portServer: number, thema = 'kkjr', film?: string, vorher?: (php: Awaited<ReturnType<typeof phpStarten>>) => Promise<string>) {
   const adresse = `http://localhost:${portApp}`;
   const php = await phpStarten({ port: portServer, app: vorher ? [adresse, APP] : adresse, version: 'test' });
@@ -30,7 +42,7 @@ export async function umgebung(portApp: number, portServer: number, thema = 'kkj
   const geraet = async (breite = 1280, hoehe = 800, mehr: BrowserContextOptions = {}): Promise<Page> => {
     const k = await browser.newContext({ viewport: { width: breite, height: hoehe }, deviceScaleFactor: process.env.BILDER ? 2 : 1, reducedMotion: 'reduce', locale: 'de-DE', timezoneId: 'Europe/Berlin', ...mehr });
     const p = await k.newPage();
-    p.setDefaultTimeout(8000);
+    p.setDefaultTimeout(8000); amStueck(p);
     p.on('pageerror', (e) => probleme.push(`Programmfehler: ${e.message}`));
     p.on('console', (m) => { if (m.type() === 'error' && !/status of (4\d\d|503)|ERR_(INTERNET_DISCONNECTED|FAILED)/.test(m.text())) probleme.push(`Konsole: ${m.text()}`); });
     return p;

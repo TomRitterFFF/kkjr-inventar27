@@ -7,7 +7,7 @@ import { gleiche, istDose } from '../kern/farben.ts';
 import { fachVon, platzAusCode, platzText, scanFormen, codeForm, type Lager } from '../kern/regeln.ts';
 import { oeffnen, type Schluessel } from '../kern/schluessel.ts';
 import { standLesen, standMerken, standVergessen } from './ablage.ts';
-import type { Anleitung, Ausleihe, Bestandsantwort, Box, Druckauftrag, Eintrag, Gegenstand, Klaerung, Packliste, Plan, Vormerkung, Wartezeiten } from './arten.ts';
+import type { Anleitung, Ausleihe, Bestandsantwort, Box, Druckauftrag, Eintrag, Gegenstand, Klaerung, Mitgliedermail, Packliste, Plan, Vormerkung, Wartezeiten } from './arten.ts';
 import { druckerLesen, type Druckereinstellung } from '../geraet/etikettendrucker.ts';
 import { BEREICH, lesen, UEBEN } from './server.ts';
 import { ueberlagern } from './ueberlagern.ts';
@@ -18,11 +18,11 @@ export type { Anleitung, Ausleihe, Box, Ding, Druckauftrag, Gegenstand, Klaerung
 export const WARTEZEITEN: Wartezeiten = { nachfrage: 5, ruhe: 5 };
 export interface Lage {
   gegenstaende: Gegenstand[]; boxen: Map<number, Box>; lager: Lager; ausleihen: Ausleihe[]; packlisten: Packliste[]; anleitungen: Anleitung[]; vormerkungen: Vormerkung[]; klaerungen: Klaerung[];
-  bilder: Record<string, string>; vertrag: string | null; plan: Plan | null; wartezeiten: Wartezeiten; druckauftraege: Druckauftrag[]; drucker: Druckereinstellung; verbindung: 'laedt' | 'da' | 'weg'; zuletzt: Date | null;
+  bilder: Record<string, string>; vertrag: string | null; plan: Plan | null; wartezeiten: Wartezeiten; mails: Mitgliedermail[]; druckauftraege: Druckauftrag[]; drucker: Druckereinstellung; verbindung: 'laedt' | 'da' | 'weg'; zuletzt: Date | null;
   /** Buchungen dieses Geräts, die der Server noch nicht hat */
   wartend: Eingereiht[]; speicherVoll: boolean;
 }
-interface Roh { bereich: string; stand: string; gegenstaende: Map<number, Gegenstand>; boxen: Map<number, Box>; eintraege: Map<string, Eintrag>; bilder: Record<string, string>; vertrag: string | null; raumplan?: string | null; wartezeiten?: Wartezeiten | null; niimbot?: string | null; lager: Lager; ausleihen: Ausleihe[] | null; zuletzt: number }
+interface Roh { bereich: string; stand: string; gegenstaende: Map<number, Gegenstand>; boxen: Map<number, Box>; eintraege: Map<string, Eintrag>; bilder: Record<string, string>; vertrag: string | null; raumplan?: string | null; wartezeiten?: Wartezeiten | null; niimbot?: string | null; mails?: Mitgliedermail[]; lager: Lager; ausleihen: Ausleihe[] | null; zuletzt: number }
 
 const ABSTAND = 4000;
 const FACH = UEBEN ? 'ueben' : 'bestand';
@@ -41,7 +41,7 @@ function rechnen(verbindung: Lage['verbindung']): Lage {
   const x = ueberlagern([...roh.gegenstaende.values()], roh.ausleihen ?? [], [...angekommene().filter(hier), ...wartend]);
   return {
     gegenstaende: x.gegenstaende.sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true })), ausleihen: x.ausleihen, boxen: roh.boxen, lager: roh.lager, bilder: roh.bilder, vertrag: roh.vertrag, plan: planLesen(roh.raumplan, roh.lager), wartezeiten: { ...WARTEZEITEN, ...roh.wartezeiten },
-    packlisten: eintraege<Packliste>('packliste'), anleitungen: eintraege<Anleitung>('anleitung'), vormerkungen: eintraege<Vormerkung>('vormerkung').filter((v) => v.status === 'aktiv'), klaerungen: eintraege<Klaerung>('klaerung').filter((k) => !k.erledigt_am), druckauftraege: eintraege<Druckauftrag>('druckauftrag'), drucker: druckerLesen(roh.niimbot),
+    packlisten: eintraege<Packliste>('packliste'), anleitungen: eintraege<Anleitung>('anleitung'), vormerkungen: eintraege<Vormerkung>('vormerkung').filter((v) => v.status === 'aktiv'), klaerungen: eintraege<Klaerung>('klaerung').filter((k) => !k.erledigt_am), druckauftraege: eintraege<Druckauftrag>('druckauftrag'), drucker: druckerLesen(roh.niimbot), mails: roh.mails ?? [],
     verbindung, zuletzt: roh.zuletzt ? new Date(roh.zuletzt) : null, wartend, speicherVoll,
   };
 }
@@ -69,9 +69,10 @@ async function holen(): Promise<void> {
       ...roh, stand: a.stand, gegenstaende: einordnen(roh.gegenstaende, a.gegenstaende, a.alles, (x) => x.id), boxen: einordnen(roh.boxen, a.boxen, a.alles, (x) => x.id), eintraege: einordnen(roh.eintraege, a.eintraege, a.alles, (x) => `${x.art}:${x.id}`),
       bilder: Object.fromEntries(Object.entries(a.alles ? a.bilder : { ...roh.bilder, ...a.bilder }).filter((x): x is [string, string] => !!x[1])), vertrag: a.vertrag === undefined ? roh.vertrag : a.vertrag, ...(a.lager ? { lager: a.lager } : {}), ...(a.raumplan !== undefined ? { raumplan: a.raumplan } : {}), ...(a.wartezeiten !== undefined ? { wartezeiten: a.wartezeiten } : {}), ...(a.niimbot !== undefined ? { niimbot: a.niimbot } : {}),
     };
-    roh = { ...roh, ausleihen, zuletzt: Date.now() }; uebernommen(fertig);
+    const mails = a.mails ?? []; const andere = mails.join() !== (roh.mails ?? []).join(); // gehört nicht zum Bestand und kommt deshalb immer mit
+    roh = { ...roh, mails, ausleihen, zuletzt: Date.now() }; uebernommen(fertig);
     if (neu || fertig.length || Date.now() - gemerkt > 60000) { gemerkt = Date.now(); merken(fertig); }
-    lage = neu || fertig.length || lage.verbindung !== 'da' || lage.wartend.length ? rechnen('da') : { ...lage, zuletzt: new Date(roh.zuletzt) };
+    lage = neu || andere || fertig.length || lage.verbindung !== 'da' || lage.wartend.length ? rechnen('da') : { ...lage, zuletzt: new Date(roh.zuletzt) };
   } catch { lage = { ...lage, verbindung: 'weg' }; }
   melden();
 }
