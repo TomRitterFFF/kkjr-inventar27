@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, test } from 'vitest';
 import { messen } from '../bausteine/messen.js';
 import { umgebung, type Umgebung } from './umgebung.ts';
 
-const MUSTER = ['start', 'waehlen', 'angeben', 'pruefen', 'abhaken', 'katalog', 'farben', 'kurz', 'kalenderblatt', 'fertig', 'handgriff', 'verwaltung', 'mehrere', 'datei', 'auswertung', 'uebersicht', 'formular', 'bausteine', 'pin', 'hilfe', 'wegweiser', 'regal', 'ruhe', 'uebung', 'rueckfrage', 'kamera', 'leer', ''];
+const MUSTER = ['start', 'waehlen', 'angeben', 'pruefen', 'abhaken', 'holen', 'katalog', 'farben', 'kurz', 'kalenderblatt', 'fertig', 'handgriff', 'verwaltung', 'mehrere', 'datei', 'auswertung', 'uebersicht', 'formular', 'bausteine', 'pin', 'hilfe', 'wegweiser', 'regal', 'ruhe', 'uebung', 'rueckfrage', 'kamera', 'leer', ''];
 const VERWALTUNG = ['verwaltung', 'mehrere', 'datei', 'auswertung', 'uebersicht', 'formular', 'bausteine', 'kamera', 'leer', ''];
 let u: Umgebung;
 beforeAll(async () => { u = await umgebung(4392, 8794, 'neutral'); });

@@ -35,7 +35,7 @@ self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
   if (e.request.mode === 'cors' && /\/v1\/fotos\/[a-f0-9]{64}$/.test(u.pathname)) return e.respondWith(foto(e.request));
-  if (u.origin !== location.origin) return;
+  if (u.origin !== location.origin || (e.request.cache === 'reload' && e.request.mode !== 'navigate')) return; // der Wächter holt beschädigte Dateien frisch aus dem Netz
   if (e.request.mode === 'navigate') return e.respondWith(seite(e.request));
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request)));
 });

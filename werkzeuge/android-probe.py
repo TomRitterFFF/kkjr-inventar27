@@ -51,6 +51,8 @@ def bild(n):
     png = adb('exec-out', 'screencap', '-p', roh=True)
     with open(f'{ORDNER}/{n}.png', 'wb') as f: f.write(png)
 def protokoll(): # Was hat Android mit dem Starter gemacht?
+    try: print('  | Seite:', im_browser("JSON.stringify({titel: document.title, stand: document.readyState, gestartet: 'gestartet' in document.documentElement.dataset, versuch: sessionStorage.getItem('startversuch'), dienst: !!navigator.serviceWorker?.controller, text: document.body?.innerText.slice(0, 120), dateien: performance.getEntries().filter((e) => e.name.includes('/')).map((e) => [e.name.split('/').pop(), Math.round(e.startTime), Math.round(e.duration), e.transferSize])})"))
+    except Exception as e: print('  | Seite nicht lesbar:', e)
     suche = r'verleih|ActivityTaskManager|wm_(create|finish|destroy|on_(resume|stop|destroy)|restart)|[Ll]ock_?[Tt]ask|am_(kill|proc_died|crash|proc_start)|cr_(Custom|Launch|First|Trusted|Intent)|BlockedApp|PowerManagerService|power_|screen_toggled'
     for z in sh('dumpsys power').splitlines(): # schlief der Bildschirm ein, und warum?
         if re.search(r'mWakefulness=|SleepReason|SleepTimeReason|ScreenOffTimeout|mStayOn|mIsPowered|UserActivityTime', z): print('  | Strom:', z.strip()[:200])
@@ -63,13 +65,14 @@ def schritt(titel, tun):
     ergebnis.append((ok, titel, r)); print(f'{"OK    " if ok else "FEHLER"} {titel}: {r}', flush=True)
     if not ok and titel in ('Verleih-Starter', 'Feste Sperre'): protokoll() # gleich hier: Ein Neustart löscht es
 
-def hochfahren(warten=420, menuetaste=True):
+def hochfahren(warten=420, menuetaste=True, entsperren=True):
     subprocess.run(['adb', 'wait-for-device'], timeout=warten)
     ende = time.time() + warten
     while sh('getprop sys.boot_completed') != '1':
         if time.time() > ende: raise TimeoutError('Android startet nicht')
         time.sleep(2)
-    time.sleep(8); sh('wm dismiss-keyguard')
+    time.sleep(8)
+    if entsperren: sh('wm dismiss-keyguard')
     if menuetaste: sh('input keyevent 82') # nicht, wenn die App schon von selbst vorn ist: Dort öffnet die Taste das Menü von Chrome
 def verbindung(): # „adb root“ und jeder Neustart trennen sie
     for t in ('tcp:5173', 'tcp:8787'): adb('reverse', t, t)
@@ -223,16 +226,16 @@ def starter():
 def sperre():
     # Mit Computer: Recht erteilen, dann sperrt der Starter ohne Nachfrage
     r = sh('dpm set-device-owner de.verleih.starter/.Recht'); assert 'Success' in r, r
-    adb('reboot'); time.sleep(15); hochfahren(menuetaste=False); verbindung(); finden(OFFEN, 120); warten(gesperrt, 'LOCKED'); bild('sperre-neustart')
+    adb('reboot'); time.sleep(15); hochfahren(menuetaste=False, entsperren=False); verbindung(); finden(OFFEN, 120) # an der Wand wischt auch niemand die Sperranzeige weg; warten(gesperrt, 'LOCKED'); bild('sperre-neustart')
     if finden('Nur die App war zu', 8, False): tippen('Nur die App war zu')
     kein_entkommen(); bild('sperre-tasten')
-    sh('input tap 640 38') # wer den Kiosk verlässt, tippt: Ohne Berührung darf Android den Bildschirm ausschalten, sobald die App nicht mehr vorn ist
+    sh('input tap 640 38') # wer den Kiosk verlässt, tippt
     im_browser("(() => { const a = document.createElement('a'); a.href = 'intent://ausgang#Intent;scheme=verleih-starter;package=de.verleih.starter;end'; a.click(); })()")
-    finden('Der Kiosk ist aus', 20); warten(gesperrt, 'NONE'); bild('sperre-ausgang')
+    finden('Der Kiosk ist aus', 20); warten(gesperrt, 'NONE'); bild('sperre-ausgang'); weg = sh('logcat -d -s verleih.starter').count('Sperranzeige von Android weggeräumt')
     sh('input keyevent 3'); time.sleep(3); finden('Der Kiosk ist aus'); tippen('Android-Einstellungen'); time.sleep(3); assert 'settings' in vorn(), vorn()
     sh('input keyevent 3'); tippen('Zurück in den Kiosk'); finden(OFFEN, 60); warten(gesperrt, 'LOCKED')
     sh('am start -n de.verleih.starter/.Ausgang'); tippen('Starter entfernen vorbereiten'); finden('nicht mehr fest sperren'); r = adb('uninstall', 'de.verleih.starter'); assert 'Success' in r, r
-    return 'nach dem Einschalten ohne Antippen gesperrt da, keine Taste führt hinaus, Ausgang aus der App und vom Computer geht, Starter ließ sich wieder entfernen'
+    return f'Sperranzeige {weg}-mal weggeräumt, ' + 'nach dem Einschalten ohne Antippen gesperrt da, keine Taste führt hinaus, Ausgang aus der App und vom Computer geht, Starter ließ sich wieder entfernen'
 
 for titel, f in (('Tablet starten', start), ('App laden', laden), ('Auf den Startbildschirm', startbildschirm), ('Als App öffnen', als_app), ('Scanner', scanner), ('Bildschirmtastatur', tastatur), ('Etikettendrucker', etiketten), ('Papierdrucker', papier), ('Kamera', kamera), ('Neustart', neustart), ('Dauerlauf', dauerlauf), ('Verleih-Starter', starter), ('Feste Sperre', sperre)):
     if titel not in ('Tablet starten', 'App laden') and not re.search(os.environ.get('NUR') or '', titel): continue

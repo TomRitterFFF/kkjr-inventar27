@@ -140,8 +140,50 @@ html, body { height: 100%; overscroll-behavior: none; } /* Nach unten wischen l�
 @keyframes b-ok { 0%, 64% { opacity: 0; transform: scale(.3); } 72% { opacity: 1; transform: scale(1.15); } 78%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @keyframes b-teil { 0% { opacity: 0; transform: translateY(-6px); } 12% { opacity: 1; transform: none; } 55% { opacity: 1; transform: translateY(62px); } 58%, 100% { opacity: 0; transform: translateY(66px); } }
 @keyframes b-kiste { 0%, 52%, 66%, 100% { transform: none; } 58% { transform: translateY(3px); } }
-.seite:has(~ .ruhe) .bewegt * { animation: none; }
+.seite:has(~ .ruhe) :is(.bewegt *, .sache) { animation: none; }
 
+.spalten.drei { grid-template-columns: 10fr 8fr 8fr; }
+.spalten.drei h2 { font-size: var(--s-gross); }
+.spalten.drei .knopf.still { padding: 0; font-size: var(--s-klein); white-space: nowrap; }
+.platzkarte { container: platzkarte / size; }
+.platzkarte > div { display: flex; flex-direction: column; gap: var(--a3); flex: 1; min-height: 0; }
+/* Mit Hinweisen wird es eng: Das Regal geht vor, abhaken geht auch in der Liste. „hoch“ sind Regale mit Fächern oder vielen Ebenen */
+@container platzkarte (max-height: 520px) { .hoch > .knopf { display: none; } }
+@container platzkarte (max-height: 440px) { .hoch > .regalleiste { display: none; } }
+@container platzkarte (max-height: 370px) { .regalleiste, .hoch > .leise:first-child { display: none; } }
+@container platzkarte (max-height: 300px) { .platzkarte .knopf, .platzkarte .leise:first-child { display: none; } }
+@container platzkarte (max-height: 200px) { .gestell { display: none; } }
+.platzkarte p, .platzkarte h2 { margin: 0; flex: none; }
+.platzkarte h2 { overflow-wrap: anywhere; }
+.platzkarte .wo { display: flex; align-items: center; gap: var(--a2); padding: var(--a2) var(--a3); border-radius: var(--r-klein); background: var(--akzent-zart); }
+.platzkarte .wo .ic { flex: none; color: var(--akzent); }
+.platzkarte .knopf { flex: none; margin-top: auto; }
+.platzkarte.fertig > div { align-items: center; justify-content: center; text-align: center; }
+.platzkarte.fertig .ic { width: 64px; height: 64px; color: var(--gut); }
+.regalleiste { display: flex; flex-wrap: wrap; gap: var(--a1); flex: none; }
+.regalleiste span { padding: 2px 10px; border: 2px solid var(--linie); border-radius: 999px; color: var(--leise); font-size: var(--s-klein); }
+.regalleiste .an { border-color: var(--akzent); background: var(--akzent); color: #fff; font-weight: 700; }
+/* Regal von vorn: zwei Stützen, je Ebene ein Boden */
+.gestell { display: flex; flex-direction: column; flex: 3 1 0; min-height: 0; max-height: 400px; border: solid var(--leise); border-width: 0 6px; border-radius: 4px 4px 0 0; }
+.boden { display: flex; align-items: stretch; flex: 1 1 0; min-height: 18px; border-bottom: 3px solid var(--linie); }
+.boden.ziel, .boden.mit-ziel { flex-grow: 1.6; min-height: 28px; }
+.boden > b { display: flex; align-items: center; flex: 0 0 74px; padding-left: var(--a2); color: var(--leise); font-size: var(--s-klein); font-weight: 400; white-space: nowrap; }
+.boden .platz { display: flex; align-items: center; justify-content: space-between; flex: 1 1 0; min-width: 0; padding: 0 var(--a2); overflow: hidden; }
+.boden .platz:is(:has(+ .platz), .platz + .platz) { padding: 0; } /* Fächer: alle gleich breit */
+.boden .platz + .platz { border-left: 2px solid var(--linie); }
+.boden > .platz.ziel { justify-content: center; padding: 0; background: var(--akzent); color: #fff; }
+.boden.ziel { background: var(--akzent-zart); box-shadow: inset 0 0 0 3px var(--akzent); }
+.boden.ziel > b, .boden.mit-ziel > b, .nummern .an { color: var(--text); font-weight: 700; }
+.boden .sache { display: flex; color: var(--akzent); animation: p-hinein 2.8s ease-in-out infinite; }
+.boden .platz.ziel .sache { color: #fff; animation: none; }
+.holen .sache { animation-name: p-heraus; }
+.boden .sache .ic { width: 24px; height: 24px; }
+.boden .sache i { width: 20px; height: 20px; border: 2px solid #fff; border-radius: 50%; }
+.boden .hier { padding: 0 10px; border-radius: 999px; background: var(--akzent); color: #fff; font-size: var(--s-klein); font-weight: 700; white-space: nowrap; }
+.nummern { flex: none; border: 0; }
+.nummern span { flex: 1 1 0; text-align: center; color: var(--leise); font-size: var(--s-klein); }
+@keyframes p-hinein { 0% { opacity: 0; transform: translateX(28px); } 35%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes p-heraus { 0%, 40% { opacity: 1; transform: none; } 85%, 100% { opacity: 0; transform: translateX(28px); } }
 .handgriff { display: flex; align-items: center; gap: var(--a3); }
 .handgriff .bewegt { box-shadow: var(--schatten); }
 
@@ -194,6 +236,7 @@ button.zeile { flex: none; }
 .blaettern > :first-child { justify-self: start; }
 /* Fenster, das über der ganzen Seite liegt statt darin */
 .ueber { position: absolute; inset: 0; z-index: 2; }
+.unterschrift { text-align: center; }
 .unterschrift { position: relative; flex: 1 1 130px; min-height: 110px; max-height: 220px; display: grid; place-items: center; border: 2px dashed #b9c5d6; border-radius: var(--r-klein); background: #fff; }
 .unterschrift svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 .unterschrift polyline { fill: none; stroke: var(--text); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
@@ -377,7 +420,11 @@ button.zeile { flex: none; }
 @media (max-width: 900px) {
   .raster { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--a2); }
   :root { font-size: 16px; }
-  .spalten, .kacheln { grid-template-columns: minmax(0, 1fr); }
+  .spalten, .spalten.drei, .kacheln { grid-template-columns: minmax(0, 1fr); }
+  .platzkarte { order: -1; container-type: inline-size; }
+  .gestell { flex: none; }
+  .boden { flex: none; height: 32px; }
+  .nummern { height: auto; }
   .kacheln { flex: none; gap: var(--a4); }
   .kachel { flex-direction: row; justify-content: flex-start; padding: var(--a4); text-align: left; }
   .kachel .worte { flex: 1; min-width: 0; }
