@@ -93,9 +93,14 @@ def laden():
     tippen('^Geräteprobe$'); finden('Geöffnet als')
     return ' | '.join(filter(None, map(name, baum())))[-420:]
 def startbildschirm():
-    tippen(r'^(Weitere Optionen|More options|Google Chrome anpassen.*|Customize and control.*)$')
-    n = finden('Startbildschirm|App installieren|Home screen|Install app', 6, False)
-    if not n: sh('input swipe 1100 600 1100 200'); n = finden('Startbildschirm|App installieren|Home screen|Install app')
+    eintrag = '^(App installieren|Zum Startbildschirm.*|Install app|Add to Home screen)$' # nicht nur „Startbildschirm“: So heißt auch der von Android selbst
+    for versuch in range(3):
+        if CHROME not in vorn(): # kam in der Nachbildung vor: Chrome ist weg, ohne Absturz
+            print('  Chrome war nicht vorn, sondern', vorn(), '| wird wieder geöffnet', flush=True); oeffnen('#/geraeteprobe'); finden('Geöffnet als', 60)
+        tippen(r'^(Weitere Optionen|More options|Google Chrome anpassen.*|Customize and control.*|Update verfügbar.*)$')
+        n = finden(eintrag, 6, False)
+        if not n: sh('input swipe 1100 600 1100 200'); n = finden(eintrag, 20, versuch == 2)
+        if n: break
     menue = name(n); tippen(re.escape(menue)); time.sleep(2); bild('startbildschirm-fenster')
     wege = [menue]
     for _ in range(4):

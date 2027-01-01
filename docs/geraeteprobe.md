@@ -37,7 +37,7 @@ Am Tablet steht es unter „Eine Woche Dauerlauf“. Die Leitung findet es in de
 
 ## Verleih-Starter: Die App öffnet sich nach dem Einschalten von selbst
 
-Der Starter ist eine winzige Android-App. Er hat keine Berechtigungen und kennt keine Daten aus dem Verleih. Er öffnet nur den Verleih: nach dem Einschalten, bei jeder Home-Taste und wenn die App zugeht. Eine angefangene Ausleihe bleibt dabei stehen. Hängt doch einmal etwas, drückt zweimal kurz nacheinander auf Home: Dann lädt der Verleih neu.
+Der Starter ist eine winzige Android-App. Er hat keine Berechtigungen und kennt keine Daten aus dem Verleih. Er öffnet nur den Verleih: nach dem Einschalten, bei jeder Home-Taste und wenn die App zugeht. Eine angefangene Ausleihe bleibt dabei stehen. Hängt doch einmal etwas, drückt zweimal kurz nacheinander auf Home: Dann lädt der Verleih neu. Ohne Adresszeile öffnet er den Verleih nur, wenn Chrome ihn vorher als App installiert hat („App installieren“).
 
 1. Zuerst die App selbst auf den Startbildschirm legen (Schritt „App installieren“ oben).
 2. Am Tablet in Chrome `starter.apk` an der Adresse der App öffnen, zum Beispiel `https://verleih.kkjr-tf.de/starter.apk`. Den Knopf dafür gibt es auch in der Geräteprobe unter „Neustart“.
