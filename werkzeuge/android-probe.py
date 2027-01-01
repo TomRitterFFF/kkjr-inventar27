@@ -198,11 +198,17 @@ def warten(was, soll, zeit=40):
         if time.time() > ende: raise AssertionError(f'{ist} statt {soll}, vorn: {vorn()}')
         time.sleep(1)
 OFFEN = 'Was ist passiert|Willkommen zurück|Geräteprobe|Geöffnet als|Dieses Gerät anmelden|Eine Woche Dauerlauf'
+def beruehren(): # Erst eine Berührung schaltet den Schutz vor der Zurück-Taste ein. Kam sie nicht an, ist noch nichts geprüft: melden und noch einmal
+    for n in range(3):
+        sh('input tap 640 38'); time.sleep(1)
+        if im_browser('history.state?.bleib ?? 0', False) == 8: return
+        print(f'  Berührung {n + 1} kam nicht in der App an', flush=True); bild(f'beruehrung-{n + 1}'); time.sleep(3)
+    raise AssertionError('Nach drei Berührungen fängt die App die Zurück-Taste nicht ab')
 def kein_entkommen(): # alles, was am Tablet hinausführen könnte
     # Nachsehen ohne „angetippt“: Sonst hülfe die Probe dem Schutz vor der Zurück-Taste selbst nach
     print('  Seite davor:', im_browser("JSON.stringify([document.referrer, sessionStorage.getItem('starter'), history.length, 'gestartet' in document.documentElement.dataset, matchMedia('(display-mode: fullscreen)').matches, location.hash])", False), flush=True)
     im_browser("window.spur = []; for (const w of ['pointerup', 'click', 'keydown', 'popstate']) addEventListener(w, (e) => spur.push([w, e.key ?? '', history.state?.bleib ?? 0, navigator.userActivation.isActive]), true)", False)
-    sh('input tap 640 38'); time.sleep(1); vorher = im_browser('performance.timeOrigin', False); spur = im_browser('JSON.stringify([history.length, history.state?.bleib ?? 0, spur])', False) # genau einmal: eine Berührung auf der leeren Leiste, wie bei jeder angefangenen Ausleihe
+    beruehren(); vorher = im_browser('performance.timeOrigin', False); spur = im_browser('JSON.stringify([history.length, history.state?.bleib ?? 0, spur])', False) # genau einmal: eine Berührung auf der leeren Leiste, wie bei jeder angefangenen Ausleihe
     for was, befehl in (('Home', 'keyevent 3'), ('Übersicht', 'keyevent 187'), ('Zurück', 'keyevent 4'), ('noch einmal Zurück', 'keyevent 4'), ('ein drittes Mal Zurück', 'keyevent 4'), ('noch einmal Home', 'keyevent 3'), ('Wischen vom oberen Rand', 'swipe 640 2 640 700 300'), ('Wischen vom unteren Rand', 'swipe 640 798 640 200 300'), ('Ziehen zum Aktualisieren', 'swipe 640 150 640 750 600')):
         sh(f'input {befehl}'); time.sleep(3); jetzt = im_browser('performance.timeOrigin', False); assert jetzt == vorher, f'{was}: Die App wurde neu geladen. Davor: {spur}'
         spur = im_browser('JSON.stringify([history.length, history.state?.bleib ?? 0, spur])', False)
@@ -243,7 +249,7 @@ def sperre():
     for n in range(12 if os.environ.get('NUR') else 0): # ohne Neustart geht es schneller: Chrome beenden, der Starter öffnet die App wieder. Dann einmal tippen und dreimal „Zurück“
         try:
             sh(f'am force-stop {CHROME}'); time.sleep(6); finden(OFFEN, 60); time.sleep(2); im_browser("window.spur = []; for (const w of ['pointerup', 'popstate']) addEventListener(w, () => spur.push([w, history.state?.bleib ?? 0]), true)", False)
-            lage = im_browser("JSON.stringify([document.referrer, history.length])", False); sh('input tap 640 38'); time.sleep(0.4); vorher = im_browser('performance.timeOrigin', False)
+            lage = im_browser("JSON.stringify([document.referrer, history.length])", False); beruehren(); vorher = im_browser('performance.timeOrigin', False)
             for z in range(3):
                 spur = im_browser('JSON.stringify([history.length, history.state?.bleib ?? 0, spur])', False); sh('input keyevent 4'); time.sleep(1.5)
                 assert im_browser('performance.timeOrigin', False) == vorher, f'Zurück {z + 1}: neu geladen. Davor: {lage} {spur}'
